@@ -29,6 +29,12 @@ abstract class BaseTabFragment : Fragment() {
         loadData()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 每次fragment可见时，主动获取最新数据
+        loadData()
+    }
+
     abstract fun createAdapter(): RecyclerView.Adapter<*>
     abstract fun loadData()
 }

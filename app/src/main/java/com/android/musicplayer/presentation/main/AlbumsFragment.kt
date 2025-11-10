@@ -21,6 +21,13 @@ class AlbumsFragment : BaseTabFragment() {
 
     override fun loadData() {
         // Load albums from ViewModel
+        val mainActivity = activity as? MainActivity
+        val viewModel = mainActivity?.viewModel
+        if (viewModel != null) {
+            // 获取当前数据并更新
+            val currentAlbums = viewModel.albums.value ?: emptyList()
+            updateAlbums(currentAlbums)
+        }
     }
 
     fun updateAlbums(albums: List<Album>) {

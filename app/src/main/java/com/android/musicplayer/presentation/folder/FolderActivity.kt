@@ -122,12 +122,22 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun onBackPressed() {
-        // If we're in a subfolder, go back to parent
+        // Get the root folder path from the initial intent
+        val rootPath = intent.getStringExtra(EXTRA_FOLDER_PATH) ?: ""
+        
+        // If we're in a subfolder and not at root, go back to parent
         val parentPath = File(currentPath).parent
-        if (parentPath != null && parentPath != currentPath) {
-            val parentFolder = File(parentPath)
-            navigateToFolder(parentPath, parentFolder.name)
+        if (parentPath != null && parentPath != currentPath && currentPath != rootPath) {
+            // Check if parent is still within the root folder or is the root folder itself
+            if (parentPath == rootPath || parentPath.startsWith(rootPath)) {
+                val parentFolder = File(parentPath)
+                navigateToFolder(parentPath, parentFolder.name)
+            } else {
+                // If we've gone outside the root folder, finish the activity
+                supportFinishAfterTransition()
+            }
         } else {
+            // We're at the root folder, finish the activity
             supportFinishAfterTransition()
         }
     }

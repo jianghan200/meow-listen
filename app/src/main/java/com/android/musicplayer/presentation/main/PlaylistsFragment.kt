@@ -28,6 +28,13 @@ class PlaylistsFragment : BaseTabFragment() {
     override fun loadData() {
         // Load playlists from ViewModel
         // For now, show all songs as a playlist
+        val mainActivity = activity as? MainActivity
+        val viewModel = mainActivity?.viewModel
+        if (viewModel != null) {
+            // 获取当前数据并更新
+            val currentSongs = viewModel.songs.value ?: emptyList()
+            updateSongs(currentSongs)
+        }
     }
 
     fun updateSongs(songs: List<Song>) {

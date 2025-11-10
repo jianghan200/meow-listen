@@ -21,6 +21,13 @@ class ArtistsFragment : BaseTabFragment() {
 
     override fun loadData() {
         // Load artists from ViewModel
+        val mainActivity = activity as? MainActivity
+        val viewModel = mainActivity?.viewModel
+        if (viewModel != null) {
+            // 获取当前数据并更新
+            val currentArtists = viewModel.artists.value ?: emptyList()
+            updateArtists(currentArtists)
+        }
     }
 
     fun updateArtists(artists: List<Artist>) {

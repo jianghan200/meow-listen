@@ -76,10 +76,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             if (intent?.action == "com.android.musicplayer.REFRESH_DATA") {
                 android.util.Log.d("MainActivity", "Received REFRESH_DATA broadcast")
                 viewModel.loadData()
-                // Update fragments after a short delay to ensure data is loaded
+                // Update fragments after a delay to ensure data is loaded
+                // The observers will also update fragments when data changes
                 binding.viewPager.postDelayed({
                     updateAllFragments()
-                }, 100)
+                }, 200)
             }
         }
     }
@@ -158,7 +159,21 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 updateFragmentListeners()
                 updateFABForTab(position)
                 // Update fragments when page is selected to ensure data is shown
-                updateAllFragments()
+                // Use post to ensure fragment is fully created, but don't delay too much
+                binding.viewPager.post {
+                    updateAllFragments()
+                    // For folders tab, ensure click listener is set immediately
+                    if (position == 5) {
+                        val foldersFragment = getFragmentAt(5) as? FoldersFragment
+                        foldersFragment?.onFolderClick = { folder ->
+                            com.android.musicplayer.presentation.folder.FolderActivity.start(
+                                this@MainActivity,
+                                folder.path,
+                                folder.name
+                            )
+                        }
+                    }
+                }
             }
         })
         updateFragmentListeners()
@@ -209,11 +224,34 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun setupMiniPlayer() {
-        binding.miniPlayer.miniPlayerContainer.setOnClickListener {
-            // Navigate to full player
-            val currentSong = songPlayerViewModel.mediaItemData.value
-            if (currentSong != null) {
-                // TODO: Navigate to SongPlayerActivity with current song
+        // Add swipe up gesture to open full player
+        var startY = 0f
+        var isSwipe = false
+        binding.miniPlayer.miniPlayerContainer.setOnTouchListener { v, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    startY = event.y
+                    isSwipe = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val diffY = startY - event.y
+                    if (diffY > 50) { // Swipe up threshold
+                        isSwipe = true
+                    }
+                    false
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (isSwipe) {
+                        openFullPlayer()
+                        true
+                    } else {
+                        // If not a swipe, treat as click
+                        openFullPlayer()
+                        true
+                    }
+                }
+                else -> false
             }
         }
 
@@ -231,26 +269,61 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
+    private fun openFullPlayer() {
+        val currentMediaItem = songPlayerViewModel.mediaItemData.value
+        if (currentMediaItem != null) {
+            // Convert MediaItem to Song
+            val currentSong = Song(currentMediaItem)
+            // Get all songs from ViewModel to create playlist
+            val allSongs = viewModel.songs.value ?: emptyList()
+            // Find the current song in the list or use all songs
+            val songList = if (allSongs.any { it.id == currentSong.id }) {
+                allSongs
+            } else {
+                // If current song not in list, create a list with just this song
+                listOf(currentSong)
+            }
+            SongPlayerActivity.start(this, currentSong, ArrayList(songList))
+        }
+    }
+
     private fun setupObservers() {
         viewModel.songs.observe(this, Observer { songs ->
+            android.util.Log.d("MainActivity", "Songs updated: ${songs.size} songs")
             updateFragments(songs)
             // Albums, artists, and genres are automatically updated in ViewModel
             // when songs change, but we need to ensure fragments are updated
         })
 
         viewModel.albums.observe(this, Observer { albums ->
+            android.util.Log.d("MainActivity", "Albums updated: ${albums.size} albums")
             val albumsFragment = getFragmentAt(1) as? AlbumsFragment
-            albumsFragment?.updateAlbums(albums)
+            if (albumsFragment != null) {
+                albumsFragment.updateAlbums(albums)
+            } else {
+                // Fragment not created yet, will be updated in onResume
+                android.util.Log.d("MainActivity", "AlbumsFragment not found, will update in onResume")
+            }
         })
 
         viewModel.artists.observe(this, Observer { artists ->
+            android.util.Log.d("MainActivity", "Artists updated: ${artists.size} artists")
             val artistsFragment = getFragmentAt(2) as? ArtistsFragment
-            artistsFragment?.updateArtists(artists)
+            if (artistsFragment != null) {
+                artistsFragment.updateArtists(artists)
+            } else {
+                android.util.Log.d("MainActivity", "ArtistsFragment not found, will update in onResume")
+            }
         })
 
         viewModel.genres.observe(this, Observer { genres ->
+            android.util.Log.d("MainActivity", "Genres updated: ${genres.size} genres")
             val genresFragment = getFragmentAt(3) as? GenresFragment
-            genresFragment?.updateGenres(genres)
+            if (genresFragment != null) {
+                genresFragment.updateGenres(genres)
+            } else {
+                android.util.Log.d("MainActivity", "GenresFragment not found, will update in onResume")
+            }
         })
 
         viewModel.folders.observe(this, Observer { folders ->
@@ -265,7 +338,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
                 }
             } else {
-                android.util.Log.w("MainActivity", "FoldersFragment not found at position 5")
+                android.util.Log.d("MainActivity", "FoldersFragment not found, will update in onResume")
             }
         })
 
@@ -331,26 +404,35 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     
     private fun updateAllFragments() {
         // Update all fragments with current data from ViewModel
-        val foldersFragment = getFragmentAt(5) as? FoldersFragment
-        foldersFragment?.updateFolders(viewModel.folders.value ?: emptyList())
-        foldersFragment?.onFolderClick = { folder ->
-            com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
+        // This ensures all fragments have the latest data even if they're not currently visible
+        try {
+            val foldersFragment = getFragmentAt(5) as? FoldersFragment
+            if (foldersFragment != null) {
+                foldersFragment.updateFolders(viewModel.folders.value ?: emptyList())
+                foldersFragment.onFolderClick = { folder ->
+                    com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
+                }
+            }
+            
+            val songsFragment = getFragmentAt(0) as? SongsFragment
+            songsFragment?.setListener(this)
+            songsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
+            
+            val albumsFragment = getFragmentAt(1) as? AlbumsFragment
+            albumsFragment?.updateAlbums(viewModel.albums.value ?: emptyList())
+            
+            val artistsFragment = getFragmentAt(2) as? ArtistsFragment
+            artistsFragment?.updateArtists(viewModel.artists.value ?: emptyList())
+            
+            val genresFragment = getFragmentAt(3) as? GenresFragment
+            genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
+            
+            val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
+            playlistsFragment?.setListener(this)
+            playlistsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error updating fragments", e)
         }
-        
-        val songsFragment = getFragmentAt(0) as? SongsFragment
-        songsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
-        
-        val albumsFragment = getFragmentAt(1) as? AlbumsFragment
-        albumsFragment?.updateAlbums(viewModel.albums.value ?: emptyList())
-        
-        val artistsFragment = getFragmentAt(2) as? ArtistsFragment
-        artistsFragment?.updateArtists(viewModel.artists.value ?: emptyList())
-        
-        val genresFragment = getFragmentAt(3) as? GenresFragment
-        genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
-        
-        val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
-        playlistsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
     }
 
     private fun updateMiniPlayer(mediaItem: com.google.android.exoplayer2.MediaItem?) {

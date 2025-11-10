@@ -41,27 +41,27 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_settings"
                     android:src="@android:drawable/ic_menu_search"
-                    android:tint="@android:color/white"
-                    android:contentDescription="@string/action_settings" />
+                    android:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/menu_button"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_settings"
                     android:src="@android:drawable/ic_menu_more"
-                    android:tint="@android:color/white"
-                    android:contentDescription="@string/action_settings" />
+                    android:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/more_options_button"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_settings"
                     android:src="@android:drawable/ic_menu_more"
-                    android:tint="@android:color/white"
-                    android:contentDescription="@string/action_settings" />
+                    android:tint="@android:color/white" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
 
@@ -90,12 +90,15 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/fab_margin"
+        app:backgroundTint="#D42B5A76"
         app:srcCompat="@drawable/ic_shuffle_white"
         app:tint="@android:color/white" />
 
     <include
         android:id="@+id/mini_player"
-        layout="@layout/layout_mini_player" />
+        layout="@layout/layout_mini_player"
+        android:layout_gravity="bottom"
+        android:layout_width="match_parent" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
