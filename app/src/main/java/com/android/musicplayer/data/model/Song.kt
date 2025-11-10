@@ -19,15 +19,18 @@ data class Song(
     var path: String,
     var albumArt: String?,
     var album: String? = null,
-    var genre: String? = null
+    var genre: String? = null,
+    var isPinned: Boolean = false
 ) : Parcelable {
 
     constructor(mediaItem: MediaItem) : this(
         mediaItem.mediaId,
-        mediaItem.mediaMetadata.albumTitle.toString(),
-        mediaItem.mediaMetadata.albumArtist.toString(),
-        mediaItem.mediaMetadata.mediaUri.toString(),
-        mediaItem.mediaMetadata.artworkUri?.path.toString()
+        mediaItem.mediaMetadata.title?.toString(),
+        mediaItem.mediaMetadata.artist?.toString(),
+        mediaItem.mediaMetadata.mediaUri?.toString() ?: "",
+        mediaItem.mediaMetadata.artworkUri?.path?.toString(),
+        mediaItem.mediaMetadata.albumTitle?.toString(),
+        mediaItem.mediaMetadata.genre?.toString()
     )
 
     companion object {
@@ -36,9 +39,11 @@ data class Song(
             .setMimeType(MimeTypes.AUDIO_MPEG)
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setAlbumTitle(title)
-                    .setAlbumArtist(artist)
-                    .setArtworkUri(File(albumArt ?: "").toUri())
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setGenre(genre)
+                    .setArtworkUri(albumArt?.takeIf { it.isNotEmpty() }?.let { File(it).toUri() })
                     .build()
             ).build()
     }

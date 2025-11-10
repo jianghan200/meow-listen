@@ -148,7 +148,7 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private fun showRemoveSongItemConfirmDialog(song: Song) {
         // setup the alert builder
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setMessage("Are you sure to remove this song?")
             // add a button
             .apply {

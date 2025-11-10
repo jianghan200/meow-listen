@@ -4,6 +4,9 @@ import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.DeleteSongUseCase
 import com.android.musicplayer.domain.usecase.GetSongsUseCase
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.presentation.album.AlbumViewModel
+import com.android.musicplayer.presentation.artist.ArtistViewModel
+import com.android.musicplayer.presentation.genre.GenreViewModel
 import com.android.musicplayer.presentation.main.MainViewModel
 import com.android.musicplayer.presentation.playlist.PlaylistViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -23,6 +26,21 @@ val AppModule = module {
             deleteSongUseCase = get(),
             playlistRepository = get(),
             folderRepository = get()
+        )
+    }
+    viewModel {
+        ArtistViewModel(
+            playlistRepository = get()
+        )
+    }
+    viewModel {
+        AlbumViewModel(
+            playlistRepository = get()
+        )
+    }
+    viewModel {
+        GenreViewModel(
+            playlistRepository = get()
         )
     }
     single { createGetSongsUseCase(get()) }

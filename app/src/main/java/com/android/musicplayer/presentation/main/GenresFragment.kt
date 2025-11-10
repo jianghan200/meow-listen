@@ -61,7 +61,10 @@ class GenresFragment : BaseTabFragment() {
                 )
 
                 binding.root.setOnClickListener {
-                    // Navigate to genre detail
+                    com.android.musicplayer.presentation.genre.GenreActivity.start(
+                        requireContext(),
+                        genre
+                    )
                 }
             }
         }

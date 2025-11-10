@@ -7,21 +7,21 @@ import com.android.musicplayer.data.model.MusicFolder
 interface MusicFolderDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insert(folder: MusicFolder): Long
+    suspend fun insert(folder: MusicFolder): Long
 
     @Query("SELECT * FROM music_folders")
-    fun loadAll(): List<MusicFolder>
+    suspend fun loadAll(): List<MusicFolder>
 
     @Delete
-    fun delete(folder: MusicFolder)
+    suspend fun delete(folder: MusicFolder)
 
     @Query("DELETE FROM music_folders WHERE id = :folderId")
-    fun deleteById(folderId: Long)
+    suspend fun deleteById(folderId: Long)
 
     @Query("SELECT * FROM music_folders WHERE id = :folderId")
-    fun loadById(folderId: Long): MusicFolder?
+    suspend fun loadById(folderId: Long): MusicFolder?
 
     @Update
-    fun update(folder: MusicFolder)
+    suspend fun update(folder: MusicFolder)
 }
 

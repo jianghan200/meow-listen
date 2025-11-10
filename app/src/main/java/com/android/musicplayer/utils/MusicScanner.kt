@@ -1,6 +1,7 @@
 package com.android.musicplayer.utils
 
 import android.content.ContentResolver
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import com.android.musicplayer.data.model.Song
 import java.io.File
@@ -102,7 +103,8 @@ object MusicScanner {
                         MediaStore.Audio.Media.TITLE,
                         MediaStore.Audio.Media.ARTIST,
                         MediaStore.Audio.Media.ALBUM,
-                        MediaStore.Audio.Media.ALBUM_ID
+                        MediaStore.Audio.Media.ALBUM_ID,
+                        MediaStore.Audio.Media.GENRE
                     )
                     
                     val cursor = contentResolver.query(
@@ -120,64 +122,26 @@ object MusicScanner {
                             val artistColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                             val albumColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                             val albumIdColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                            val genreColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
                             
                             val id = it.getString(idColumn)
                             val title = it.getString(titleColumn) ?: file.nameWithoutExtension
                             val artist = it.getString(artistColumn) ?: "Unknown Artist"
                             val album = it.getString(albumColumn)
-                            val albumId = it.getString(albumIdColumn)
+                            var genre = it.getString(genreColumn)
                             
-                            // Get album art
-                            var albumArt: String? = null
-                            if (albumId != null && albumId.isNotEmpty()) {
-                                try {
-                                    val albumCursor = contentResolver.query(
-                                        MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
-                                        arrayOf(MediaStore.Audio.Albums.ALBUM_ART),
-                                        "${MediaStore.Audio.Albums._ID}=?",
-                                        arrayOf(albumId),
-                                        null
-                                    )
-                                    albumCursor?.use { ac ->
-                                        if (ac.moveToFirst()) {
-                                            val artColumn = ac.getColumnIndexOrThrow(MediaStore.Audio.Albums.ALBUM_ART)
-                                            albumArt = ac.getString(artColumn)
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    // Album art not available
-                                }
+                            // If genre is null or empty, try to extract from file directly
+                            if (genre.isNullOrEmpty()) {
+                                genre = extractGenreFromFile(file)
                             }
                             
-                            // Get genre
-                            var genre: String? = null
-                            if (albumId != null && albumId.isNotEmpty()) {
-                                try {
-                                    val genreUri = android.net.Uri.parse("content://media/external/audio/albums/$albumId/genres")
-                                    val genreCursor = contentResolver.query(
-                                        genreUri,
-                                        arrayOf(MediaStore.Audio.Genres.NAME),
-                                        null,
-                                        null,
-                                        null
-                                    )
-                                    genreCursor?.use { gc ->
-                                        if (gc.moveToFirst()) {
-                                            val genreNameColumn = gc.getColumnIndexOrThrow(MediaStore.Audio.Genres.NAME)
-                                            genre = gc.getString(genreNameColumn)
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    // Genre not available
-                                }
-                            }
-                            
+                            // Don't extract album art during scanning - it will be loaded on demand
                             return Song(
                                 id = id,
                                 title = title,
                                 artist = artist,
                                 path = path,
-                                albumArt = albumArt,
+                                albumArt = null, // Will be loaded asynchronously when needed
                                 album = album,
                                 genre = genre
                             )
@@ -188,20 +152,23 @@ object MusicScanner {
                 }
             }
             
-            // Fallback to filename parsing if MediaStore doesn't have the file
+            // Fallback to filename parsing and direct file metadata extraction
             val fileName = file.nameWithoutExtension
             val parts = fileName.split(" - ", limit = 2)
             val artist = if (parts.size > 1) parts[0].trim() else null
             val title = if (parts.size > 1) parts[1].trim() else parts[0].trim()
             
+            // Try to extract metadata directly from file (excluding album art)
+            val metadata = extractMetadataFromFile(file, includeAlbumArt = false)
+            
             Song(
                 id = path.hashCode().toString(),
-                title = title,
-                artist = artist ?: "Unknown Artist",
+                title = metadata.title ?: title,
+                artist = metadata.artist ?: artist ?: "Unknown Artist",
                 path = path,
-                albumArt = null,
-                album = null,
-                genre = null
+                albumArt = null, // Will be loaded asynchronously when needed
+                album = metadata.album,
+                genre = metadata.genre
             )
         } catch (e: Exception) {
             android.util.Log.w("MusicScanner", "创建歌曲对象失败: ${file.path}", e)
@@ -239,7 +206,8 @@ object MusicScanner {
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.ALBUM_ID,
-                MediaStore.Audio.Media.DURATION
+                MediaStore.Audio.Media.DURATION,
+                MediaStore.Audio.Media.GENRE
             )
 
             val cursor = contentResolver.query(
@@ -267,6 +235,7 @@ object MusicScanner {
                 val artistColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val albumIdColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val genreColumn = it.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE)
 
                 var count = 0
 
@@ -286,60 +255,20 @@ object MusicScanner {
                         val title = it.getString(titleColumn) ?: File(path).nameWithoutExtension
                         val artist = it.getString(artistColumn) ?: "Unknown Artist"
                         val album = it.getString(albumColumn)
-                        val albumId = it.getString(albumIdColumn)
+                        var genre = it.getString(genreColumn)
 
-                        // Get album art
-                        var albumArt: String? = null
-                        if (albumId != null && albumId.isNotEmpty()) {
-                            try {
-                                val albumCursor = contentResolver.query(
-                                    MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
-                                    arrayOf(MediaStore.Audio.Albums.ALBUM_ART),
-                                    "${MediaStore.Audio.Albums._ID}=?",
-                                    arrayOf(albumId),
-                                    null
-                                )
-                                albumCursor?.use { ac ->
-                                    if (ac.moveToFirst()) {
-                                        val artColumn = ac.getColumnIndexOrThrow(MediaStore.Audio.Albums.ALBUM_ART)
-                                        albumArt = ac.getString(artColumn)
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                android.util.Log.w("MusicScanner", "获取专辑封面失败", e)
-                            }
+                        // If genre is null or empty, try to extract from file directly
+                        if (genre.isNullOrEmpty()) {
+                            genre = extractGenreFromFile(File(filePath))
                         }
 
-                        // Get genre from MediaStore (may not work on all devices)
-                        var genre: String? = null
-                        if (albumId != null && albumId.isNotEmpty()) {
-                            try {
-                                val genreUri = android.net.Uri.parse("content://media/external/audio/albums/$albumId/genres")
-                                val genreCursor = contentResolver.query(
-                                    genreUri,
-                                    arrayOf(MediaStore.Audio.Genres.NAME),
-                                    null,
-                                    null,
-                                    null
-                                )
-                                genreCursor?.use { gc ->
-                                    if (gc.moveToFirst()) {
-                                        val genreNameColumn = gc.getColumnIndexOrThrow(MediaStore.Audio.Genres.NAME)
-                                        genre = gc.getString(genreNameColumn)
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                // Genre not available, continue without it
-                                android.util.Log.d("MusicScanner", "无法获取流派信息", e)
-                            }
-                        }
-
+                        // Don't extract album art during scanning - it will be loaded on demand
                         val song = Song(
                             id = id,
                             title = title,
                             artist = artist,
                             path = filePath, // Use canonical path
-                            albumArt = albumArt,
+                            albumArt = null, // Will be loaded asynchronously when needed
                             album = album,
                             genre = genre
                         )
@@ -360,5 +289,68 @@ object MusicScanner {
         android.util.Log.d("MusicScanner", "scanWithMediaStore 返回 ${songs.size} 首歌曲")
         return songs
     }
+
+    /**
+     * 从音频文件直接提取元数据
+     */
+    private data class FileMetadata(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val genre: String? = null
+    )
+
+    /**
+     * 从音频文件提取元数据（不包括专辑封面，以提高扫描速度）
+     */
+    private fun extractMetadataFromFile(file: File, includeAlbumArt: Boolean = false): FileMetadata {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            
+            val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+            
+            FileMetadata(
+                title = title?.takeIf { it.isNotEmpty() },
+                artist = artist?.takeIf { it.isNotEmpty() },
+                album = album?.takeIf { it.isNotEmpty() },
+                genre = genre?.takeIf { it.isNotEmpty() }
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("MusicScanner", "从文件提取元数据失败: ${file.path}", e)
+            FileMetadata()
+        } finally {
+            try {
+                retriever.release()
+            } catch (e: Exception) {
+                // Ignore release errors
+            }
+        }
+    }
+
+    /**
+     * 从音频文件提取流派信息
+     */
+    private fun extractGenreFromFile(file: File): String? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
+            genre?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) {
+            android.util.Log.d("MusicScanner", "从文件提取流派失败: ${file.path}", e)
+            null
+        } finally {
+            try {
+                retriever.release()
+            } catch (e: Exception) {
+                // Ignore release errors
+            }
+        }
+    }
+
 }
 

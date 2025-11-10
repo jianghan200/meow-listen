@@ -33,6 +33,30 @@
             android:label="@string/app_name" />
 
         <activity
+            android:name="com.android.musicplayer.presentation.artist.ArtistActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
+            android:name="com.android.musicplayer.presentation.album.AlbumActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
+            android:name="com.android.musicplayer.presentation.genre.GenreActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
+            android:name="com.android.musicplayer.presentation.folder.FolderActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
             android:name="com.android.musicplayer.presentation.settings.SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title"

@@ -13,7 +13,7 @@ import com.android.musicplayer.data.source.local.dao.SongDao
  *
  * @Created by ZARA
  */
-@Database(entities = [Song::class, MusicFolder::class], version = 2, exportSchema = false)
+@Database(entities = [Song::class, MusicFolder::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract val songDao: SongDao

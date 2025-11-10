@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.playlist
 
+import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -9,6 +10,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter.SongViewHolder
+import com.android.musicplayer.utils.AlbumArtLoader
 import java.io.File
 import kotlin.properties.Delegates
 
@@ -61,12 +63,30 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
         fun onBind(song: Song) {
             binding.musicItemNameTextView.text = song.title ?: ""
 
-            song.albumArt?.let { nonNullImage ->
-                binding.musicItemAvatarImageView.load(File(nonNullImage)) {
+            // 先显示占位符
+            binding.musicItemAvatarImageView.setImageResource(R.drawable.placeholder)
+
+            // 如果有已存在的封面，直接显示
+            if (!song.albumArt.isNullOrEmpty()) {
+                binding.musicItemAvatarImageView.load(File(song.albumArt)) {
                     crossfade(true)
                     placeholder(R.drawable.placeholder)
                     error(R.drawable.placeholder)
                     CachePolicy.ENABLED
+                }
+            } else {
+                // 异步加载专辑封面（只加载可见项）
+                val contentResolver: ContentResolver? = binding.root.context.contentResolver
+                AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
+                    // 确保还是当前绑定的歌曲（防止 RecyclerView 复用导致的问题）
+                    if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
+                        binding.musicItemAvatarImageView.load(File(albumArtPath)) {
+                            crossfade(true)
+                            placeholder(R.drawable.placeholder)
+                            error(R.drawable.placeholder)
+                            CachePolicy.ENABLED
+                        }
+                    }
                 }
             }
 
@@ -76,7 +96,7 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
             }
 
             binding.root.setOnClickListener {
-                mListener.playSong(song, songs as ArrayList<Song>)
+                mListener.playSong(song, ArrayList(songs))
             }
         }
     }

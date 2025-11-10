@@ -29,6 +29,9 @@ import java.io.File
 import java.util.concurrent.Executors
 import android.os.Handler
 import android.os.Looper
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -91,7 +94,13 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun loadFolders() {
-        adapter.folders = folderRepository.getAllFolders()
+        lifecycleScope.launch {
+            try {
+                adapter.folders = folderRepository.getAllFolders()
+            } catch (e: Exception) {
+                Toast.makeText(this@SettingsActivity, "加载文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun openFolderPicker() {
@@ -111,8 +120,11 @@ class SettingsActivity : AppCompatActivity() {
         val input = EditText(this)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         input.hint = getString(R.string.folder_path)
+        input.setTextColor(android.graphics.Color.WHITE)
+        input.setHintTextColor(android.graphics.Color.GRAY)
+        input.setBackgroundColor(android.graphics.Color.parseColor("#333333"))
 
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.add_folder)
             .setView(input)
             .setPositiveButton(R.string.yes) { _, _ ->
@@ -142,13 +154,19 @@ class SettingsActivity : AppCompatActivity() {
             songCount = 0
         )
 
-        folderRepository.insertFolder(folder)
-        loadFolders()
-        Toast.makeText(this, "Folder added successfully", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                folderRepository.insertFolder(folder)
+                loadFolders()
+                Toast.makeText(this@SettingsActivity, "Folder added successfully", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this@SettingsActivity, "添加文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun showDeleteConfirmDialog(folder: MusicFolder) {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.delete_folder)
             .setMessage(R.string.confirm_delete_folder)
             .setPositiveButton(R.string.yes) { _, _ ->
@@ -159,9 +177,15 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun deleteFolder(folder: MusicFolder) {
-        folderRepository.deleteFolder(folder)
-        loadFolders()
-        Toast.makeText(this, "Folder deleted", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                folderRepository.deleteFolder(folder)
+                loadFolders()
+                Toast.makeText(this@SettingsActivity, "Folder deleted", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this@SettingsActivity, "删除文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun isStoragePermissionGranted(): Boolean {
@@ -291,43 +315,49 @@ class SettingsActivity : AppCompatActivity() {
 
 
     private fun scanAllFolders() {
-        val folders = folderRepository.getAllFolders()
-        if (folders.isEmpty()) {
-            Toast.makeText(this, "请先添加文件夹", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (!isStoragePermissionGranted()) {
-            Toast.makeText(this, "需要存储权限", Toast.LENGTH_SHORT).show()
-            requestStoragePermission()
-            return
-        }
-
-        showProgressDialog("正在扫描所有文件夹...")
-        
-        executorService.execute {
+        lifecycleScope.launch {
             try {
-                var totalScanned = 0
-                folders.forEachIndexed { index, folder ->
-                    mainHandler.post {
-                        progressDialog?.setMessage("正在扫描: ${folder.name} (${index + 1}/${folders.size})")
-                    }
-                    val scanned = scanFolderInBackground(folder)
-                    totalScanned += scanned
+                val folders = folderRepository.getAllFolders()
+                if (folders.isEmpty()) {
+                    Toast.makeText(this@SettingsActivity, "请先添加文件夹", Toast.LENGTH_SHORT).show()
+                    return@launch
                 }
+
+                if (!isStoragePermissionGranted()) {
+                    Toast.makeText(this@SettingsActivity, "需要存储权限", Toast.LENGTH_SHORT).show()
+                    requestStoragePermission()
+                    return@launch
+                }
+
+                showProgressDialog("正在扫描所有文件夹...")
                 
-                mainHandler.post {
-                    dismissProgressDialog()
-                    Toast.makeText(this@SettingsActivity, "扫描完成，共添加 $totalScanned 首歌曲", Toast.LENGTH_SHORT).show()
-                    // Notify MainActivity to refresh data
-                    sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                executorService.execute {
+                    try {
+                        var totalScanned = 0
+                        folders.forEachIndexed { index, folder ->
+                            mainHandler.post {
+                                progressDialog?.setMessage("正在扫描: ${folder.name} (${index + 1}/${folders.size})")
+                            }
+                            val scanned = scanFolderInBackground(folder)
+                            totalScanned += scanned
+                        }
+                        
+                        mainHandler.post {
+                            dismissProgressDialog()
+                            Toast.makeText(this@SettingsActivity, "扫描完成，共添加 $totalScanned 首歌曲", Toast.LENGTH_SHORT).show()
+                            // Notify MainActivity to refresh data
+                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("SettingsActivity", "扫描文件夹时出错", e)
+                        mainHandler.post {
+                            dismissProgressDialog()
+                            Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("SettingsActivity", "扫描文件夹时出错", e)
-                mainHandler.post {
-                    dismissProgressDialog()
-                    Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+                Toast.makeText(this@SettingsActivity, "获取文件夹列表失败: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -383,30 +413,80 @@ class SettingsActivity : AppCompatActivity() {
 
         android.util.Log.d("SettingsActivity", "找到 ${songs.size} 首歌曲")
 
+        if (songs.isEmpty()) {
+            android.util.Log.d("SettingsActivity", "没有找到歌曲，返回0")
+            return 0
+        }
+
+        // Get all existing songs once to avoid repeated database queries
+        val existingSongs = try {
+            // Note: This is called from executorService thread, so we need to use runBlocking
+            // or make this function suspend. Since it's already in a background thread,
+            // we'll use runBlocking here.
+            kotlinx.coroutines.runBlocking {
+                playlistRepository.getSongs()
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("SettingsActivity", "获取现有歌曲列表失败", e)
+            emptyList()
+        }
+        
+        android.util.Log.d("SettingsActivity", "数据库中现有 ${existingSongs.size} 首歌曲")
+        
+        // Create a mutable set of existing paths for faster lookup
+        val existingPaths = existingSongs.map { it.path }.toMutableSet()
+        android.util.Log.d("SettingsActivity", "现有路径集合大小: ${existingPaths.size}")
+
         var addedCount = 0
+        var skippedCount = 0
+        var errorCount = 0
+        
         songs.forEach { song ->
             try {
-                // Check if song already exists to avoid duplicates
-                val existingSong = playlistRepository.getSongs()?.firstOrNull { it.path == song.path }
-                if (existingSong == null) {
-                    saveSongDataUseCase.saveSongItem(song)
-                    addedCount++
+                // Check if song already exists by path
+                if (song.path in existingPaths) {
+                    skippedCount++
+                    android.util.Log.d("SettingsActivity", "跳过已存在的歌曲: ${song.path}")
+                } else {
+                    // Save the song to database
+                    val result = try {
+                        kotlinx.coroutines.runBlocking {
+                            saveSongDataUseCase.saveSongItem(song)
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("SettingsActivity", "保存歌曲失败: ${song.path}", e)
+                        0L
+                    }
+                    if (result > 0) {
+                        addedCount++
+                        // Add to existing paths set to avoid duplicates in the same scan
+                        existingPaths.add(song.path)
+                        android.util.Log.d("SettingsActivity", "成功保存歌曲: ${song.title} (ID: $result)")
+                    } else {
+                        errorCount++
+                        android.util.Log.w("SettingsActivity", "保存歌曲返回无效ID: ${song.path}")
+                    }
                 }
             } catch (e: Exception) {
+                errorCount++
                 android.util.Log.e("SettingsActivity", "保存歌曲失败: ${song.path}", e)
                 // Continue with next song
             }
         }
 
+        android.util.Log.d("SettingsActivity", "扫描完成 - 新增: $addedCount, 跳过: $skippedCount, 错误: $errorCount")
+
         // Update folder song count on main thread
         if (addedCount > 0) {
             mainHandler.post {
                 val updatedFolder = folder.copy(songCount = folder.songCount + addedCount)
-                try {
-                    folderRepository.insertFolder(updatedFolder)
-                    loadFolders()
-                } catch (e: Exception) {
-                    android.util.Log.e("SettingsActivity", "更新文件夹计数失败", e)
+                lifecycleScope.launch {
+                    try {
+                        folderRepository.insertFolder(updatedFolder)
+                        loadFolders()
+                    } catch (e: Exception) {
+                        android.util.Log.e("SettingsActivity", "更新文件夹计数失败", e)
+                    }
                 }
             }
         }

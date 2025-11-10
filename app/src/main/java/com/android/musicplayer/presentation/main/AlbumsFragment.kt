@@ -1,10 +1,12 @@
 package com.android.musicplayer.presentation.main
 
+import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.data.model.Album
 import com.android.musicplayer.databinding.ItemAlbumBinding
+import com.android.musicplayer.utils.AlbumArtLoader
 import coil.load
 import java.io.File
 
@@ -62,19 +64,42 @@ class AlbumsFragment : BaseTabFragment() {
                     requireContext().getString(com.android.musicplayer.R.string.no_songs)
                 }
 
-                album.albumArt?.let { nonNullImage ->
-                    binding.albumArt.load(File(nonNullImage)) {
+                // 先显示占位符
+                binding.albumArt.setImageResource(
+                    com.android.musicplayer.R.drawable.placeholder
+                )
+
+                // 如果有已存在的封面，直接显示
+                if (!album.albumArt.isNullOrEmpty()) {
+                    binding.albumArt.load(File(album.albumArt)) {
                         placeholder(com.android.musicplayer.R.drawable.placeholder)
                         error(com.android.musicplayer.R.drawable.placeholder)
                     }
-                } ?: run {
-                    binding.albumArt.setImageResource(
-                        com.android.musicplayer.R.drawable.placeholder
-                    )
+                } else {
+                    // 异步加载专辑封面：获取该专辑的第一首歌曲并加载其封面
+                    val mainActivity = activity as? MainActivity
+                    val firstSong = mainActivity?.viewModel?.songs?.value
+                        ?.firstOrNull { it.album == album.name }
+                    
+                    if (firstSong != null) {
+                        val contentResolver: ContentResolver? = binding.root.context.contentResolver
+                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
+                            // 确保还是当前绑定的专辑（防止 RecyclerView 复用导致的问题）
+                            if (song.album == album.name && !albumArtPath.isNullOrEmpty()) {
+                                binding.albumArt.load(File(albumArtPath)) {
+                                    placeholder(com.android.musicplayer.R.drawable.placeholder)
+                                    error(com.android.musicplayer.R.drawable.placeholder)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 binding.root.setOnClickListener {
-                    // Navigate to album detail
+                    com.android.musicplayer.presentation.album.AlbumActivity.start(
+                        requireContext(),
+                        album
+                    )
                 }
             }
         }

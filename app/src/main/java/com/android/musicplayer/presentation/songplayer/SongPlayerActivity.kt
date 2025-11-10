@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.songplayer
 
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -11,6 +12,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.model.Song.Companion.createMediaItem
 import com.android.musicplayer.databinding.ActivitySongPlayerBinding
+import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.player.BaseSongPlayerActivity
 import com.android.player.util.OnSwipeTouchListener
 import com.google.android.exoplayer2.MediaItem
@@ -150,13 +152,30 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
 
-        if (aSong.albumArt.toString().isEmpty())
-            binding.songPlayerImageView.setImageResource(R.drawable.placeholder)
-        aSong.albumArt?.let {
-            binding.songPlayerImageView.load(File(it)) {
+        // 先显示占位符
+        binding.songPlayerImageView.setImageResource(R.drawable.placeholder)
+        
+        // 如果有已存在的封面，直接显示
+        if (!aSong.albumArt.isNullOrEmpty()) {
+            binding.songPlayerImageView.load(File(aSong.albumArt)) {
                 placeholder(R.drawable.placeholder)
                 CachePolicy.ENABLED
                 error(R.drawable.placeholder)
+            }
+        } else {
+            // 异步加载专辑封面
+            val contentResolver: ContentResolver? = contentResolver
+            AlbumArtLoader.loadAlbumArtAsync(aSong, contentResolver) { song, albumArtPath ->
+                // 确保还是当前播放的歌曲（防止切换歌曲后异步回调）
+                if (song.id == aSong.id) {
+                    if (!albumArtPath.isNullOrEmpty()) {
+                        binding.songPlayerImageView.load(File(albumArtPath)) {
+                            placeholder(R.drawable.placeholder)
+                            CachePolicy.ENABLED
+                            error(R.drawable.placeholder)
+                        }
+                    }
+                }
             }
         }
     }

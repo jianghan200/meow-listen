@@ -12,6 +12,8 @@ data class MusicFolder(
     val id: Long = 0,
     val path: String,
     val name: String,
-    val songCount: Int = 0
+    val songCount: Int = 0,
+    val isShortcut: Boolean = false,
+    val parentPath: String? = null
 ) : Parcelable
 

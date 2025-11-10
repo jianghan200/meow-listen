@@ -5,8 +5,13 @@
     <color name="colorPrimaryLight">#4A6572</color>
     <color name="colorAccent">#000000</color>
 
-    <color name="colorTextPrimary">#202020</color>
-    <color name="colorTextSecondary">#737373</color>
+    <!-- Dark Mode text colors -->
+    <color name="colorTextPrimary">#FFFFFF</color>
+    <color name="colorTextSecondary">#808080</color>
     <color name="gainsBoro">#b9b9b9</color>
     <color name="whiteSmoke">#f4f4f4</color>
+    
+    <!-- Dark Mode background colors -->
+    <color name="backgroundColor">#000000</color>
+    <color name="surfaceColor">#121212</color>
 </resources>

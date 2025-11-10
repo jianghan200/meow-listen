@@ -23,9 +23,18 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
         .fallbackToDestructiveMigration() // allows database to be cleared after upgrading version
-        .allowMainThreadQueries()
         .build()
+}
+
+val MIGRATION_2_3 = androidx.room.migration.Migration(2, 3) {
+    it.execSQL("ALTER TABLE Song ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+}
+
+val MIGRATION_3_4 = androidx.room.migration.Migration(3, 4) {
+    it.execSQL("ALTER TABLE music_folders ADD COLUMN isShortcut INTEGER NOT NULL DEFAULT 0")
+    it.execSQL("ALTER TABLE music_folders ADD COLUMN parentPath TEXT")
 }
 
 fun createSongDao(appDatabase: AppDatabase): SongDao {

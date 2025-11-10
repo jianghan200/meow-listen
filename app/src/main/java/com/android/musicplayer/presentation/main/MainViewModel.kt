@@ -2,6 +2,7 @@ package com.android.musicplayer.presentation.main
 
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.android.musicplayer.data.model.Album
 import com.android.musicplayer.data.model.Artist
 import com.android.musicplayer.data.model.Genre
@@ -11,6 +12,9 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.DeleteSongUseCase
 import com.android.musicplayer.domain.usecase.GetSongsUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainViewModel(
@@ -32,19 +36,66 @@ class MainViewModel(
     }
 
     private fun loadSongs() {
-        val songsList = getSongsUseCase.getSongs() ?: emptyList()
-        songs.value = songsList
-        // After songs are loaded, update albums, artists, and genres
-        updateAlbumsArtistsGenres(songsList)
+        viewModelScope.launch {
+            try {
+                // Load songs on background thread
+                val songsList = withContext(Dispatchers.IO) {
+                    getSongsUseCase.getSongs()
+                }
+                
+                android.util.Log.d("MainViewModel", "Loaded ${songsList.size} songs from repository")
+                
+                // Process data on background thread to avoid blocking main thread
+                val sortedSongs = withContext(Dispatchers.Default) {
+                    // Sort songs: pinned first, then by title
+                    songsList.sortedWith(compareBy({ !it.isPinned }, { it.title ?: "" }))
+                }
+                
+                android.util.Log.d("MainViewModel", "Setting songs.value with ${sortedSongs.size} songs")
+                songs.value = sortedSongs
+                
+                // Update albums, artists, and genres on background thread
+                withContext(Dispatchers.Default) {
+                    updateAlbumsArtistsGenres(songsList)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error loading songs", e)
+            }
+        }
     }
 
-    private fun updateAlbumsArtistsGenres(songsList: List<Song>) {
-        loadAlbums(songsList)
-        loadArtists(songsList)
-        loadGenres(songsList)
+    fun togglePinSong(song: Song) {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    playlistRepository.togglePinSong(song)
+                }
+                loadSongs() // Reload to update order
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error toggling pin song", e)
+            }
+        }
     }
 
-    private fun loadAlbums(songsList: List<Song>) {
+    private suspend fun updateAlbumsArtistsGenres(songsList: List<Song>) {
+        // Process on background thread, then post to LiveData on main thread
+        val albumsList = withContext(Dispatchers.Default) {
+            loadAlbums(songsList)
+        }
+        albums.postValue(albumsList)
+        
+        val artistsList = withContext(Dispatchers.Default) {
+            loadArtists(songsList)
+        }
+        artists.postValue(artistsList)
+        
+        val genresList = withContext(Dispatchers.Default) {
+            loadGenres(songsList)
+        }
+        genres.postValue(genresList)
+    }
+
+    private fun loadAlbums(songsList: List<Song>): List<Album> {
         val albumMap = mutableMapOf<String, Album>()
 
         songsList.forEach { song ->
@@ -60,10 +111,10 @@ class MainViewModel(
             albumMap[albumName] = album.copy(songCount = album.songCount + 1)
         }
 
-        albums.value = albumMap.values.toList()
+        return albumMap.values.toList()
     }
 
-    private fun loadArtists(songsList: List<Song>) {
+    private fun loadArtists(songsList: List<Song>): List<Artist> {
         val artistMap = mutableMapOf<String, Artist>()
         val artistAlbums = mutableMapOf<String, MutableSet<String>>()
 
@@ -91,10 +142,10 @@ class MainViewModel(
             }
         }
 
-        artists.value = artistMap.values.toList()
+        return artistMap.values.toList()
     }
 
-    private fun loadGenres(songsList: List<Song>) {
+    private fun loadGenres(songsList: List<Song>): List<Genre> {
         val genreMap = mutableMapOf<String, Genre>()
 
         songsList.forEach { song ->
@@ -105,11 +156,31 @@ class MainViewModel(
             genreMap[genreName] = genre.copy(songCount = genre.songCount + 1)
         }
 
-        genres.value = genreMap.values.toList()
+        return genreMap.values.toList()
     }
 
     private fun loadFolders() {
-        folders.value = folderRepository.getAllFolders()
+        viewModelScope.launch {
+            try {
+                // Load folders on background thread
+                val allFolders = withContext(Dispatchers.IO) {
+                    folderRepository.getAllFolders()
+                }
+                
+                android.util.Log.d("MainViewModel", "Loaded ${allFolders.size} folders from repository")
+                
+                // Sort on background thread
+                val sortedFolders = withContext(Dispatchers.Default) {
+                    // Sort: shortcuts first, then regular folders
+                    allFolders.sortedWith(compareBy({ !it.isShortcut }, { it.name }))
+                }
+                
+                android.util.Log.d("MainViewModel", "Setting folders.value with ${sortedFolders.size} folders")
+                folders.value = sortedFolders
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error loading folders", e)
+            }
+        }
     }
 
     fun loadFolderSongs(folder: MusicFolder) {
@@ -122,8 +193,16 @@ class MainViewModel(
     }
 
     fun removeSong(song: Song) {
-        deleteSongUseCase.deleteSongItem(song)
-        loadData() // Reload all data
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    deleteSongUseCase.deleteSongItem(song)
+                }
+                loadData() // Reload all data
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error removing song", e)
+            }
+        }
     }
 
     fun shuffleAllSongs() {

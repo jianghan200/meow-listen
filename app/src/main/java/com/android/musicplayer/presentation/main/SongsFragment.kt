@@ -1,12 +1,15 @@
 package com.android.musicplayer.presentation.main
 
+import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter
+import com.android.musicplayer.utils.AlbumArtLoader
 import coil.load
 import java.io.File
 
@@ -64,27 +67,66 @@ class SongsFragment : BaseTabFragment() {
                 binding.musicItemNameTextView.text = song.title ?: ""
                 binding.musicItemArtistTextView.text = song.artist ?: ""
 
-                song.albumArt?.let { nonNullImage ->
-                    binding.musicItemAvatarImageView.load(File(nonNullImage)) {
+                // 先显示占位符
+                binding.musicItemAvatarImageView.setImageResource(
+                    com.android.musicplayer.R.drawable.placeholder
+                )
+
+                // 如果有已存在的封面，直接显示
+                if (!song.albumArt.isNullOrEmpty()) {
+                    binding.musicItemAvatarImageView.load(File(song.albumArt)) {
                         placeholder(com.android.musicplayer.R.drawable.placeholder)
                         error(com.android.musicplayer.R.drawable.placeholder)
                     }
-                } ?: run {
-                    binding.musicItemAvatarImageView.setImageResource(
-                        com.android.musicplayer.R.drawable.placeholder
-                    )
+                } else {
+                    // 异步加载专辑封面（只加载可见项）
+                    val contentResolver: ContentResolver? = binding.root.context.contentResolver
+                    AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
+                        // 确保还是当前绑定的歌曲（防止 RecyclerView 复用导致的问题）
+                        if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
+                            binding.musicItemAvatarImageView.load(File(albumArtPath)) {
+                                placeholder(com.android.musicplayer.R.drawable.placeholder)
+                                error(com.android.musicplayer.R.drawable.placeholder)
+                            }
+                        }
+                    }
                 }
 
                 binding.root.setOnClickListener {
-                    listener?.playSong(song, songs as ArrayList<Song>)
+                    listener?.playSong(song, ArrayList(songs))
                 }
 
                 binding.root.setOnLongClickListener {
-                    listener?.removeSongItem(song)
+                    showSongOptionsMenu(song)
                     true
                 }
             }
         }
+    }
+
+    private fun showSongOptionsMenu(song: Song) {
+        val activity = activity as? com.android.musicplayer.presentation.main.MainActivity
+        val viewModel = activity?.viewModel ?: return
+        
+        val menuItems = arrayOf(
+            if (song.isPinned) "取消置顶" else "置顶",
+            "删除"
+        )
+        
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
+            .setItems(menuItems) { _, which ->
+                when (which) {
+                    0 -> {
+                        // Toggle pin
+                        viewModel.togglePinSong(song)
+                    }
+                    1 -> {
+                        // Delete
+                        listener?.removeSongItem(song)
+                    }
+                }
+            }
+            .show()
     }
 }
 

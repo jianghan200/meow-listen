@@ -23,13 +23,38 @@ import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.player.BaseSongPlayerActivity
 import com.google.android.material.tabs.TabLayoutMediator
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.android.ext.android.inject
+import com.android.musicplayer.domain.repository.FolderRepository
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.utils.MusicScanner
+import android.text.InputType
+import android.widget.EditText
+import androidx.appcompat.app.AlertDialog
 import java.io.File
+import java.util.concurrent.Executors
+import android.os.Handler
+import android.os.Looper
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var pagerAdapter: MainPagerAdapter
-    private val viewModel: MainViewModel by viewModel()
+    internal val viewModel: MainViewModel by viewModel()
+    private val folderRepository: FolderRepository by inject()
+    private val playlistRepository: PlaylistRepository by inject()
+    private val saveSongDataUseCase: SaveSongDataUseCase by inject()
+    private val executorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    
+    companion object {
+        private const val PICK_FOLDER_KEY = 2018
+        private const val REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE = 7031
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,19 +66,28 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setupFAB()
         setupMiniPlayer()
         setupObservers()
+        
+        // Load data immediately in onCreate to ensure fragments can access cached data
+        viewModel.loadData()
     }
 
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
             if (intent?.action == "com.android.musicplayer.REFRESH_DATA") {
+                android.util.Log.d("MainActivity", "Received REFRESH_DATA broadcast")
                 viewModel.loadData()
+                // Update fragments after a short delay to ensure data is loaded
+                binding.viewPager.postDelayed({
+                    updateAllFragments()
+                }, 100)
             }
         }
     }
 
     override fun onStart() {
         super.onStart()
-        viewModel.loadData()
+        // Data is already loaded in onCreate, but refresh if needed
+        // viewModel.loadData() // Commented out - data loaded in onCreate
         
         // Register broadcast receiver to listen for data refresh
         val filter = android.content.IntentFilter("com.android.musicplayer.REFRESH_DATA")
@@ -67,6 +101,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         } catch (e: Exception) {
             // Receiver not registered, ignore
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        executorService.shutdown()
     }
 
     private fun setupToolbar() {
@@ -105,6 +144,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         // Set listeners for fragments
         setupFragmentListeners()
+        
+        // Post a runnable to update fragments after ViewPager2 has created them
+        binding.viewPager.post {
+            updateAllFragments()
+        }
     }
 
     private fun setupFragmentListeners() {
@@ -112,9 +156,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding.viewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 updateFragmentListeners()
+                updateFABForTab(position)
+                // Update fragments when page is selected to ensure data is shown
+                updateAllFragments()
             }
         })
         updateFragmentListeners()
+        updateFABForTab(binding.viewPager.currentItem)
     }
 
     private fun updateFragmentListeners() {
@@ -132,14 +180,31 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // Set folder click listener
         val foldersFragment = getFragmentAt(5) as? FoldersFragment
         foldersFragment?.onFolderClick = { folder ->
-            // Navigate to folder detail
-            viewModel.loadFolderSongs(folder)
+            // Navigate to folder detail to view songs
+            com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
         }
     }
 
     private fun setupFAB() {
         binding.fabShuffle.setOnClickListener {
-            viewModel.shuffleAllSongs()
+            val currentPosition = binding.viewPager.currentItem
+            if (currentPosition == 5) {
+                // Folders tab - show add folder dialog with auto-scan
+                openFolderPickerForAutoScan()
+            } else {
+                // Other tabs - shuffle songs
+                viewModel.shuffleAllSongs()
+            }
+        }
+    }
+
+    private fun updateFABForTab(position: Int) {
+        if (position == 5) {
+            // Folders tab - show add icon
+            binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+        } else {
+            // Other tabs - show shuffle icon
+            binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
         }
     }
 
@@ -189,8 +254,19 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         })
 
         viewModel.folders.observe(this, Observer { folders ->
+            android.util.Log.d("MainActivity", "Folders updated: ${folders.size} folders")
             val foldersFragment = getFragmentAt(5) as? FoldersFragment
-            foldersFragment?.updateFolders(folders)
+            if (foldersFragment != null) {
+                android.util.Log.d("MainActivity", "Updating FoldersFragment with ${folders.size} folders")
+                foldersFragment.updateFolders(folders)
+                // Ensure click listener is set when folders are updated
+                foldersFragment.onFolderClick = { folder ->
+                    // Navigate to folder detail to view songs
+                    com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
+                }
+            } else {
+                android.util.Log.w("MainActivity", "FoldersFragment not found at position 5")
+            }
         })
 
         // Observe player state
@@ -221,13 +297,60 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun getFragmentAt(position: Int): BaseTabFragment? {
-        // ViewPager2 creates fragments with tags like "f0", "f1", etc.
+        // ViewPager2 with FragmentStateAdapter - try to find fragment by tag
+        // The tag format is typically "f" + position or "androidx:fragment:f" + position
         return try {
-            val fragment = supportFragmentManager.findFragmentByTag("f$position")
+            // Method 1: Try standard tag format
+            var fragment = supportFragmentManager.findFragmentByTag("f$position")
+            
+            // Method 2: Try androidx tag format
+            if (fragment == null) {
+                fragment = supportFragmentManager.findFragmentByTag("androidx:fragment:f$position")
+            }
+            
+            // Method 3: Search through all fragments and match by type
+            if (fragment == null) {
+                supportFragmentManager.fragments.forEach { frag ->
+                    if (frag is BaseTabFragment) {
+                        // Check if this fragment matches the position by checking its tag
+                        val tag = frag.tag
+                        if (tag != null && (tag.contains("f$position") || tag.endsWith(":$position"))) {
+                            fragment = frag
+                            return@forEach
+                        }
+                    }
+                }
+            }
+            
             fragment as? BaseTabFragment
         } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "Error getting fragment at position $position", e)
             null
         }
+    }
+    
+    private fun updateAllFragments() {
+        // Update all fragments with current data from ViewModel
+        val foldersFragment = getFragmentAt(5) as? FoldersFragment
+        foldersFragment?.updateFolders(viewModel.folders.value ?: emptyList())
+        foldersFragment?.onFolderClick = { folder ->
+            com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
+        }
+        
+        val songsFragment = getFragmentAt(0) as? SongsFragment
+        songsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
+        
+        val albumsFragment = getFragmentAt(1) as? AlbumsFragment
+        albumsFragment?.updateAlbums(viewModel.albums.value ?: emptyList())
+        
+        val artistsFragment = getFragmentAt(2) as? ArtistsFragment
+        artistsFragment?.updateArtists(viewModel.artists.value ?: emptyList())
+        
+        val genresFragment = getFragmentAt(3) as? GenresFragment
+        genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
+        
+        val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
+        playlistsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
     }
 
     private fun updateMiniPlayer(mediaItem: com.google.android.exoplayer2.MediaItem?) {
@@ -267,7 +390,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         val searchAdapter = SearchResultsAdapter { song ->
             // Play the selected song
             val allSongs = viewModel.songs.value ?: emptyList()
-            playSong(song, allSongs as ArrayList<Song>)
+            playSong(song, ArrayList(allSongs))
         }
         
         resultsRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
@@ -288,7 +411,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
         })
         
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle("搜索歌曲")
             .setView(dialogView)
             .setNegativeButton("关闭", null)
@@ -345,6 +468,339 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
             }
         }
+    }
+
+    private var pendingAutoScan = false
+    
+    private fun openFolderPicker() {
+        if (!isStoragePermissionGranted()) {
+            requestStoragePermission()
+            return
+        }
+
+        pendingAutoScan = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            // Use Storage Access Framework for Android 5.0+
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            startActivityForResult(intent, PICK_FOLDER_KEY)
+        } else {
+            // Fallback to manual input for older versions
+            showAddFolderDialog()
+        }
+    }
+
+    private fun openFolderPickerForAutoScan() {
+        if (!isStoragePermissionGranted()) {
+            requestStoragePermission()
+            return
+        }
+
+        pendingAutoScan = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            // Use Storage Access Framework for Android 5.0+
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            startActivityForResult(intent, PICK_FOLDER_KEY)
+        } else {
+            // Fallback to manual input for older versions
+            showAddFolderDialogForAutoScan()
+        }
+    }
+
+    private fun showAddFolderDialog() {
+        showAddFolderDialogInternal(false)
+    }
+
+    private fun showAddFolderDialogForAutoScan() {
+        showAddFolderDialogInternal(true)
+    }
+
+    private fun showAddFolderDialogInternal(autoScan: Boolean) {
+        val input = EditText(this)
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        input.hint = getString(R.string.folder_path)
+        input.setTextColor(android.graphics.Color.WHITE)
+        input.setHintTextColor(android.graphics.Color.GRAY)
+        input.setBackgroundColor(android.graphics.Color.parseColor("#333333"))
+
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.add_folder)
+            .setView(input)
+            .setPositiveButton(R.string.yes) { _, _ ->
+                val path = input.text.toString().trim()
+                if (path.isNotEmpty()) {
+                    addFolder(path, autoScan)
+                } else {
+                    Toast.makeText(this, "请输入有效的路径", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun addFolder(path: String, autoScan: Boolean = false) {
+        val folderFile = File(path)
+        if (!folderFile.exists() || !folderFile.isDirectory) {
+            Toast.makeText(this, "文件夹不存在或不是目录", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        lifecycleScope.launch {
+            try {
+                // Check if folder already exists on background thread
+                val existingFolders = withContext(Dispatchers.IO) {
+                    folderRepository.getAllFolders()
+                }
+                
+                if (existingFolders.any { it.path == path }) {
+                    Toast.makeText(this@MainActivity, "文件夹已存在", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
+                // Check if this folder is a subdirectory of an existing folder
+                val isSubdirectory = existingFolders.any { existingFolder ->
+                    path.startsWith(existingFolder.path + File.separator) || path == existingFolder.path
+                }
+                
+                val folderName = folderFile.name
+                val folder = MusicFolder(
+                    path = path,
+                    name = folderName,
+                    songCount = 0
+                )
+
+                // Insert folder on background thread
+                withContext(Dispatchers.IO) {
+                    folderRepository.insertFolder(folder)
+                }
+                
+                viewModel.loadData() // Refresh folders (async, won't block)
+                
+                // If autoScan is true and it's not a subdirectory, trigger scan
+                if (autoScan && !isSubdirectory) {
+                    // Auto-scan the folder
+                    scanFolderAndAddSongs(folder)
+                } else {
+                    Toast.makeText(this@MainActivity, "文件夹添加成功", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "添加文件夹失败", e)
+                Toast.makeText(this@MainActivity, "添加文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun scanFolderAndAddSongs(folder: MusicFolder) {
+        android.widget.Toast.makeText(this, "正在扫描文件夹: ${folder.name}", android.widget.Toast.LENGTH_SHORT).show()
+        
+        // Use lifecycleScope to ensure coroutines are properly managed
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                // Scan folder for songs (I/O operation)
+                val songs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    MusicScanner.scanWithMediaStore(contentResolver, folder.path)
+                } else {
+                    MusicScanner.scanFolder(folder.path, contentResolver)
+                }
+
+                if (songs.isEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(this@MainActivity, "文件夹中没有找到歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    return@launch
+                }
+
+                // Get all existing songs once to avoid repeated database queries
+                val existingSongs = try {
+                    playlistRepository.getSongs()
+                } catch (e: Exception) {
+                    android.util.Log.e("MainActivity", "获取现有歌曲列表失败", e)
+                    emptyList()
+                }
+                
+                // Create a set of existing paths for faster lookup
+                val existingPaths = existingSongs.map { it.path }.toMutableSet()
+
+                var addedCount = 0
+                songs.forEach { song ->
+                    try {
+                        // Check if song already exists by path
+                        if (song.path !in existingPaths) {
+                            // Save the song to database
+                            val result = saveSongDataUseCase.saveSongItem(song)
+                            if (result > 0) {
+                                addedCount++
+                                // Add to existing paths set to avoid duplicates
+                                existingPaths.add(song.path)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "保存歌曲失败: ${song.path}", e)
+                    }
+                }
+
+                // Update folder song count
+                if (addedCount > 0) {
+                    val updatedFolder = folder.copy(songCount = folder.songCount + addedCount)
+                    try {
+                        folderRepository.insertFolder(updatedFolder)
+                        withContext(Dispatchers.Main) {
+                            viewModel.loadData() // Refresh all data including songs (async)
+                            // Send broadcast to refresh data
+                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                            android.widget.Toast.makeText(this@MainActivity, "扫描完成，添加了 $addedCount 首歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "更新文件夹计数失败", e)
+                        withContext(Dispatchers.Main) {
+                            android.widget.Toast.makeText(this@MainActivity, "更新文件夹计数失败", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(this@MainActivity, "没有找到新歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "扫描文件夹失败: ${folder.path}", e)
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(this@MainActivity, "扫描文件夹失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun isStoragePermissionGranted(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_MEDIA_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestStoragePermission() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        requestPermissions(
+            arrayOf(permission),
+            REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openFolderPicker()
+            } else {
+                Toast.makeText(this, "需要存储权限才能添加文件夹", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == RESULT_OK) {
+            when (requestCode) {
+                PICK_FOLDER_KEY -> {
+                    data?.data?.let { uri ->
+                        handleFolderSelection(uri)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleFolderSelection(uri: android.net.Uri) {
+        try {
+            // Get the actual path from URI
+            val path = getPathFromUri(uri)
+            if (path != null) {
+                addFolder(path, pendingAutoScan)
+                pendingAutoScan = false
+            } else {
+                // If we can't get the path, try to use the URI directly
+                Toast.makeText(this, "无法获取文件夹路径，请使用手动输入", Toast.LENGTH_LONG).show()
+                if (pendingAutoScan) {
+                    showAddFolderDialogForAutoScan()
+                } else {
+                    showAddFolderDialog()
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "选择文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            pendingAutoScan = false
+        }
+    }
+
+    private fun getPathFromUri(uri: android.net.Uri): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // For Android 10+, we need to use DocumentFile
+            val treeUri = uri
+            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            contentResolver.takePersistableUriPermission(treeUri, takeFlags)
+            
+            // Try to get the path from the URI
+            val path = getPathFromTreeUri(uri)
+            return path
+        } else {
+            // For older versions, try to get the path directly
+            return getRealPathFromURI(uri)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getRealPathFromURI(uri: android.net.Uri): String? {
+        var result: String? = null
+        val cursor = contentResolver.query(uri, null, null, null, null)
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val columnIndex = it.getColumnIndex(android.provider.MediaStore.Images.Media.DATA)
+                if (columnIndex >= 0) {
+                    result = it.getString(columnIndex)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun getPathFromTreeUri(treeUri: android.net.Uri): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            var path = treeUri.path
+            if (path != null) {
+                // Handle content://com.android.externalstorage.documents/tree/primary%3AMusic format
+                if (path.startsWith("/tree/")) {
+                    path = path.replace("/tree/", "")
+                    // Replace encoded colons and decode
+                    path = path.replace("%3A", ":")
+                    // For primary storage, prepend /storage/emulated/0
+                    if (path.startsWith("primary:")) {
+                        path = path.replace("primary:", "/storage/emulated/0/")
+                    } else {
+                        // For other storage, try to construct path
+                        path = "/storage/$path"
+                    }
+                }
+                return path
+            }
+        }
+        return null
     }
 }
 

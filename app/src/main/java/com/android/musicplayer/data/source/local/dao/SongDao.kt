@@ -10,23 +10,35 @@ import com.android.musicplayer.data.model.Song
 interface SongDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insert(song: Song): Long
+    suspend fun insert(song: Song): Long
 
     @Query("SELECT * FROM Song")
-    fun loadAll(): MutableList<Song>
+    suspend fun loadAll(): List<Song>
 
     @Delete
-    fun delete(song: Song)
+    suspend fun delete(song: Song)
 
     @Query("DELETE FROM Song")
-    fun deleteAll()
+    suspend fun deleteAll()
 
     @Query("SELECT * FROM Song where id = :songId")
-    fun loadOneBySongId(songId: Long): Song?
+    suspend fun loadOneBySongId(songId: Long): Song?
 
     @Query("SELECT * FROM Song where title = :songTitle")
-    fun loadOneBySongTitle(songTitle: String): Song?
+    suspend fun loadOneBySongTitle(songTitle: String): Song?
+
+    @Query("SELECT * FROM Song WHERE artist = :artistName ORDER BY title ASC")
+    suspend fun loadSongsByArtist(artistName: String): List<Song>
+
+    @Query("SELECT * FROM Song WHERE album = :albumName ORDER BY title ASC")
+    suspend fun loadSongsByAlbum(albumName: String): List<Song>
+
+    @Query("SELECT * FROM Song WHERE genre = :genreName ORDER BY title ASC")
+    suspend fun loadSongsByGenre(genreName: String): List<Song>
+
+    @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC")
+    suspend fun loadAllOrderedByPinned(): List<Song>
 
     @Update
-    fun update(song: Song)
+    suspend fun update(song: Song)
 }

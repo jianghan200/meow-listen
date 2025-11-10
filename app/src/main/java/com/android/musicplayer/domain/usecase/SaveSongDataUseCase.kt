@@ -4,7 +4,7 @@ import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.domain.repository.PlaylistRepository
 
 class SaveSongDataUseCase(private val playlistRepository: PlaylistRepository) {
-    fun saveSongItem(song: Song) {
-        playlistRepository.saveSongData(song)
+    suspend fun saveSongItem(song: Song): Long {
+        return playlistRepository.saveSongData(song)
     }
 }

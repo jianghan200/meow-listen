@@ -1,10 +1,12 @@
 package com.android.musicplayer.presentation.main
 
+import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.data.model.Artist
 import com.android.musicplayer.databinding.ItemArtistBinding
+import com.android.musicplayer.utils.AlbumArtLoader
 import coil.load
 import java.io.File
 
@@ -78,19 +80,42 @@ class ArtistsFragment : BaseTabFragment() {
                 }
                 binding.artistSubtitle.text = subtitle
 
-                artist.albumArt?.let { nonNullImage ->
-                    binding.artistIcon.load(File(nonNullImage)) {
+                // 先显示占位符
+                binding.artistIcon.setImageResource(
+                    com.android.musicplayer.R.drawable.placeholder
+                )
+
+                // 如果有已存在的封面，直接显示
+                if (!artist.albumArt.isNullOrEmpty()) {
+                    binding.artistIcon.load(File(artist.albumArt)) {
                         placeholder(com.android.musicplayer.R.drawable.placeholder)
                         error(com.android.musicplayer.R.drawable.placeholder)
                     }
-                } ?: run {
-                    binding.artistIcon.setImageResource(
-                        com.android.musicplayer.R.drawable.placeholder
-                    )
+                } else {
+                    // 异步加载艺术家封面：获取该艺术家的第一首歌曲并加载其封面
+                    val mainActivity = activity as? MainActivity
+                    val firstSong = mainActivity?.viewModel?.songs?.value
+                        ?.firstOrNull { it.artist == artist.name }
+                    
+                    if (firstSong != null) {
+                        val contentResolver: ContentResolver? = binding.root.context.contentResolver
+                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
+                            // 确保还是当前绑定的艺术家（防止 RecyclerView 复用导致的问题）
+                            if (song.artist == artist.name && !albumArtPath.isNullOrEmpty()) {
+                                binding.artistIcon.load(File(albumArtPath)) {
+                                    placeholder(com.android.musicplayer.R.drawable.placeholder)
+                                    error(com.android.musicplayer.R.drawable.placeholder)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 binding.root.setOnClickListener {
-                    // Navigate to artist detail
+                    com.android.musicplayer.presentation.artist.ArtistActivity.start(
+                        requireContext(),
+                        artist
+                    )
                 }
             }
         }
