@@ -1,26 +1,50 @@
 package com.android.musicplayer.presentation.settings
 
+import android.Manifest
 import android.app.AlertDialog
+import android.app.ProgressDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.Observer
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
+import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivitySettingsBinding
 import com.android.musicplayer.databinding.ItemFolderSettingsBinding
 import com.android.musicplayer.domain.repository.FolderRepository
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.utils.MusicScanner
 import org.koin.android.ext.android.inject
 import java.io.File
+import java.util.concurrent.Executors
+import android.os.Handler
+import android.os.Looper
 
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var adapter: FolderListAdapter
     private val folderRepository: FolderRepository by inject()
+    private val playlistRepository: PlaylistRepository by inject()
+    private val saveSongDataUseCase: SaveSongDataUseCase by inject()
+    private val executorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var progressDialog: ProgressDialog? = null
+    
+    companion object {
+        private const val PICK_FOLDER_KEY = 2018
+        private const val REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE = 7031
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,26 +56,55 @@ class SettingsActivity : AppCompatActivity() {
 
         setupRecyclerView()
         setupFAB()
+        setupButtons()
 
         loadFolders()
     }
 
     private fun setupRecyclerView() {
-        adapter = FolderListAdapter { folder ->
-            showDeleteConfirmDialog(folder)
-        }
+        adapter = FolderListAdapter(
+            onDeleteClick = { folder ->
+                showDeleteConfirmDialog(folder)
+            },
+            onScanClick = { folder ->
+                scanFolder(folder)
+            }
+        )
         binding.foldersRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.foldersRecyclerView.adapter = adapter
     }
 
     private fun setupFAB() {
         binding.fabAddFolder.setOnClickListener {
-            showAddFolderDialog()
+            openFolderPicker()
+        }
+    }
+
+    private fun setupButtons() {
+        binding.btnAddFolder.setOnClickListener {
+            openFolderPicker()
+        }
+
+        binding.btnScanFolders.setOnClickListener {
+            scanAllFolders()
         }
     }
 
     private fun loadFolders() {
         adapter.folders = folderRepository.getAllFolders()
+    }
+
+    private fun openFolderPicker() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            // Use Storage Access Framework for Android 5.0+
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            startActivityForResult(intent, PICK_FOLDER_KEY)
+        } else {
+            // Fallback to manual input for older versions
+            showAddFolderDialog()
+        }
     }
 
     private fun showAddFolderDialog() {
@@ -67,7 +120,7 @@ class SettingsActivity : AppCompatActivity() {
                 if (path.isNotEmpty()) {
                     addFolder(path)
                 } else {
-                    Toast.makeText(this, "Please enter a valid path", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "请输入有效的路径", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton(R.string.no, null)
@@ -111,13 +164,293 @@ class SettingsActivity : AppCompatActivity() {
         Toast.makeText(this, "Folder deleted", Toast.LENGTH_SHORT).show()
     }
 
+    private fun isStoragePermissionGranted(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_MEDIA_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestStoragePermission() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        requestPermissions(
+            arrayOf(permission),
+            REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                openFolderPicker()
+            } else {
+                Toast.makeText(this, getString(R.string.you_denied_permission), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == RESULT_OK) {
+            when (requestCode) {
+                PICK_FOLDER_KEY -> {
+                    data?.data?.let { uri ->
+                        handleFolderSelection(uri)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun handleFolderSelection(uri: android.net.Uri) {
+        try {
+            // Get the actual path from URI
+            val path = getPathFromUri(uri)
+            if (path != null) {
+                addFolder(path)
+            } else {
+                // If we can't get the path, try to use the URI directly
+                // This might happen with some file managers
+                Toast.makeText(this, "无法获取文件夹路径，请使用手动输入", Toast.LENGTH_LONG).show()
+                showAddFolderDialog()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "选择文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun getPathFromUri(uri: android.net.Uri): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // For Android 10+, we need to use DocumentFile
+            val treeUri = uri
+            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            contentResolver.takePersistableUriPermission(treeUri, takeFlags)
+            
+            // Try to get the path from the URI
+            val path = getPathFromTreeUri(uri)
+            return path
+        } else {
+            // For older versions, try to get the path directly
+            return getRealPathFromURI(uri)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getRealPathFromURI(uri: android.net.Uri): String? {
+        var result: String? = null
+        val cursor = contentResolver.query(uri, null, null, null, null)
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val columnIndex = it.getColumnIndex(android.provider.MediaStore.Images.Media.DATA)
+                if (columnIndex >= 0) {
+                    result = it.getString(columnIndex)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun getPathFromTreeUri(treeUri: android.net.Uri): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            var path = treeUri.path
+            if (path != null) {
+                // Handle content://com.android.externalstorage.documents/tree/primary%3AMusic format
+                if (path.startsWith("/tree/")) {
+                    path = path.replace("/tree/", "")
+                    // Replace encoded colons and decode
+                    path = path.replace("%3A", ":")
+                    // For primary storage, prepend /storage/emulated/0
+                    if (path.startsWith("primary:")) {
+                        path = path.replace("primary:", "/storage/emulated/0/")
+                    } else {
+                        // For other storage, try to construct path
+                        path = "/storage/$path"
+                    }
+                }
+                return path
+            }
+        }
+        return null
+    }
+
+
+    private fun scanAllFolders() {
+        val folders = folderRepository.getAllFolders()
+        if (folders.isEmpty()) {
+            Toast.makeText(this, "请先添加文件夹", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!isStoragePermissionGranted()) {
+            Toast.makeText(this, "需要存储权限", Toast.LENGTH_SHORT).show()
+            requestStoragePermission()
+            return
+        }
+
+        showProgressDialog("正在扫描所有文件夹...")
+        
+        executorService.execute {
+            try {
+                var totalScanned = 0
+                folders.forEachIndexed { index, folder ->
+                    mainHandler.post {
+                        progressDialog?.setMessage("正在扫描: ${folder.name} (${index + 1}/${folders.size})")
+                    }
+                    val scanned = scanFolderInBackground(folder)
+                    totalScanned += scanned
+                }
+                
+                mainHandler.post {
+                    dismissProgressDialog()
+                    Toast.makeText(this@SettingsActivity, "扫描完成，共添加 $totalScanned 首歌曲", Toast.LENGTH_SHORT).show()
+                    // Notify MainActivity to refresh data
+                    sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsActivity", "扫描文件夹时出错", e)
+                mainHandler.post {
+                    dismissProgressDialog()
+                    Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun scanFolder(folder: MusicFolder) {
+        if (!isStoragePermissionGranted()) {
+            Toast.makeText(this, "需要存储权限", Toast.LENGTH_SHORT).show()
+            requestStoragePermission()
+            return
+        }
+
+        showProgressDialog("正在扫描: ${folder.name}")
+        
+        executorService.execute {
+            try {
+                val addedCount = scanFolderInBackground(folder)
+                
+                mainHandler.post {
+                    dismissProgressDialog()
+                    if (addedCount > 0) {
+                        Toast.makeText(this@SettingsActivity, "扫描完成，添加了 $addedCount 首歌曲", Toast.LENGTH_SHORT).show()
+                        // Notify MainActivity to refresh data
+                        sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                    } else {
+                        Toast.makeText(this@SettingsActivity, "未找到新歌曲", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsActivity", "扫描文件夹时出错: ${folder.path}", e)
+                mainHandler.post {
+                    dismissProgressDialog()
+                    Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun scanFolderInBackground(folder: MusicFolder): Int {
+        android.util.Log.d("SettingsActivity", "开始扫描文件夹: ${folder.path}")
+        
+        val songs = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Use MediaStore for Android 10+
+                MusicScanner.scanWithMediaStore(contentResolver, folder.path)
+            } else {
+                // Use file system scanning for older versions, but try MediaStore first
+                MusicScanner.scanFolder(folder.path, contentResolver)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("SettingsActivity", "扫描文件夹失败: ${folder.path}", e)
+            emptyList()
+        }
+
+        android.util.Log.d("SettingsActivity", "找到 ${songs.size} 首歌曲")
+
+        var addedCount = 0
+        songs.forEach { song ->
+            try {
+                // Check if song already exists to avoid duplicates
+                val existingSong = playlistRepository.getSongs()?.firstOrNull { it.path == song.path }
+                if (existingSong == null) {
+                    saveSongDataUseCase.saveSongItem(song)
+                    addedCount++
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsActivity", "保存歌曲失败: ${song.path}", e)
+                // Continue with next song
+            }
+        }
+
+        // Update folder song count on main thread
+        if (addedCount > 0) {
+            mainHandler.post {
+                val updatedFolder = folder.copy(songCount = folder.songCount + addedCount)
+                try {
+                    folderRepository.insertFolder(updatedFolder)
+                    loadFolders()
+                } catch (e: Exception) {
+                    android.util.Log.e("SettingsActivity", "更新文件夹计数失败", e)
+                }
+            }
+        }
+
+        return addedCount
+    }
+
+    private fun showProgressDialog(message: String) {
+        mainHandler.post {
+            if (progressDialog == null || !progressDialog!!.isShowing) {
+                progressDialog = ProgressDialog(this@SettingsActivity).apply {
+                    setMessage(message)
+                    setCancelable(false)
+                    setProgressStyle(ProgressDialog.STYLE_SPINNER)
+                }
+                progressDialog?.show()
+            } else {
+                progressDialog?.setMessage(message)
+            }
+        }
+    }
+
+    private fun dismissProgressDialog() {
+        mainHandler.post {
+            progressDialog?.dismiss()
+            progressDialog = null
+        }
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         onBackPressed()
         return true
     }
 
-    inner class FolderListAdapter(private val onDeleteClick: (MusicFolder) -> Unit) :
-        androidx.recyclerview.widget.RecyclerView.Adapter<FolderListAdapter.FolderViewHolder>() {
+    override fun onDestroy() {
+        super.onDestroy()
+        executorService.shutdown()
+        dismissProgressDialog()
+    }
+
+    inner class FolderListAdapter(
+        private val onDeleteClick: (MusicFolder) -> Unit,
+        private val onScanClick: (MusicFolder) -> Unit
+    ) : androidx.recyclerview.widget.RecyclerView.Adapter<FolderListAdapter.FolderViewHolder>() {
 
         var folders: List<MusicFolder> = emptyList()
             set(value) {
@@ -148,7 +481,11 @@ class SettingsActivity : AppCompatActivity() {
 
             fun bind(folder: MusicFolder) {
                 binding.folderName.text = folder.name
-                binding.folderPath.text = folder.path
+                binding.folderPath.text = "${folder.path}\n${folder.songCount} 首歌曲"
+
+                binding.root.setOnClickListener {
+                    onScanClick(folder)
+                }
 
                 binding.folderDelete.setOnClickListener {
                     onDeleteClick(folder)

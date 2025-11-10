@@ -5,21 +5,25 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Toast
 import androidx.annotation.NonNull
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
+import coil.load
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityMainBinding
+import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.player.BaseSongPlayerActivity
 import com.google.android.material.tabs.TabLayoutMediator
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import java.io.File
 
 class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
@@ -39,9 +43,30 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setupObservers()
     }
 
+    private val refreshReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action == "com.android.musicplayer.REFRESH_DATA") {
+                viewModel.loadData()
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         viewModel.loadData()
+        
+        // Register broadcast receiver to listen for data refresh
+        val filter = android.content.IntentFilter("com.android.musicplayer.REFRESH_DATA")
+        registerReceiver(refreshReceiver, filter)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        try {
+            unregisterReceiver(refreshReceiver)
+        } catch (e: Exception) {
+            // Receiver not registered, ignore
+        }
     }
 
     private fun setupToolbar() {
@@ -49,8 +74,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setSupportActionBar(binding.toolbar)
 
         binding.searchButton.setOnClickListener {
-            // TODO: Implement search
-            Toast.makeText(this, "Search coming soon", Toast.LENGTH_SHORT).show()
+            showSearchDialog()
         }
 
         binding.menuButton.setOnClickListener {
@@ -145,6 +169,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun setupObservers() {
         viewModel.songs.observe(this, Observer { songs ->
             updateFragments(songs)
+            // Albums, artists, and genres are automatically updated in ViewModel
+            // when songs change, but we need to ensure fragments are updated
         })
 
         viewModel.albums.observe(this, Observer { albums ->
@@ -231,6 +257,94 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun removeSongItem(song: Song) {
         viewModel.removeSong(song)
+    }
+
+    private fun showSearchDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_search, null)
+        val searchEditText = dialogView.findViewById<android.widget.EditText>(R.id.search_edit_text)
+        val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.search_results_recycler_view)
+        
+        val searchAdapter = SearchResultsAdapter { song ->
+            // Play the selected song
+            val allSongs = viewModel.songs.value ?: emptyList()
+            playSong(song, allSongs as ArrayList<Song>)
+        }
+        
+        resultsRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        resultsRecyclerView.adapter = searchAdapter
+        
+        // Perform search as user types
+        searchEditText.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val query = s?.toString()?.trim() ?: ""
+                if (query.isNotEmpty()) {
+                    val results = viewModel.searchSongs(query)
+                    searchAdapter.songs = results
+                } else {
+                    searchAdapter.songs = emptyList()
+                }
+            }
+        })
+        
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("搜索歌曲")
+            .setView(dialogView)
+            .setNegativeButton("关闭", null)
+            .create()
+        
+        dialog.show()
+    }
+
+    inner class SearchResultsAdapter(
+        private val onSongClick: (Song) -> Unit
+    ) : androidx.recyclerview.widget.RecyclerView.Adapter<SearchResultsAdapter.SearchViewHolder>() {
+
+        var songs: List<Song> = emptyList()
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): SearchViewHolder {
+            val binding = HolderSongBinding.inflate(
+                android.view.LayoutInflater.from(parent.context),
+                parent,
+                false
+            )
+            return SearchViewHolder(binding)
+        }
+
+        override fun onBindViewHolder(holder: SearchViewHolder, position: Int) {
+            holder.bind(songs[position])
+        }
+
+        override fun getItemCount(): Int = songs.size
+
+        inner class SearchViewHolder(private val binding: HolderSongBinding) :
+            androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
+
+            fun bind(song: Song) {
+                binding.musicItemNameTextView.text = song.title ?: ""
+                binding.musicItemArtistTextView.text = song.artist ?: ""
+
+                song.albumArt?.let { nonNullImage ->
+                    binding.musicItemAvatarImageView.load(File(nonNullImage)) {
+                        placeholder(R.drawable.placeholder)
+                        error(R.drawable.placeholder)
+                    }
+                } ?: run {
+                    binding.musicItemAvatarImageView.setImageResource(
+                        R.drawable.placeholder
+                    )
+                }
+
+                binding.root.setOnClickListener {
+                    onSongClick(song)
+                }
+            }
+        }
     }
 }
 

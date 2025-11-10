@@ -28,19 +28,23 @@ class MainViewModel(
 
     fun loadData() {
         loadSongs()
-        loadAlbums()
-        loadArtists()
-        loadGenres()
         loadFolders()
     }
 
     private fun loadSongs() {
         val songsList = getSongsUseCase.getSongs() ?: emptyList()
         songs.value = songsList
+        // After songs are loaded, update albums, artists, and genres
+        updateAlbumsArtistsGenres(songsList)
     }
 
-    private fun loadAlbums() {
-        val songsList = songs.value ?: emptyList()
+    private fun updateAlbumsArtistsGenres(songsList: List<Song>) {
+        loadAlbums(songsList)
+        loadArtists(songsList)
+        loadGenres(songsList)
+    }
+
+    private fun loadAlbums(songsList: List<Song>) {
         val albumMap = mutableMapOf<String, Album>()
 
         songsList.forEach { song ->
@@ -59,8 +63,7 @@ class MainViewModel(
         albums.value = albumMap.values.toList()
     }
 
-    private fun loadArtists() {
-        val songsList = songs.value ?: emptyList()
+    private fun loadArtists(songsList: List<Song>) {
         val artistMap = mutableMapOf<String, Artist>()
         val artistAlbums = mutableMapOf<String, MutableSet<String>>()
 
@@ -91,8 +94,7 @@ class MainViewModel(
         artists.value = artistMap.values.toList()
     }
 
-    private fun loadGenres() {
-        val songsList = songs.value ?: emptyList()
+    private fun loadGenres(songsList: List<Song>) {
         val genreMap = mutableMapOf<String, Genre>()
 
         songsList.forEach { song ->
@@ -129,6 +131,17 @@ class MainViewModel(
         if (songsList.isNotEmpty()) {
             val shuffled = songsList.shuffled()
             // TODO: Start playing shuffled list
+        }
+    }
+
+    fun searchSongs(query: String): List<Song> {
+        val allSongs = songs.value ?: emptyList()
+        val lowerQuery = query.lowercase()
+        
+        return allSongs.filter { song ->
+            song.title?.lowercase()?.contains(lowerQuery) == true ||
+            song.artist?.lowercase()?.contains(lowerQuery) == true ||
+            song.album?.lowercase()?.contains(lowerQuery) == true
         }
     }
 }
