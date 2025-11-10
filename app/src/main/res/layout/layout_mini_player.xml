@@ -3,32 +3,48 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/mini_player_container"
     android:layout_width="match_parent"
-    android:layout_height="64dp"
-    android:background="#1A1A1A"
-    android:padding="8dp"
-    android:elevation="4dp"
-    android:visibility="gone">
+    android:layout_height="72dp"
+    android:background="@drawable/mini_player_background"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="8dp"
+    android:elevation="8dp"
+    android:visibility="gone"
+    android:clickable="true"
+    android:focusable="true">
 
-    <ImageView
-        android:id="@+id/mini_player_icon"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:src="@drawable/itunes"
-        android:scaleType="centerCrop"
-        android:background="@drawable/placeholder"
+    <!-- Album Art -->
+    <androidx.cardview.widget.CardView
+        android:id="@+id/mini_player_album_art_container"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="0dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        app:layout_constraintBottom_toTopOf="@id/mini_player_progress">
 
+        <ImageView
+            android:id="@+id/mini_player_album_art"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:contentDescription="Album Art"
+            android:background="@drawable/placeholder" />
+    </androidx.cardview.widget.CardView>
+
+    <!-- Song Info Container -->
     <LinearLayout
         android:id="@+id/mini_player_info"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:layout_marginStart="12dp"
-        android:layout_marginEnd="8dp"
-        app:layout_constraintStart_toEndOf="@id/mini_player_icon"
-        app:layout_constraintTop_toTopOf="parent"
+        android:layout_marginEnd="12dp"
+        android:gravity="center_vertical"
+        app:layout_constraintStart_toEndOf="@id/mini_player_album_art_container"
+        app:layout_constraintTop_toTopOf="@id/mini_player_album_art_container"
         app:layout_constraintBottom_toTopOf="@id/mini_player_progress"
         app:layout_constraintEnd_toStartOf="@id/mini_player_controls">
 
@@ -36,53 +52,36 @@
             android:id="@+id/mini_player_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@android:color/white"
+            android:textColor="@color/colorTextPrimary"
             android:textSize="14sp"
+            android:textStyle="normal"
             android:maxLines="1"
-            android:ellipsize="end" />
+            android:ellipsize="end"
+            android:lineSpacingExtra="2dp" />
 
         <TextView
             android:id="@+id/mini_player_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#808080"
+            android:textColor="@color/colorTextSecondary"
             android:textSize="12sp"
             android:maxLines="1"
             android:ellipsize="end" />
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/mini_player_progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="0dp"
-        android:layout_height="2dp"
-        android:progressTint="@android:color/white"
-        android:progressBackgroundTint="#404040"
-        android:max="100"
-        android:progress="0"
-        app:layout_constraintStart_toStartOf="@id/mini_player_info"
-        app:layout_constraintEnd_toEndOf="@id/mini_player_info"
-        app:layout_constraintTop_toBottomOf="@id/mini_player_info"
-        app:layout_constraintBottom_toBottomOf="parent" />
-
+    <!-- Playback Controls -->
     <LinearLayout
         android:id="@+id/mini_player_controls"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
+        android:layout_marginEnd="4dp"
+        android:clickable="true"
+        android:focusable="true"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent">
-
-        <TextView
-            android:id="@+id/mini_player_repeat_indicator"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="SO"
-            android:textColor="@android:color/white"
-            android:textSize="10sp"
-            android:visibility="gone" />
+        app:layout_constraintTop_toTopOf="@id/mini_player_album_art_container"
+        app:layout_constraintBottom_toTopOf="@id/mini_player_progress">
 
         <ImageButton
             android:id="@+id/mini_player_play_pause"
@@ -90,8 +89,9 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_play_arrow_24"
-            android:tint="@android:color/white"
-            android:contentDescription="Play/Pause" />
+            android:tint="@color/iconColor"
+            android:contentDescription="Play/Pause"
+            android:padding="8dp" />
 
         <ImageButton
             android:id="@+id/mini_player_next"
@@ -99,9 +99,27 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_skip_next_24"
-            android:tint="@android:color/white"
-            android:contentDescription="Next" />
+            android:tint="@color/iconColor"
+            android:contentDescription="Next"
+            android:padding="8dp" />
     </LinearLayout>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+    <!-- Progress Bar -->
+    <ProgressBar
+        android:id="@+id/mini_player_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="2dp"
+        android:progressTint="@color/progressBarColor"
+        android:progressBackgroundTint="@color/progressBarBackground"
+        android:max="100"
+        android:progress="0"
+        android:layout_marginTop="6dp"
+        android:layout_marginStart="0dp"
+        android:layout_marginEnd="0dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mini_player_album_art_container"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
+</androidx.constraintlayout.widget.ConstraintLayout>

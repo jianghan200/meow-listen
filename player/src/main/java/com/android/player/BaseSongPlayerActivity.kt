@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -16,6 +17,12 @@ import com.android.player.util.orFalse
 import com.google.android.exoplayer2.MediaItem
 
 open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback {
+    
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Note: Theme is applied in MainApplication or individual Activities
+        // This ensures theme is set before setContentView
+        super.onCreate(savedInstanceState)
+    }
 
     private var mService: SongPlayerService? = null
     private var mBound = false
@@ -47,8 +54,11 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
             mService = binder.service
             mBound = true
             mService?.subscribeToSongPlayerUpdates()
-            mHandler.sendEmptyMessage(msg)
             mService?.addListener(this@BaseSongPlayerActivity)
+            // Only send message if msg is set (non-zero), otherwise just bind to receive updates
+            if (msg != 0) {
+                mHandler.sendEmptyMessage(msg)
+            }
         }
 
         override fun onServiceDisconnected(classname: ComponentName) {
@@ -58,7 +68,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         }
     }
 
-    private fun bindPlayerService() {
+    protected fun bindPlayerService() {
         if (!mBound) bindService(
             Intent(this, SongPlayerService::class.java),
             mConnection, Context.BIND_AUTO_CREATE

@@ -24,6 +24,7 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
+import com.android.musicplayer.utils.ThemeManager
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.util.concurrent.Executors
@@ -50,6 +51,8 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Apply theme before setting content view
+        ThemeManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -60,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
         setupRecyclerView()
         setupFAB()
         setupButtons()
+        setupThemeButton()
 
         loadFolders()
     }
@@ -93,6 +97,43 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupThemeButton() {
+        binding.btnTheme.setOnClickListener {
+            showThemeSelectionDialog()
+        }
+    }
+
+    private fun showThemeSelectionDialog() {
+        val themes = arrayOf(
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark),
+            getString(R.string.theme_system)
+        )
+        val currentMode = ThemeManager.getThemeMode(this)
+        val selectedIndex = when (currentMode) {
+            ThemeManager.ThemeMode.LIGHT -> 0
+            ThemeManager.ThemeMode.DARK -> 1
+            ThemeManager.ThemeMode.FOLLOW_SYSTEM -> 2
+        }
+
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.select_theme)
+            .setSingleChoiceItems(themes, selectedIndex) { dialog, which ->
+                val mode = when (which) {
+                    0 -> ThemeManager.ThemeMode.LIGHT
+                    1 -> ThemeManager.ThemeMode.DARK
+                    2 -> ThemeManager.ThemeMode.FOLLOW_SYSTEM
+                    else -> ThemeManager.ThemeMode.FOLLOW_SYSTEM
+                }
+                ThemeManager.setThemeMode(this, mode)
+                dialog.dismiss()
+                // Recreate activity to apply theme
+                recreate()
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
     private fun loadFolders() {
         lifecycleScope.launch {
             try {
@@ -120,9 +161,6 @@ class SettingsActivity : AppCompatActivity() {
         val input = EditText(this)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         input.hint = getString(R.string.folder_path)
-        input.setTextColor(android.graphics.Color.WHITE)
-        input.setHintTextColor(android.graphics.Color.GRAY)
-        input.setBackgroundColor(android.graphics.Color.parseColor("#333333"))
 
         AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.add_folder)

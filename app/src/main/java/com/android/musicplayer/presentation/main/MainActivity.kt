@@ -28,6 +28,7 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
+import com.android.musicplayer.utils.ThemeManager
 import android.text.InputType
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
@@ -57,6 +58,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Apply theme before setting content view
+        ThemeManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -224,38 +227,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun setupMiniPlayer() {
-        // Add swipe up gesture to open full player
-        var startY = 0f
-        var isSwipe = false
-        binding.miniPlayer.miniPlayerContainer.setOnTouchListener { v, event ->
-            when (event.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    startY = event.y
-                    isSwipe = false
-                    false
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    val diffY = startY - event.y
-                    if (diffY > 50) { // Swipe up threshold
-                        isSwipe = true
-                    }
-                    false
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    if (isSwipe) {
-                        openFullPlayer()
-                        true
-                    } else {
-                        // If not a swipe, treat as click
-                        openFullPlayer()
-                        true
-                    }
-                }
-                else -> false
-            }
+        // Add click listener to open full player when clicking on mini player (excluding controls)
+        binding.miniPlayer.miniPlayerContainer.setOnClickListener {
+            openFullPlayer()
         }
 
         binding.miniPlayer.miniPlayerPlayPause.setOnClickListener {
+            // Stop event propagation to prevent opening full player
             if (songPlayerViewModel.isPlayingData.value == true) {
                 pause()
             } else {
@@ -265,6 +243,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
 
         binding.miniPlayer.miniPlayerNext.setOnClickListener {
+            // Stop event propagation to prevent opening full player
             next()
         }
     }
@@ -353,8 +332,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         songPlayerViewModel.songPositionData.observe(this, Observer { position ->
             songPlayerViewModel.songDurationData.value?.let { duration ->
-                if (duration > 0) {
-                    val progress = (position * 100 / duration).toInt()
+                if (duration > 0 && position >= 0) {
+                    val progress = if (duration > 0) {
+                        ((position * 100L) / duration).toInt().coerceIn(0, 100)
+                    } else {
+                        0
+                    }
                     binding.miniPlayer.miniPlayerProgress.progress = progress
                 }
             }
@@ -438,11 +421,47 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun updateMiniPlayer(mediaItem: com.google.android.exoplayer2.MediaItem?) {
         if (mediaItem != null) {
             binding.miniPlayer.miniPlayerContainer.visibility = View.VISIBLE
-            binding.miniPlayer.miniPlayerTitle.text = mediaItem.mediaMetadata.albumTitle?.toString() ?: ""
-            binding.miniPlayer.miniPlayerArtist.text = mediaItem.mediaMetadata.albumArtist?.toString() 
+            
+            // Convert MediaItem to Song to get full information
+            val song = Song(mediaItem)
+            
+            // Update song title and artist
+            binding.miniPlayer.miniPlayerTitle.text = song.title ?: mediaItem.mediaMetadata.title?.toString() ?: ""
+            binding.miniPlayer.miniPlayerArtist.text = song.artist ?: mediaItem.mediaMetadata.artist?.toString() 
                 ?: getString(R.string.unknown_artist)
+            
+            // Load album art
+            loadMiniPlayerAlbumArt(song)
         } else {
             binding.miniPlayer.miniPlayerContainer.visibility = View.GONE
+        }
+    }
+    
+    private fun loadMiniPlayerAlbumArt(song: Song) {
+        // Set placeholder first
+        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.placeholder)
+        
+        // If album art path exists, load it directly
+        if (!song.albumArt.isNullOrEmpty()) {
+            binding.miniPlayer.miniPlayerAlbumArt.load(File(song.albumArt)) {
+                placeholder(R.drawable.placeholder)
+                error(R.drawable.placeholder)
+            }
+        } else {
+            // Asynchronously load album art from MediaStore
+            val contentResolver: android.content.ContentResolver? = contentResolver
+            com.android.musicplayer.utils.AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
+                // Ensure this is still the current song
+                val currentMediaItem = songPlayerViewModel.mediaItemData.value
+                if (currentMediaItem != null && Song(currentMediaItem).id == loadedSong.id) {
+                    if (!albumArtPath.isNullOrEmpty()) {
+                        binding.miniPlayer.miniPlayerAlbumArt.load(File(albumArtPath)) {
+                            placeholder(R.drawable.placeholder)
+                            error(R.drawable.placeholder)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -604,9 +623,6 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         val input = EditText(this)
         input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         input.hint = getString(R.string.folder_path)
-        input.setTextColor(android.graphics.Color.WHITE)
-        input.setHintTextColor(android.graphics.Color.GRAY)
-        input.setBackgroundColor(android.graphics.Color.parseColor("#333333"))
 
         AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.add_folder)

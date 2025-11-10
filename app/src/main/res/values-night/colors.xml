@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary colors (same for both themes) -->
+    <color name="colorPrimary">#FFA936</color>
+    <color name="colorPrimaryDark">#FF9800</color>
+    <color name="colorPrimaryLight">#4A6572</color>
+    <color name="colorAccent">#FFA936</color>
+
+    <!-- Dark Mode text colors -->
+    <color name="colorTextPrimary">#FFFFFF</color>
+    <color name="colorTextSecondary">#B0B0B0</color>
+    <color name="colorTextHint">#808080</color>
+    <color name="gainsBoro">#B0B0B0</color>
+    <color name="whiteSmoke">#1E1E1E</color>
+    
+    <!-- Dark Mode background colors -->
+    <color name="backgroundColor">#121212</color>
+    <color name="surfaceColor">#1E1E1E</color>
+    <color name="surfaceVariant">#2C2C2C</color>
+    
+    <!-- Icon and control colors -->
+    <color name="iconColor">#FFFFFF</color>
+    <color name="dividerColor">#424242</color>
+    
+    <!-- Progress bar colors -->
+    <color name="progressBarColor">#9C27B0</color>
+    <color name="progressBarBackground">#404040</color>
+    
+    <!-- Tab colors for Dark Mode - use lighter orange (#FFCC80) for maximum contrast and readability -->
+    <color name="tabSelectedTextColor">#FFCC80</color>
+    <color name="tabUnselectedTextColor">#B0B0B0</color>
+    <color name="appBarBackground">#1E1E1E</color>
+</resources>
+

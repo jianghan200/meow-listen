@@ -1,17 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Primary colors -->
     <color name="colorPrimary">#FFA936</color>
     <color name="colorPrimaryDark">#FF9800</color>
     <color name="colorPrimaryLight">#4A6572</color>
-    <color name="colorAccent">#000000</color>
+    <color name="colorAccent">#FFA936</color>
 
-    <!-- Dark Mode text colors -->
-    <color name="colorTextPrimary">#FFFFFF</color>
-    <color name="colorTextSecondary">#808080</color>
-    <color name="gainsBoro">#b9b9b9</color>
-    <color name="whiteSmoke">#f4f4f4</color>
+    <!-- Light Mode text colors -->
+    <color name="colorTextPrimary">#212121</color>
+    <color name="colorTextSecondary">#757575</color>
+    <color name="colorTextHint">#BDBDBD</color>
+    <color name="gainsBoro">#757575</color>
+    <color name="whiteSmoke">#F5F5F5</color>
     
-    <!-- Dark Mode background colors -->
-    <color name="backgroundColor">#000000</color>
-    <color name="surfaceColor">#121212</color>
+    <!-- Light Mode background colors -->
+    <color name="backgroundColor">#FFFFFF</color>
+    <color name="surfaceColor">#FFFFFF</color>
+    <color name="surfaceVariant">#F5F5F5</color>
+    
+    <!-- Icon and control colors -->
+    <color name="iconColor">#212121</color>
+    <color name="dividerColor">#E0E0E0</color>
+    
+    <!-- Progress bar colors -->
+    <color name="progressBarColor">#9C27B0</color>
+    <color name="progressBarBackground">#E0E0E0</color>
+    
+    <!-- Tab colors for Light Mode -->
+    <color name="tabSelectedTextColor">#FFA936</color>
+    <color name="tabUnselectedTextColor">#212121</color>
+    <color name="appBarBackground">#FFFFFF</color>
 </resources>

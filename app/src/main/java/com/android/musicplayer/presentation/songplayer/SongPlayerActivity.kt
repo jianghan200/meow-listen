@@ -46,11 +46,21 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     fun setData(song : Song?){
         song?.let {song->
-            val mediaItems = ArrayList<MediaItem>()
-            mSongList?.forEach {
-                mediaItems.add(it.createMediaItem())
+            // Check if this song is already playing
+            val currentMediaItem = songPlayerViewModel.mediaItemData.value
+            val isSameSong = currentMediaItem?.mediaId == song.id
+            
+            // Only play if it's a different song
+            // If it's the same song, the service is already playing it, so we don't need to restart
+            if (!isSameSong) {
+                val mediaItems = ArrayList<MediaItem>()
+                mSongList?.forEach {
+                    mediaItems.add(it.createMediaItem())
+                }
+                play(mediaItems, song.createMediaItem())
             }
-            play(mediaItems, song.createMediaItem())
+            // If it's the same song, do nothing - the service is already playing it
+            // and the UI will be updated via the ViewModel observers
         }
     }
 
@@ -60,6 +70,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         setContentView(binding.root)
 
         onNewIntent(intent)
+        
+        // Ensure service is bound so we can receive player state updates
+        // This is important even if the song is already playing
+        // If service is not already bound, bind it now
+        bindPlayerService()
 
         with(songPlayerViewModel) {
             songDurationData.observe(this@SongPlayerActivity, Observer {

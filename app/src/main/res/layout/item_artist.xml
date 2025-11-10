@@ -34,7 +34,7 @@
             android:id="@+id/artist_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@android:color/white"
+            android:textColor="@color/colorTextPrimary"
             android:textSize="16sp"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -43,7 +43,7 @@
             android:id="@+id/artist_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#808080"
+            android:textColor="@color/colorTextSecondary"
             android:textSize="14sp"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -55,7 +55,7 @@
         android:layout_height="40dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:src="@android:drawable/ic_menu_more"
-        android:tint="#808080"
+        android:tint="@color/colorTextSecondary"
         android:contentDescription="More options"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"

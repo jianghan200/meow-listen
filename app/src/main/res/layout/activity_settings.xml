@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/black"
+    android:background="@color/backgroundColor"
     tools:context=".presentation.settings.SettingsActivity">
 
     <com.google.android.material.appbar.AppBarLayout
@@ -30,29 +30,45 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:padding="16dp"
-            android:gravity="center_vertical">
+            android:orientation="vertical"
+            android:padding="16dp">
 
             <Button
-                android:id="@+id/btn_add_folder"
-                android:layout_width="0dp"
+                android:id="@+id/btn_theme"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="8dp"
-                android:text="添加文件夹"
+                android:text="@string/theme_settings"
                 android:textColor="@android:color/white"
-                android:backgroundTint="?attr/colorPrimary" />
+                android:backgroundTint="?attr/colorPrimary"
+                android:layout_marginBottom="8dp" />
 
-            <Button
-                android:id="@+id/btn_scan_folders"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="扫描文件夹"
-                android:textColor="@android:color/white"
-                android:backgroundTint="?attr/colorPrimary" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="8dp">
+
+                <Button
+                    android:id="@+id/btn_add_folder"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:text="添加文件夹"
+                    android:textColor="@android:color/white"
+                    android:backgroundTint="?attr/colorPrimary" />
+
+                <Button
+                    android:id="@+id/btn_scan_folders"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:text="扫描文件夹"
+                    android:textColor="@android:color/white"
+                    android:backgroundTint="?attr/colorPrimary" />
+            </LinearLayout>
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView

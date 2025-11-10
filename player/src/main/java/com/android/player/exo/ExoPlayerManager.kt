@@ -57,7 +57,12 @@ class ExoPlayerManager(
         override fun handleMessage(msg: Message) {
             val duration = player?.duration ?: 0
             val position = player?.currentPosition ?: 0
-            callback.onUpdateProgress(duration, position)
+            // Only update if duration and position are valid
+            // ExoPlayer returns C.TIME_UNSET (-1 or large negative) when duration/position is unknown
+            // Valid durations are > 0, valid positions are >= 0
+            if (duration > 0 && position >= 0) {
+                callback.onUpdateProgress(duration, position)
+            }
             sendEmptyMessageDelayed(0, UPDATE_PROGRESS_DELAY)
         }
     }
@@ -305,7 +310,7 @@ class ExoPlayerManager(
     }
 
     companion object {
-        const val UPDATE_PROGRESS_DELAY = 500L
+        const val UPDATE_PROGRESS_DELAY = 200L  // Reduced from 500ms to 200ms for smoother progress updates
 
         // The volume we set the media player to when we lose audio focus, but are
         // allowed to reduce the volume instead of stopping playback.

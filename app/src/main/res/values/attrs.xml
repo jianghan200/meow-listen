@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme attributes for colors -->
+    <attr name="backgroundColor" format="color|reference" />
+    <attr name="surfaceColor" format="color|reference" />
+    <attr name="surfaceVariant" format="color|reference" />
+    <attr name="colorTextPrimary" format="color|reference" />
+    <attr name="colorTextSecondary" format="color|reference" />
+    <attr name="colorTextHint" format="color|reference" />
+    <attr name="iconColor" format="color|reference" />
+    <attr name="dividerColor" format="color|reference" />
+    <attr name="progressBarColor" format="color|reference" />
+    <attr name="progressBarBackground" format="color|reference" />
+</resources>
+
