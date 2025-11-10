@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.room.Room
 import com.android.musicplayer.data.repository.PlaylistRepositoryImp
 import com.android.musicplayer.data.source.local.AppDatabase
+import com.android.musicplayer.data.source.local.dao.MusicFolderDao
 import com.android.musicplayer.data.source.local.dao.SongDao
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import org.koin.dsl.module
@@ -12,6 +13,7 @@ val DatabaseModule = module {
 
     single { createAppDatabase(get()) }
     single { createSongDao(get()) }
+    single { createMusicFolderDao(get()) }
     single { createPlaylistRepository(get()) }
 }
 
@@ -21,13 +23,17 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
-        // .fallbackToDestructiveMigration()//allows database to be cleared after upgrading version
+        .fallbackToDestructiveMigration() // allows database to be cleared after upgrading version
         .allowMainThreadQueries()
         .build()
 }
 
 fun createSongDao(appDatabase: AppDatabase): SongDao {
     return appDatabase.songDao
+}
+
+fun createMusicFolderDao(appDatabase: AppDatabase): MusicFolderDao {
+    return appDatabase.musicFolderDao
 }
 
 fun createPlaylistRepository(appDatabase: AppDatabase): PlaylistRepository {

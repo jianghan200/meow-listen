@@ -17,7 +17,9 @@ data class Song(
     var title: String?,
     var artist: String?,
     var path: String,
-    var albumArt: String?
+    var albumArt: String?,
+    var album: String? = null,
+    var genre: String? = null
 ) : Parcelable {
 
     constructor(mediaItem: MediaItem) : this(

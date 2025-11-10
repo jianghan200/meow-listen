@@ -5,4 +5,33 @@
     <string name="no">No</string>
     <string name="you_denied_permission">Unfortunately, you denied the storage access permission!</string>
     <string name="remove">Remove</string>
+    
+    <!-- Tab labels -->
+    <string name="tab_songs">歌曲</string>
+    <string name="tab_albums">专辑</string>
+    <string name="tab_artists">艺术家</string>
+    <string name="tab_genres">流派</string>
+    <string name="tab_playlists">播放列表</string>
+    <string name="tab_folders">文件夹</string>
+    
+    <!-- Folder management -->
+    <string name="add_folder">添加文件夹</string>
+    <string name="folder_path">文件夹路径</string>
+    <string name="folder_name">文件夹名称</string>
+    <string name="delete_folder">删除文件夹</string>
+    <string name="confirm_delete_folder">确定要删除此文件夹吗？</string>
+    <string name="no_songs">无歌曲</string>
+    <string name="songs_count">%1$d 首歌曲</string>
+    <string name="albums_count">%1$d 张专辑</string>
+    <string name="albums_and_songs">%1$d 张专辑 • %2$d 首歌曲</string>
+    <string name="no_albums">无专辑</string>
+    <string name="no_albums_songs">无专辑 • %1$d 首歌曲</string>
+    <string name="albums_no_songs">%1$d 张专辑 • 无歌曲</string>
+    
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="manage_folders">管理文件夹</string>
+    
+    <!-- Mini player -->
+    <string name="unknown_artist">未知艺术家</string>
 </resources>
