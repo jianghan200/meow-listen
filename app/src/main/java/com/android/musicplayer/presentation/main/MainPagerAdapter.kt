@@ -6,17 +6,17 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 
 class MainPagerAdapter(fragmentActivity: FragmentActivity) : FragmentStateAdapter(fragmentActivity) {
 
-    override fun getItemCount(): Int = 6
+    override fun getItemCount(): Int = TabPosition.values().size
 
     override fun createFragment(position: Int): Fragment {
-        return when (position) {
-            0 -> SongsFragment()
-            1 -> AlbumsFragment()
-            2 -> ArtistsFragment()
-            3 -> GenresFragment()
-            4 -> PlaylistsFragment()
-            5 -> FoldersFragment()
-            else -> SongsFragment()
+        return when (TabPosition.fromPosition(position)) {
+            TabPosition.FOLDERS -> FoldersFragment()
+            TabPosition.ALBUMS -> AlbumsFragment()
+            TabPosition.ARTISTS -> ArtistsFragment()
+            TabPosition.GENRES -> GenresFragment()
+            TabPosition.PLAYLISTS -> PlaylistsFragment()
+            TabPosition.SONGS -> SongsFragment()
+            else -> FoldersFragment()
         }
     }
 }

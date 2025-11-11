@@ -41,6 +41,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+enum class TabPosition(val position: Int) {
+    FOLDERS(0),
+    ALBUMS(1),
+    ARTISTS(2),
+    GENRES(3),
+    PLAYLISTS(4),
+    SONGS(5);
+    
+    companion object {
+        fun fromPosition(position: Int): TabPosition? {
+            return values().find { it.position == position }
+        }
+    }
+}
+
 class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private lateinit var binding: ActivityMainBinding
@@ -191,13 +206,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding.viewPager.adapter = pagerAdapter
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
-            tab.text = when (position) {
-                0 -> getString(R.string.tab_songs)
-                1 -> getString(R.string.tab_albums)
-                2 -> getString(R.string.tab_artists)
-                3 -> getString(R.string.tab_genres)
-                4 -> getString(R.string.tab_playlists)
-                5 -> getString(R.string.tab_folders)
+            tab.text = when (TabPosition.fromPosition(position)) {
+                TabPosition.FOLDERS -> getString(R.string.tab_folders)
+                TabPosition.ALBUMS -> getString(R.string.tab_albums)
+                TabPosition.ARTISTS -> getString(R.string.tab_artists)
+                TabPosition.GENRES -> getString(R.string.tab_genres)
+                TabPosition.PLAYLISTS -> getString(R.string.tab_playlists)
+                TabPosition.SONGS -> getString(R.string.tab_songs)
                 else -> ""
             }
         }.attach()
@@ -222,8 +237,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 binding.viewPager.post {
                     updateAllFragments()
                     // For folders tab, ensure click listener is set immediately
-                    if (position == 5) {
-                        val foldersFragment = getFragmentAt(5) as? FoldersFragment
+                    if (TabPosition.fromPosition(position) == TabPosition.FOLDERS) {
+                        val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
                         foldersFragment?.onFolderClick = { folder ->
                             com.android.musicplayer.presentation.folder.FolderActivity.start(
                                 this@MainActivity,
@@ -242,15 +257,15 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun updateFragmentListeners() {
         val currentPosition = binding.viewPager.currentItem
         // Set listener for SongsFragment
-        if (currentPosition == 0 || true) {
-            val songsFragment = getFragmentAt(0) as? SongsFragment
+        if (TabPosition.fromPosition(currentPosition) == TabPosition.SONGS || true) {
+            val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
             songsFragment?.setListener(this)
         }
 
         // PlaylistsFragment now manages its own data, no need to set listener
 
         // Set folder click listener
-        val foldersFragment = getFragmentAt(5) as? FoldersFragment
+        val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
         foldersFragment?.onFolderClick = { folder ->
             // Navigate to folder detail to view songs
             com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
@@ -260,12 +275,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun setupFAB() {
         binding.fabShuffle.setOnClickListener {
             val currentPosition = binding.viewPager.currentItem
-            when (currentPosition) {
-                4 -> {
+            when (TabPosition.fromPosition(currentPosition)) {
+                TabPosition.PLAYLISTS -> {
                     // Playlists tab - create new playlist
                     showCreatePlaylistDialog()
                 }
-                5 -> {
+                TabPosition.FOLDERS -> {
                     // Folders tab - show add folder dialog with auto-scan
                     openFolderPickerForAutoScan()
                 }
@@ -278,12 +293,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun updateFABForTab(position: Int) {
-        when (position) {
-            4 -> {
+        when (TabPosition.fromPosition(position)) {
+            TabPosition.PLAYLISTS -> {
                 // Playlists tab - show add icon
                 binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
             }
-            5 -> {
+            TabPosition.FOLDERS -> {
                 // Folders tab - show add icon
                 binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
             }
@@ -309,7 +324,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                         try {
                             playlistRepository.createPlaylist(playlistName)
                             // Refresh playlists fragment
-                            val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
+                            val playlistsFragment = getFragmentAt(TabPosition.PLAYLISTS.position) as? PlaylistsFragment
                             playlistsFragment?.refreshPlaylists()
                             Toast.makeText(this@MainActivity, "播放列表创建成功", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
@@ -375,7 +390,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.albums.observe(this, Observer { albums ->
             android.util.Log.d("MainActivity", "Albums updated: ${albums.size} albums")
-            val albumsFragment = getFragmentAt(1) as? AlbumsFragment
+            val albumsFragment = getFragmentAt(TabPosition.ALBUMS.position) as? AlbumsFragment
             if (albumsFragment != null) {
                 albumsFragment.updateAlbums(albums)
             } else {
@@ -386,7 +401,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.artists.observe(this, Observer { artists ->
             android.util.Log.d("MainActivity", "Artists updated: ${artists.size} artists")
-            val artistsFragment = getFragmentAt(2) as? ArtistsFragment
+            val artistsFragment = getFragmentAt(TabPosition.ARTISTS.position) as? ArtistsFragment
             if (artistsFragment != null) {
                 artistsFragment.updateArtists(artists)
             } else {
@@ -396,7 +411,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.genres.observe(this, Observer { genres ->
             android.util.Log.d("MainActivity", "Genres updated: ${genres.size} genres")
-            val genresFragment = getFragmentAt(3) as? GenresFragment
+            val genresFragment = getFragmentAt(TabPosition.GENRES.position) as? GenresFragment
             if (genresFragment != null) {
                 genresFragment.updateGenres(genres)
             } else {
@@ -406,7 +421,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.folders.observe(this, Observer { folders ->
             android.util.Log.d("MainActivity", "Folders updated: ${folders.size} folders")
-            val foldersFragment = getFragmentAt(5) as? FoldersFragment
+            val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {
                 android.util.Log.d("MainActivity", "Updating FoldersFragment with ${folders.size} folders")
                 foldersFragment.updateFolders(folders)
@@ -444,7 +459,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun updateFragments(songs: List<Song>) {
-        val songsFragment = getFragmentAt(0) as? SongsFragment
+        val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
         songsFragment?.updateSongs(songs)
         // PlaylistsFragment now manages its own data, no need to update with songs
     }
@@ -486,7 +501,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // Update all fragments with current data from ViewModel
         // This ensures all fragments have the latest data even if they're not currently visible
         try {
-            val foldersFragment = getFragmentAt(5) as? FoldersFragment
+            val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {
                 foldersFragment.updateFolders(viewModel.folders.value ?: emptyList())
                 foldersFragment.onFolderClick = { folder ->
@@ -494,20 +509,20 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
             }
             
-            val songsFragment = getFragmentAt(0) as? SongsFragment
+            val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
             songsFragment?.setListener(this)
             songsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
             
-            val albumsFragment = getFragmentAt(1) as? AlbumsFragment
+            val albumsFragment = getFragmentAt(TabPosition.ALBUMS.position) as? AlbumsFragment
             albumsFragment?.updateAlbums(viewModel.albums.value ?: emptyList())
             
-            val artistsFragment = getFragmentAt(2) as? ArtistsFragment
+            val artistsFragment = getFragmentAt(TabPosition.ARTISTS.position) as? ArtistsFragment
             artistsFragment?.updateArtists(viewModel.artists.value ?: emptyList())
             
-            val genresFragment = getFragmentAt(3) as? GenresFragment
+            val genresFragment = getFragmentAt(TabPosition.GENRES.position) as? GenresFragment
             genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
             
-            val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
+            val playlistsFragment = getFragmentAt(TabPosition.PLAYLISTS.position) as? PlaylistsFragment
             // PlaylistsFragment now manages its own data, no need to set listener or update songs
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Error updating fragments", e)
