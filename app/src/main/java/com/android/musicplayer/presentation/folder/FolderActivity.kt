@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
+import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.databinding.ActivityFolderBinding
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
@@ -14,6 +15,8 @@ import org.koin.android.ext.android.inject
 import java.io.File
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
@@ -243,9 +246,13 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun addFolderShortcut(folderPath: String, folderName: String) {
         lifecycleScope.launch {
             try {
-                // Check if shortcut already exists
-                val existingFolders = folderRepository.getAllFolders()
-                val existingShortcut = existingFolders.firstOrNull { folder -> folder.path == folderPath && folder.isShortcut }
+                // Check if shortcut already exists on IO thread
+                val existingFolders = withContext(Dispatchers.IO) {
+                    folderRepository.getAllFolders()
+                }
+                val existingShortcut = existingFolders.firstOrNull { folder: MusicFolder -> 
+                    folder.path == folderPath && folder.isShortcut 
+                }
                 
                 if (existingShortcut != null) {
                     android.widget.Toast.makeText(this@FolderActivity, "快捷方式已存在", android.widget.Toast.LENGTH_SHORT).show()
@@ -253,7 +260,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
 
                 // Create shortcut folder
-                val shortcut = com.android.musicplayer.data.model.MusicFolder(
+                val shortcut = MusicFolder(
                     path = folderPath,
                     name = folderName,
                     songCount = 0,
@@ -261,10 +268,19 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     parentPath = currentPath
                 )
                 
-                folderRepository.insertFolder(shortcut)
+                // Insert folder on IO thread and wait for completion
+                withContext(Dispatchers.IO) {
+                    folderRepository.insertFolder(shortcut)
+                }
+                
                 android.widget.Toast.makeText(this@FolderActivity, "已添加到快捷方式", android.widget.Toast.LENGTH_SHORT).show()
                 
-                // Notify MainActivity to refresh
+                // Notify MainActivity to refresh folders immediately
+                // Use LocalBroadcastManager for more reliable delivery if MainActivity is in foreground
+                val refreshIntent = android.content.Intent("com.android.musicplayer.REFRESH_FOLDERS")
+                sendBroadcast(refreshIntent)
+                
+                // Also send the general refresh broadcast as fallback
                 sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
             } catch (e: Exception) {
                 android.widget.Toast.makeText(this@FolderActivity, "添加失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()

@@ -159,7 +159,7 @@ class MainViewModel(
         return genreMap.values.toList()
     }
 
-    private fun loadFolders() {
+    fun loadFolders() {
         viewModelScope.launch {
             try {
                 // Load folders on background thread

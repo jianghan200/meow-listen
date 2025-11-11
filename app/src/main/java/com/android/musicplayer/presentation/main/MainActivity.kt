@@ -112,14 +112,23 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
-            if (intent?.action == "com.android.musicplayer.REFRESH_DATA") {
-                android.util.Log.d("MainActivity", "Received REFRESH_DATA broadcast")
-                viewModel.loadData()
-                // Update fragments after a delay to ensure data is loaded
-                // The observers will also update fragments when data changes
-                binding.viewPager.postDelayed({
-                    updateAllFragments()
-                }, 200)
+            when (intent?.action) {
+                "com.android.musicplayer.REFRESH_FOLDERS" -> {
+                    android.util.Log.d("MainActivity", "Received REFRESH_FOLDERS broadcast")
+                    // Refresh only folders immediately
+                    viewModel.loadFolders()
+                    // Update folders fragment immediately when data is ready
+                    // The observer will update the fragment automatically
+                }
+                "com.android.musicplayer.REFRESH_DATA" -> {
+                    android.util.Log.d("MainActivity", "Received REFRESH_DATA broadcast")
+                    viewModel.loadData()
+                    // Update fragments after a delay to ensure data is loaded
+                    // The observers will also update fragments when data changes
+                    binding.viewPager.postDelayed({
+                        updateAllFragments()
+                    }, 200)
+                }
             }
         }
     }
@@ -130,8 +139,19 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // viewModel.loadData() // Commented out - data loaded in onCreate
         
         // Register broadcast receiver to listen for data refresh
-        val filter = android.content.IntentFilter("com.android.musicplayer.REFRESH_DATA")
+        val filter = android.content.IntentFilter().apply {
+            addAction("com.android.musicplayer.REFRESH_DATA")
+            addAction("com.android.musicplayer.REFRESH_FOLDERS")
+        }
         registerReceiver(refreshReceiver, filter)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Refresh folders data when returning from FolderActivity
+        // This ensures shortcuts added in FolderActivity are visible immediately
+        // Always refresh to ensure data is up-to-date (lightweight operation on background thread)
+        viewModel.loadFolders()
     }
 
     override fun onStop() {
