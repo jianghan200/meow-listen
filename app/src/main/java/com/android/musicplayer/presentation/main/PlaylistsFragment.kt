@@ -1,112 +1,140 @@
 package com.android.musicplayer.presentation.main
 
-import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
-import com.android.musicplayer.data.model.Song
-import com.android.musicplayer.databinding.HolderSongBinding
-import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
-import com.android.musicplayer.utils.AlbumArtLoader
-import coil.load
-import java.io.File
+import com.android.musicplayer.data.model.Playlist
+import com.android.musicplayer.databinding.ItemPlaylistBinding
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.presentation.playlist.PlaylistDetailActivity
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 
 class PlaylistsFragment : BaseTabFragment() {
 
     private var adapter: PlaylistsAdapter? = null
-    private var listener: OnPlaylistAdapterListener? = null
-
-    fun setListener(listener: OnPlaylistAdapterListener) {
-        this.listener = listener
-    }
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
-        adapter = PlaylistsAdapter(listener)
+        adapter = PlaylistsAdapter()
         return adapter!!
     }
 
     override fun loadData() {
-        // Load playlists from ViewModel
-        // For now, show all songs as a playlist
-        val mainActivity = activity as? MainActivity
-        val viewModel = mainActivity?.viewModel
-        if (viewModel != null) {
-            // 获取当前数据并更新
-            val currentSongs = viewModel.songs.value ?: emptyList()
-            updateSongs(currentSongs)
+        // Load playlists from repository
+        lifecycleScope.launch {
+            val playlists = playlistRepository.getAllPlaylists()
+            adapter?.playlists = playlists
         }
     }
 
-    fun updateSongs(songs: List<Song>) {
-        adapter?.songs = songs
+    fun refreshPlaylists() {
+        loadData()
     }
 
-    inner class PlaylistsAdapter(private val listener: OnPlaylistAdapterListener?) :
-        RecyclerView.Adapter<PlaylistsAdapter.SongViewHolder>() {
+    inner class PlaylistsAdapter : RecyclerView.Adapter<PlaylistsAdapter.PlaylistViewHolder>() {
 
-        var songs: List<Song> = emptyList()
+        var playlists: List<Playlist> = emptyList()
             set(value) {
                 field = value
                 notifyDataSetChanged()
             }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SongViewHolder {
-            val binding = HolderSongBinding.inflate(
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlaylistViewHolder {
+            val binding = ItemPlaylistBinding.inflate(
                 LayoutInflater.from(parent.context),
                 parent,
                 false
             )
-            return SongViewHolder(binding)
+            return PlaylistViewHolder(binding)
         }
 
-        override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
-            holder.bind(songs[position])
+        override fun onBindViewHolder(holder: PlaylistViewHolder, position: Int) {
+            holder.bind(playlists[position])
         }
 
-        override fun getItemCount(): Int = songs.size
+        override fun getItemCount(): Int = playlists.size
 
-        inner class SongViewHolder(private val binding: HolderSongBinding) :
+        inner class PlaylistViewHolder(private val binding: ItemPlaylistBinding) :
             RecyclerView.ViewHolder(binding.root) {
 
-            fun bind(song: Song) {
-                binding.musicItemNameTextView.text = song.title ?: ""
-                binding.musicItemArtistTextView.text = song.artist ?: ""
+            fun bind(playlist: Playlist) {
+                binding.playlistName.text = playlist.name
+                binding.playlistSubtitle.text = if (playlist.songCount > 0) {
+                    "${playlist.songCount} 首歌曲"
+                } else {
+                    "空播放列表"
+                }
 
-                // 先显示占位符
-                binding.musicItemAvatarImageView.setImageResource(
+                // Set playlist icon (placeholder for now)
+                binding.playlistIcon.setImageResource(
                     com.android.musicplayer.R.drawable.placeholder
                 )
 
-                // 如果有已存在的封面，直接显示
-                if (!song.albumArt.isNullOrEmpty()) {
-                    binding.musicItemAvatarImageView.load(File(song.albumArt)) {
-                        placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
-                    }
-                } else {
-                    // 异步加载专辑封面（只加载可见项）
-                    val contentResolver: ContentResolver? = binding.root.context.contentResolver
-                    AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
-                        // 确保还是当前绑定的歌曲（防止 RecyclerView 复用导致的问题）
-                        if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
-                            binding.musicItemAvatarImageView.load(File(albumArtPath)) {
-                                placeholder(com.android.musicplayer.R.drawable.placeholder)
-                                error(com.android.musicplayer.R.drawable.placeholder)
-                            }
-                        }
-                    }
-                }
-
                 binding.root.setOnClickListener {
-                    listener?.playSong(song, ArrayList(songs))
+                    PlaylistDetailActivity.start(requireContext(), playlist)
                 }
 
-                binding.root.setOnLongClickListener {
-                    listener?.removeSongItem(song)
-                    true
+                binding.playlistMore.setOnClickListener {
+                    showPlaylistOptionsMenu(playlist)
                 }
             }
         }
     }
-}
 
+    private fun showPlaylistOptionsMenu(playlist: Playlist) {
+        val menuItems = arrayOf("重命名", "删除")
+        
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), com.android.musicplayer.R.style.AppTheme_Dialog)
+            .setItems(menuItems) { _, which ->
+                when (which) {
+                    0 -> {
+                        // Rename playlist
+                        showRenamePlaylistDialog(playlist)
+                    }
+                    1 -> {
+                        // Delete playlist
+                        showDeletePlaylistDialog(playlist)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun showRenamePlaylistDialog(playlist: Playlist) {
+        val input = android.widget.EditText(requireContext())
+        input.setText(playlist.name)
+        input.hint = "播放列表名称"
+
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), com.android.musicplayer.R.style.AppTheme_Dialog)
+            .setTitle("重命名播放列表")
+            .setView(input)
+            .setPositiveButton("确定") { _, _ ->
+                val newName = input.text.toString().trim()
+                if (newName.isNotEmpty()) {
+                    lifecycleScope.launch {
+                        val updatedPlaylist = playlist.copy(name = newName)
+                        playlistRepository.updatePlaylist(updatedPlaylist)
+                        refreshPlaylists()
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showDeletePlaylistDialog(playlist: Playlist) {
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), com.android.musicplayer.R.style.AppTheme_Dialog)
+            .setTitle("删除播放列表")
+            .setMessage("确定要删除播放列表 \"${playlist.name}\" 吗？")
+            .setPositiveButton("删除") { _, _ ->
+                lifecycleScope.launch {
+                    playlistRepository.deletePlaylist(playlist.id)
+                    refreshPlaylists()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+}

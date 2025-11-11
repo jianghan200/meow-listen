@@ -64,6 +64,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupStatusBar()
         setupToolbar()
         setupViewPager()
         setupFAB()
@@ -72,6 +73,41 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         
         // Load data immediately in onCreate to ensure fragments can access cached data
         viewModel.loadData()
+    }
+
+    private fun setupStatusBar() {
+        // Set status bar color to match AppBar background
+        window.statusBarColor = getColor(R.color.appBarBackground)
+        
+        // Set status bar icon color based on theme
+        val isDarkMode = (resources.configuration.uiMode and 
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) == 
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Android 11+ (API 30+): Use WindowInsetsController
+            val insetsController = window.insetsController
+            if (insetsController != null) {
+                // Dark mode: light status bar icons (barsLight = false)
+                // Light mode: dark status bar icons (barsLight = true)
+                insetsController.setSystemBarsAppearance(
+                    if (isDarkMode) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                )
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            // Android 6.0+ (API 23+): Use systemUiVisibility
+            val flags = window.decorView.systemUiVisibility
+            if (isDarkMode) {
+                // Dark mode: light status bar icons (clear flag)
+                window.decorView.systemUiVisibility = flags and 
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            } else {
+                // Light mode: dark status bar icons (set flag)
+                window.decorView.systemUiVisibility = flags or 
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+        }
     }
 
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
@@ -191,9 +227,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             songsFragment?.setListener(this)
         }
 
-        // Set listener for PlaylistsFragment
-        val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
-        playlistsFragment?.setListener(this)
+        // PlaylistsFragment now manages its own data, no need to set listener
 
         // Set folder click listener
         val foldersFragment = getFragmentAt(5) as? FoldersFragment
@@ -206,24 +240,69 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun setupFAB() {
         binding.fabShuffle.setOnClickListener {
             val currentPosition = binding.viewPager.currentItem
-            if (currentPosition == 5) {
-                // Folders tab - show add folder dialog with auto-scan
-                openFolderPickerForAutoScan()
-            } else {
-                // Other tabs - shuffle songs
-                viewModel.shuffleAllSongs()
+            when (currentPosition) {
+                4 -> {
+                    // Playlists tab - create new playlist
+                    showCreatePlaylistDialog()
+                }
+                5 -> {
+                    // Folders tab - show add folder dialog with auto-scan
+                    openFolderPickerForAutoScan()
+                }
+                else -> {
+                    // Other tabs - shuffle songs
+                    viewModel.shuffleAllSongs()
+                }
             }
         }
     }
 
     private fun updateFABForTab(position: Int) {
-        if (position == 5) {
-            // Folders tab - show add icon
-            binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
-        } else {
-            // Other tabs - show shuffle icon
-            binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
+        when (position) {
+            4 -> {
+                // Playlists tab - show add icon
+                binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+            }
+            5 -> {
+                // Folders tab - show add icon
+                binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+            }
+            else -> {
+                // Other tabs - show shuffle icon
+                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
+            }
         }
+    }
+
+    private fun showCreatePlaylistDialog() {
+        val input = EditText(this)
+        input.hint = "播放列表名称"
+        input.inputType = InputType.TYPE_CLASS_TEXT
+
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle("创建播放列表")
+            .setView(input)
+            .setPositiveButton("创建") { _, _ ->
+                val playlistName = input.text.toString().trim()
+                if (playlistName.isNotEmpty()) {
+                    lifecycleScope.launch {
+                        try {
+                            playlistRepository.createPlaylist(playlistName)
+                            // Refresh playlists fragment
+                            val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
+                            playlistsFragment?.refreshPlaylists()
+                            Toast.makeText(this@MainActivity, "播放列表创建成功", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            android.util.Log.e("MainActivity", "创建播放列表失败", e)
+                            Toast.makeText(this@MainActivity, "创建播放列表失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else {
+                    Toast.makeText(this, "请输入播放列表名称", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun setupMiniPlayer() {
@@ -347,9 +426,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun updateFragments(songs: List<Song>) {
         val songsFragment = getFragmentAt(0) as? SongsFragment
         songsFragment?.updateSongs(songs)
-
-        val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
-        playlistsFragment?.updateSongs(songs)
+        // PlaylistsFragment now manages its own data, no need to update with songs
     }
 
     private fun getFragmentAt(position: Int): BaseTabFragment? {
@@ -411,8 +488,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
             
             val playlistsFragment = getFragmentAt(4) as? PlaylistsFragment
-            playlistsFragment?.setListener(this)
-            playlistsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
+            // PlaylistsFragment now manages its own data, no need to set listener or update songs
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Error updating fragments", e)
         }

@@ -23,7 +23,7 @@ class SongsFragment : BaseTabFragment() {
     }
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
-        adapter = SongsAdapter(listener)
+        adapter = SongsAdapter()
         return adapter!!
     }
 
@@ -36,13 +36,20 @@ class SongsFragment : BaseTabFragment() {
             val currentSongs = viewModel.songs.value ?: emptyList()
             updateSongs(currentSongs)
         }
+        // 确保 listener 被设置
+        if (listener == null) {
+            val mainActivity = activity as? MainActivity
+            if (mainActivity != null) {
+                setListener(mainActivity)
+            }
+        }
     }
 
     fun updateSongs(songs: List<Song>) {
         adapter?.songs = songs
     }
 
-    inner class SongsAdapter(private val listener: OnPlaylistAdapterListener?) :
+    inner class SongsAdapter() :
         RecyclerView.Adapter<SongsAdapter.SongViewHolder>() {
 
         var songs: List<Song> = emptyList()
@@ -99,7 +106,7 @@ class SongsFragment : BaseTabFragment() {
                 }
 
                 binding.root.setOnClickListener {
-                    listener?.playSong(song, ArrayList(songs))
+                    this@SongsFragment.listener?.playSong(song, ArrayList(this@SongsAdapter.songs))
                 }
 
                 binding.root.setOnLongClickListener {

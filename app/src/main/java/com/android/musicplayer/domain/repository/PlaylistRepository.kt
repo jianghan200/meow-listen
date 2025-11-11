@@ -1,5 +1,6 @@
 package com.android.musicplayer.domain.repository
 
+import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.Song
 
 interface PlaylistRepository {
@@ -10,4 +11,15 @@ interface PlaylistRepository {
     suspend fun getSongsByGenre(genreName: String): List<Song>
     suspend fun togglePinSong(song: Song)
     suspend fun delete(song: Song)
+    
+    // Playlist operations
+    suspend fun createPlaylist(name: String): Long
+    suspend fun getAllPlaylists(): List<Playlist>
+    suspend fun getPlaylistById(playlistId: Long): Playlist?
+    suspend fun updatePlaylist(playlist: Playlist)
+    suspend fun deletePlaylist(playlistId: Long)
+    suspend fun addSongToPlaylist(playlistId: Long, songId: String, position: Int = 0)
+    suspend fun removeSongFromPlaylist(playlistId: Long, songId: String)
+    suspend fun getSongsForPlaylist(playlistId: Long): List<Song>
+    suspend fun getPlaylistSongCount(playlistId: Long): Int
 }

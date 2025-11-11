@@ -23,7 +23,7 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .fallbackToDestructiveMigration() // allows database to be cleared after upgrading version
         .build()
 }
@@ -35,6 +35,34 @@ val MIGRATION_2_3 = androidx.room.migration.Migration(2, 3) {
 val MIGRATION_3_4 = androidx.room.migration.Migration(3, 4) {
     it.execSQL("ALTER TABLE music_folders ADD COLUMN isShortcut INTEGER NOT NULL DEFAULT 0")
     it.execSQL("ALTER TABLE music_folders ADD COLUMN parentPath TEXT")
+}
+
+val MIGRATION_4_5 = androidx.room.migration.Migration(4, 5) {
+    // Create playlists table
+    it.execSQL("""
+        CREATE TABLE IF NOT EXISTS playlists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            name TEXT NOT NULL,
+            songCount INTEGER NOT NULL DEFAULT 0,
+            createdAt INTEGER NOT NULL
+        )
+    """.trimIndent())
+    
+    // Create playlist_songs junction table
+    it.execSQL("""
+        CREATE TABLE IF NOT EXISTS playlist_songs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            playlistId INTEGER NOT NULL,
+            songId TEXT NOT NULL,
+            position INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY(playlistId) REFERENCES playlists(id) ON DELETE CASCADE,
+            FOREIGN KEY(songId) REFERENCES Song(id) ON DELETE CASCADE
+        )
+    """.trimIndent())
+    
+    // Create indices
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_songs_playlistId ON playlist_songs(playlistId)")
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_songs_songId ON playlist_songs(songId)")
 }
 
 fun createSongDao(appDatabase: AppDatabase): SongDao {

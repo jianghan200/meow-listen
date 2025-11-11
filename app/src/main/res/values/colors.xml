@@ -2,7 +2,7 @@
 <resources>
     <!-- Primary colors -->
     <color name="colorPrimary">#FFA936</color>
-    <color name="colorPrimaryDark">#FF9800</color>
+    <color name="colorPrimaryDark">#FFFFFF</color>
     <color name="colorPrimaryLight">#4A6572</color>
     <color name="colorAccent">#FFA936</color>
 
