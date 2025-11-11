@@ -24,7 +24,7 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase.DB_NAME
     )
         .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-        .fallbackToDestructiveMigration() // allows database to be cleared after upgrading version
+        .fallbackToDestructiveMigration(true) // allows database to be cleared after upgrading version
         .build()
 }
 

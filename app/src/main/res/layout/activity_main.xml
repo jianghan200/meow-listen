@@ -47,15 +47,6 @@
                     android:tint="@color/iconColor" />
 
                 <ImageButton
-                    android:id="@+id/menu_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/action_settings"
-                    android:src="@android:drawable/ic_menu_more"
-                    android:tint="@color/iconColor" />
-
-                <ImageButton
                     android:id="@+id/more_options_button"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

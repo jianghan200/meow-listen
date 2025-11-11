@@ -1,0 +1,256 @@
+## 项目架构总览
+
+- 模块
+  - app: 应用层 UI、DI、领域用例与数据仓库、Room 存储、扫描与加载器
+  - player: 播放内核封装（ExoPlayer）、前台服务、通知栏、播放 ViewModel 与工具
+- 关键依赖
+  - UI: AppCompat, Material, RecyclerView, ViewPager2, ViewBinding/DataBinding
+  - 架构: Lifecycle(ViewModel/Runtime KTX), Coroutines, Koin(依赖注入)
+  - 数据: Room(Runtime/KTX/Compiler)
+  - 播放: ExoPlayer (core/dash/ui)
+  - 其他: Gson, Coil, LeakCanary(debug)
+
+## 分层设计
+
+- 表现层(presentation): Activity/Fragment/Adapter 与 ViewModel；处理交互、展示与导航
+- 领域层(domain): UseCase 与 Repository 接口，表达业务意图
+- 数据层(data): Repository 实现、Room DAO/Entity、本地扫描器等数据来源
+- 播放内核(player 模块): ExoPlayerManager、前台 Service、通知、回调接口
+- 依赖注入(di): Koin Module 提供 ViewModel、Repository、数据库等实例
+
+模块依赖关系：
+- app -> player
+- app -> Room/Koin/Lifecycle/Coroutines/Coil 等
+- player -> ExoPlayer
+
+## 模块与包结构
+
+### app 模块
+
+- com.android.musicplayer
+  - MainApplication: 应用入口，初始化 Koin/主题等
+  - utils
+    - ThemeManager: 深浅色/主题管理
+    - MusicScanner: 扫描本地音频、生成元数据
+    - AlbumArtLoader: 专辑图加载（结合 Coil/缓存）
+  - di.module
+    - AppModule: 提供通用依赖（ViewModel、UseCase、Repos、扫描器等）
+    - DatabaseModule: 提供 Room(AppDatabase/DAO)
+  - data
+    - model: Album/Artist/Genre/Playlist/PlaylistSong/MusicFolder/Song 等实体
+    - repository
+      - FolderRepositoryImp: 文件夹与本地扫描数据源实现
+      - PlaylistRepositoryImp: 播放列表数据源实现（Room）
+    - source.local
+      - AppDatabase: Room 数据库定义
+      - dao
+        - MusicFolderDao/SongDao/PlaylistDao: 访问本地表
+  - domain
+    - repository
+      - FolderRepository/PlaylistRepository: 仓库接口
+    - usecase
+      - GetSongsUseCase/SaveSongDataUseCase/DeleteSongUseCase: 以业务意图组织的调用
+  - presentation
+    - main
+      - MainActivity: 主界面与底部/Tab 导航
+      - MainPagerAdapter: ViewPager2 适配
+      - MainViewModel: 主页状态与交互
+      - BaseTabFragment: Tab 基类
+      - SongsFragment/AlbumsFragment/ArtistsFragment/GenresFragment/FoldersFragment/PlaylistsFragment: 各分类列表页
+    - playlist
+      - PlaylistActivity/PlaylistDetailActivity: 播放列表页与详情
+      - PlaylistAdapter/OnPlaylistAdapterListener: 列表适配/交互
+      - PlaylistViewModel: 列表状态
+    - album/artist/genre/folder
+      - AlbumActivity/ArtistActivity/GenreActivity/FolderActivity: 各分类的入口页
+      - AlbumViewModel/ArtistViewModel/GenreViewModel: 对应状态
+    - settings
+      - SettingsActivity: 设置页
+    - songplayer
+      - SongPlayerActivity: 播放器 UI（与 player 模块交互）
+
+### player 模块
+
+- com.android.player
+  - BaseSongPlayerActivity: 播放器 UI 基类（提供常用控制/绑定）
+  - SongPlayerViewModel: 播放状态与命令（面向 UI）
+  - exo
+    - ExoPlayerManager: 对 ExoPlayer 的封装（播放/暂停/队列/监听）
+    - OnExoPlayerManagerCallback: 向外发布播放回调
+  - service
+    - SongPlayerService: 前台播放服务、音频焦点、媒体会话
+    - OnPlayerServiceCallback: Service 与 UI 的通信接口
+  - notification
+    - PlayerNotificationManager: 播放通知栏（控制按钮/封面/进度）
+  - util
+    - OnSwipeTouchListener/Utils/Extensions: 手势、扩展与工具
+
+## 运行时数据/控制流
+
+1) 启动与注入
+- `MainApplication` 初始化 Koin -> 加载 `AppModule`/`DatabaseModule`
+- `MainActivity` 创建 -> `MainViewModel` 注入依赖，初始化各 Tab
+
+2) 数据获取
+- 列表 Fragment -> 触发 `UseCase`（如 `GetSongsUseCase`）
+- `UseCase` 调用 `Repository`（`FolderRepositoryImp` 或 `PlaylistRepositoryImp`）
+- Repository -> 本地数据源（Room DAO）或 `MusicScanner`
+- 数据通过 `LiveData/StateFlow` 返回 UI
+
+3) 播放控制
+- `SongPlayerActivity` 或 `BaseSongPlayerActivity` 与 `SongPlayerViewModel` 交互
+- `SongPlayerViewModel` -> 与 `SongPlayerService`/`ExoPlayerManager` 交互
+- `ExoPlayerManager` 控制播放/队列，回调 `OnExoPlayerManagerCallback`
+- `PlayerNotificationManager` 更新系统通知与媒体控制
+
+4) 持久化
+- 歌曲/播放列表等通过 Room 持久化：`AppDatabase` + 各 `Dao`
+
+## 依赖关系图（文字版）
+
+- UI(Activity/Fragment/Adapter)
+  -> ViewModel
+  -> UseCase
+  -> Repository(接口)
+  -> Repository(实现)
+  -> DAO/Scanner
+
+- SongPlayerActivity/BaseSongPlayerActivity
+  -> SongPlayerViewModel
+  -> SongPlayerService
+  -> ExoPlayerManager
+  -> PlayerNotificationManager
+
+## 文件树与核心职责（简版）
+
+app/src/main/java/com/android/musicplayer
+- MainApplication: 应用与 DI 初始化
+- utils/
+  - ThemeManager: 应用主题/暗色模式切换
+  - MusicScanner: MediaStore 扫描本地音频
+  - AlbumArtLoader: 加载/缓存专辑封面
+- di/module/
+  - AppModule: Koin 提供 ViewModel/UseCase/Repo/工具
+  - DatabaseModule: Koin 提供 Room 与 DAO
+- data/model/: 各业务实体
+- data/source/local/AppDatabase: Room DB
+- data/source/local/dao/: 访问表
+- domain/repository/: 仓库接口
+- domain/usecase/: 以业务意图组合仓库调用
+- presentation/main/: 主界面与各 Tab
+- presentation/playlist/: 播放列表 UI/VM/Adapter
+- presentation/{album,artist,genre,folder}/: 各分类页面与 VM
+- presentation/songplayer/SongPlayerActivity: 播放器页
+- presentation/settings/SettingsActivity: 设置
+
+player/src/main/java/com/android/player
+- BaseSongPlayerActivity: 播放器交互基类
+- SongPlayerViewModel: 播放状态/命令
+- exo/ExoPlayerManager: 播放控制封装
+- exo/OnExoPlayerManagerCallback: 播放回调
+- service/SongPlayerService: 前台服务
+- service/OnPlayerServiceCallback: UI-Service 通信
+- notification/PlayerNotificationManager: 通知栏
+- util/{OnSwipeTouchListener,Utils,Extensions}: 工具/扩展
+
+## 关键设计决策
+
+- 使用 Koin 进行 DI，降低模块耦合、便于测试替换
+- 通过 UseCase 表达业务意图，提高可读性与复用性
+- Room 统一数据落地，DAO 清晰分责
+- Player 独立模块，UI 与播放内核解耦；Service 前台提升存活与系统集成
+- 资源/权限适配：`READ_MEDIA_AUDIO`(Android 13+)、`READ_EXTERNAL_STORAGE`(maxSdkVersion 32)
+
+## 性能与可维护性要点
+
+- 列表加载使用协程与分页策略（如需要）
+- 专辑图加载与缓存（Coil）
+- 观察者基于 `LiveData/StateFlow`，生命周期安全
+- 分层清晰，UI/领域/数据/播放器各司其职
+
+## 风险与改进建议
+
+- 权限分支复杂度：对 33+ 与 32- 的权限分流需覆盖测试
+- 媒体库变化监听：可增加媒体库变更监听自动刷新
+- 播放列表与队列一致性：引入单一播放队列源与持久化
+- 通知栏与媒体会话：统一由 Service 管理，避免 Activity 泄漏
+
+## 按文件树的详细说明（核心功能）
+
+app/src/main/java/com/android/musicplayer
+- MainApplication.kt: 应用入口，初始化 Koin/主题
+- utils/
+  - ThemeManager.kt: 管理深浅色/主题切换
+  - MusicScanner.kt: 读取 MediaStore 扫描音频、提取元数据
+  - AlbumArtLoader.kt: 加载/缓存专辑图（结合 Coil）
+- di/module/
+  - AppModule.kt: 注册 ViewModel/UseCase/Repository/工具
+  - DatabaseModule.kt: 提供 Room 数据库与 DAO Bean
+- data/model/
+  - Album.kt/Artist.kt/Genre.kt/Song.kt/MusicFolder.kt: 音乐元数据实体
+  - Playlist.kt/PlaylistSong.kt: 播放列表与多对多关系实体
+- data/source/local/
+  - AppDatabase.kt: Room 数据库配置（实体/版本/迁移）
+  - dao/
+    - SongDao.kt: 歌曲表 CRUD/查询
+    - MusicFolderDao.kt: 文件夹数据 CRUD/查询
+    - PlaylistDao.kt: 播放列表/关联查询
+- domain/repository/
+  - FolderRepository.kt: 抽象文件夹/本地源访问
+  - PlaylistRepository.kt: 抽象播放列表访问
+- domain/usecase/
+  - GetSongsUseCase.kt: 获取歌曲集合（可带筛选/排序）
+  - SaveSongDataUseCase.kt: 保存/更新歌曲数据
+  - DeleteSongUseCase.kt: 删除歌曲或其关联
+- data/repository/
+  - FolderRepositoryImp.kt: 基于 Scanner/DAO 的实现
+  - PlaylistRepositoryImp.kt: 基于 Room 的播放列表实现
+- presentation/main/
+  - MainActivity.kt: 主页容器，底部或 Tab 导航
+  - MainPagerAdapter.kt: ViewPager2 适配多个 Fragment
+  - MainViewModel.kt: 主页状态（当前 Tab/筛选等）
+  - BaseTabFragment.kt: 列表页公共逻辑（加载/刷新/空态）
+  - SongsFragment.kt: 全部歌曲列表
+  - AlbumsFragment.kt: 专辑列表
+  - ArtistsFragment.kt: 艺术家列表
+  - GenresFragment.kt: 流派列表
+  - FoldersFragment.kt: 文件夹视图
+  - PlaylistsFragment.kt: 播放列表入口
+- presentation/playlist/
+  - PlaylistActivity.kt: 播放列表页
+  - PlaylistDetailActivity.kt: 某一播放列表详情
+  - PlaylistAdapter.kt: RecyclerView 适配器
+  - OnPlaylistAdapterListener.kt: 列表项交互回调
+  - PlaylistViewModel.kt: 列表状态与增删改
+- presentation/album/
+  - AlbumActivity.kt: 专辑详情或专辑入口页
+  - AlbumViewModel.kt: 专辑数据与筛选
+- presentation/artist/
+  - ArtistActivity.kt: 艺术家入口页
+  - ArtistViewModel.kt: 艺术家数据
+- presentation/genre/
+  - GenreActivity.kt: 流派入口页
+  - GenreViewModel.kt: 流派数据
+- presentation/folder/
+  - FolderActivity.kt: 文件夹入口/浏览
+- presentation/settings/
+  - SettingsActivity.kt: 设置
+- presentation/songplayer/
+  - SongPlayerActivity.kt: 播放器 UI，与 player 模块交互
+
+player/src/main/java/com/android/player
+- BaseSongPlayerActivity.kt: 播放器交互基类（绑定 Service/处理按钮/进度）
+- SongPlayerViewModel.kt: 暴露播放状态(State)与控制命令
+- exo/
+  - ExoPlayerManager.kt: 封装 ExoPlayer 初始化/播放控制/监听回调
+  - OnExoPlayerManagerCallback.kt: 向 UI/Service 提供播放状态回调接口
+- service/
+  - SongPlayerService.kt: 前台服务，媒体会话、音频焦点、生命周期管理
+  - OnPlayerServiceCallback.kt: Service 与界面通信接口
+- notification/
+  - PlayerNotificationManager.kt: 媒体通知控制（播放/暂停/上一首/下一首/封面）
+- util/
+  - OnSwipeTouchListener.kt: 播放界面手势
+  - Utils.kt/Extensions.kt: 通用工具与 Kotlin 扩展
+
+

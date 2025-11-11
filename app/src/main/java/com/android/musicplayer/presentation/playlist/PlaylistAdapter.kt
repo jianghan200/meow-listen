@@ -68,7 +68,8 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
 
             // 如果有已存在的封面，直接显示
             if (!song.albumArt.isNullOrEmpty()) {
-                binding.musicItemAvatarImageView.load(File(song.albumArt)) {
+                val nonNullAlbumArt: String = song.albumArt ?: ""
+                binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
                     crossfade(true)
                     placeholder(R.drawable.placeholder)
                     error(R.drawable.placeholder)

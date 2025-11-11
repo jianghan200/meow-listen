@@ -1,5 +1,9 @@
 # Changelog
 
+## Basic music player 2025-11-11
+Support tab browser style music management
+minSdkVersion from `16` to `23` because of room use `2.8.0`
+
 ## [1.1] - May 19, 2020
 - remove some redundant codes
 - start service when a song is played

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.NonNull
 import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Observer
@@ -26,6 +27,13 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private lateinit var binding: ActivityPlaylistBinding
     private var adapter: PlaylistAdapter? = null
     private val viewModel: PlaylistViewModel by viewModel()
+    private val pickAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.data?.let { addSong(it) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,15 +70,9 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         supportFinishAfterTransition()
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK && requestCode == PICK_AUDIO_KEY) {
-            data?.data?.let {
-                addSong(it)
-            }
-        }
-    }
+    // Activity Result API handles the result; no override needed
 
+    @Suppress("DEPRECATION")
     private fun addSong(musicData: Uri) {
         val cursor = contentResolver?.query(
             musicData,
@@ -197,7 +199,7 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private fun openMusicList() {
         val intent = Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
-        startActivityForResult(intent, PICK_AUDIO_KEY)
+        pickAudioLauncher.launch(intent)
     }
 
     override fun playSong(song: Song, songs: ArrayList<Song>) {

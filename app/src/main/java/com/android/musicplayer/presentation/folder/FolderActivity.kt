@@ -67,6 +67,28 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
         )
         binding.contentFolder.foldersRecyclerView.adapter = foldersAdapter
+        
+        // Set maximum height for folders container dynamically based on screen size
+        // Calculate max height as 40% of screen height, but not more than 400dp
+        val displayMetrics = resources.displayMetrics
+        val screenHeight = displayMetrics.heightPixels
+        val maxHeightPx = (screenHeight * 0.4f).toInt().coerceAtMost(
+            (400 * displayMetrics.density).toInt()
+        )
+        
+        // Use ViewTreeObserver to set max height after layout
+        binding.contentFolder.foldersContainer.viewTreeObserver.addOnGlobalLayoutListener(
+            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
+                override fun onGlobalLayout() {
+                    binding.contentFolder.foldersContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                    val layoutParams = binding.contentFolder.foldersContainer.layoutParams
+                    if (binding.contentFolder.foldersContainer.height > maxHeightPx) {
+                        layoutParams.height = maxHeightPx
+                        binding.contentFolder.foldersContainer.layoutParams = layoutParams
+                    }
+                }
+            }
+        )
     }
 
     private fun loadFolderContent() {

@@ -29,11 +29,21 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         super.onNewIntent(intent)
         intent?.extras?.apply {
             if (containsKey(PLAY_LIST_KEY)) {
-                mSongList = getParcelableArrayList(PLAY_LIST_KEY)
+                mSongList = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    getParcelableArrayList(PLAY_LIST_KEY, Song::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    getParcelableArrayList(PLAY_LIST_KEY)
+                }
             }
 
             if (containsKey(Song::class.java.name)) {
-                mSong = getParcelable<Song>(Song::class.java.name) as Song
+                mSong = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    getParcelable(Song::class.java.name, Song::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    getParcelable<Song>(Song::class.java.name)
+                }
                 setData(mSong)
             }
 
@@ -172,7 +182,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         
         // 如果有已存在的封面，直接显示
         if (!aSong.albumArt.isNullOrEmpty()) {
-            binding.songPlayerImageView.load(File(aSong.albumArt)) {
+            val nonNullAlbumArt: String = aSong.albumArt ?: ""
+            binding.songPlayerImageView.load(File(nonNullAlbumArt)) {
                 placeholder(R.drawable.placeholder)
                 CachePolicy.ENABLED
                 error(R.drawable.placeholder)

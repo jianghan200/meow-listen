@@ -92,37 +92,18 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private fun setupStatusBar() {
         // Set status bar color to match AppBar background
-        window.statusBarColor = getColor(R.color.appBarBackground)
-        
-        // Set status bar icon color based on theme
-        val isDarkMode = (resources.configuration.uiMode and 
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) == 
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Android 11+ (API 30+): Use WindowInsetsController
-            val insetsController = window.insetsController
-            if (insetsController != null) {
-                // Dark mode: light status bar icons (barsLight = false)
-                // Light mode: dark status bar icons (barsLight = true)
-                insetsController.setSystemBarsAppearance(
-                    if (isDarkMode) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                )
-            }
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            // Android 6.0+ (API 23+): Use systemUiVisibility
-            val flags = window.decorView.systemUiVisibility
-            if (isDarkMode) {
-                // Dark mode: light status bar icons (clear flag)
-                window.decorView.systemUiVisibility = flags and 
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-            } else {
-                // Light mode: dark status bar icons (set flag)
-                window.decorView.systemUiVisibility = flags or 
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            }
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = getColor(R.color.appBarBackground)
         }
+
+        // Set status bar icon color based on theme using WindowInsetsControllerCompat
+        val isDarkMode = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller?.isAppearanceLightStatusBars = !isDarkMode
     }
 
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
@@ -189,10 +170,6 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         binding.searchButton.setOnClickListener {
             showSearchDialog()
-        }
-
-        binding.menuButton.setOnClickListener {
-            // TODO: Implement menu
         }
 
         binding.moreOptionsButton.setOnClickListener {
@@ -554,7 +531,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         
         // If album art path exists, load it directly
         if (!song.albumArt.isNullOrEmpty()) {
-            binding.miniPlayer.miniPlayerAlbumArt.load(File(song.albumArt)) {
+            val nonNullAlbumArt: String = song.albumArt ?: ""
+            binding.miniPlayer.miniPlayerAlbumArt.load(File(nonNullAlbumArt)) {
                 placeholder(R.drawable.placeholder)
                 error(R.drawable.placeholder)
             }
@@ -683,6 +661,15 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private var pendingAutoScan = false
+    private val folderPickerLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.data?.let { uri ->
+                handleFolderSelection(uri)
+            }
+        }
+    }
     
     private fun openFolderPicker() {
         if (!isStoragePermissionGranted()) {
@@ -696,7 +683,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            startActivityForResult(intent, PICK_FOLDER_KEY)
+            folderPickerLauncher.launch(intent)
         } else {
             // Fallback to manual input for older versions
             showAddFolderDialog()
@@ -715,7 +702,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            startActivityForResult(intent, PICK_FOLDER_KEY)
+            folderPickerLauncher.launch(intent)
         } else {
             // Fallback to manual input for older versions
             showAddFolderDialogForAutoScan()
@@ -923,18 +910,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK) {
-            when (requestCode) {
-                PICK_FOLDER_KEY -> {
-                    data?.data?.let { uri ->
-                        handleFolderSelection(uri)
-                    }
-                }
-            }
-        }
-    }
+    // Activity Result API handles the folder picker result via folderPickerLauncher
 
     private fun handleFolderSelection(uri: android.net.Uri) {
         try {

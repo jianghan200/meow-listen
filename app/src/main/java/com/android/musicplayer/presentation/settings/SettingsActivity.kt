@@ -2,7 +2,10 @@ package com.android.musicplayer.presentation.settings
 
 import android.Manifest
 import android.app.AlertDialog
-import android.app.ProgressDialog
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -43,7 +46,8 @@ class SettingsActivity : AppCompatActivity() {
     private val saveSongDataUseCase: SaveSongDataUseCase by inject()
     private val executorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var progressDialog: ProgressDialog? = null
+    private var progressDialog: android.app.AlertDialog? = null
+    private var progressMessageView: TextView? = null
     
     companion object {
         private const val PICK_FOLDER_KEY = 2018
@@ -150,7 +154,7 @@ class SettingsActivity : AppCompatActivity() {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            startActivityForResult(intent, PICK_FOLDER_KEY)
+            folderPickerLauncher.launch(intent)
         } else {
             // Fallback to manual input for older versions
             showAddFolderDialog()
@@ -267,15 +271,12 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK) {
-            when (requestCode) {
-                PICK_FOLDER_KEY -> {
-                    data?.data?.let { uri ->
-                        handleFolderSelection(uri)
-                    }
-                }
+    private val folderPickerLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.data?.let { uri ->
+                handleFolderSelection(uri)
             }
         }
     }
@@ -534,15 +535,30 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showProgressDialog(message: String) {
         mainHandler.post {
-            if (progressDialog == null || !progressDialog!!.isShowing) {
-                progressDialog = ProgressDialog(this@SettingsActivity).apply {
-                    setMessage(message)
-                    setCancelable(false)
-                    setProgressStyle(ProgressDialog.STYLE_SPINNER)
+            if (progressDialog == null || !(progressDialog?.isShowing ?: false)) {
+                val container = LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(48, 32, 48, 32)
+                    gravity = Gravity.CENTER_VERTICAL
                 }
+                val progressBar = ProgressBar(this@SettingsActivity).apply {
+                    isIndeterminate = true
+                }
+                val textView = TextView(this@SettingsActivity).apply {
+                    text = message
+                    setPadding(32, 0, 0, 0)
+                }
+                progressMessageView = textView
+                container.addView(progressBar)
+                container.addView(textView)
+
+                progressDialog = android.app.AlertDialog.Builder(this@SettingsActivity, R.style.AppTheme_Dialog)
+                    .setView(container)
+                    .setCancelable(false)
+                    .create()
                 progressDialog?.show()
             } else {
-                progressDialog?.setMessage(message)
+                progressMessageView?.text = message
             }
         }
     }

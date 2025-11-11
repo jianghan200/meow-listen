@@ -87,7 +87,8 @@ class SongsFragment : BaseTabFragment() {
 
                 // 如果有已存在的封面，直接显示
                 if (!song.albumArt.isNullOrEmpty()) {
-                    binding.musicItemAvatarImageView.load(File(song.albumArt)) {
+                    val nonNullAlbumArt: String = song.albumArt ?: ""
+                    binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
                         placeholder(com.android.musicplayer.R.drawable.placeholder)
                         error(com.android.musicplayer.R.drawable.placeholder)
                     }

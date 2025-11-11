@@ -104,6 +104,7 @@ object AlbumArtLoader {
     /**
      * 从 MediaStore 获取专辑封面
      */
+    @Suppress("DEPRECATION")
     private fun getAlbumArtFromMediaStore(contentResolver: ContentResolver, song: Song): String? {
         return try {
             val selection = "${MediaStore.Audio.Media.DATA} = ?"
