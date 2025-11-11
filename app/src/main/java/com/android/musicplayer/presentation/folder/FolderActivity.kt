@@ -55,6 +55,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun setupRecyclerViews() {
         songsAdapter = PlaylistAdapter(this)
         binding.contentFolder.songsRecyclerView.adapter = songsAdapter
+        binding.contentFolder.songsRecyclerView.isNestedScrollingEnabled = false
 
         foldersAdapter = FoldersAdapter(
             onFolderClick = { folderPath, folderName ->
@@ -67,28 +68,31 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
         )
         binding.contentFolder.foldersRecyclerView.adapter = foldersAdapter
-        
-        // Set maximum height for folders container dynamically based on screen size
-        // Calculate max height as 40% of screen height, but not more than 400dp
-        val displayMetrics = resources.displayMetrics
-        val screenHeight = displayMetrics.heightPixels
-        val maxHeightPx = (screenHeight * 0.4f).toInt().coerceAtMost(
-            (400 * displayMetrics.density).toInt()
-        )
-        
-        // Use ViewTreeObserver to set max height after layout
-        binding.contentFolder.foldersContainer.viewTreeObserver.addOnGlobalLayoutListener(
-            object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
-                override fun onGlobalLayout() {
-                    binding.contentFolder.foldersContainer.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                    val layoutParams = binding.contentFolder.foldersContainer.layoutParams
-                    if (binding.contentFolder.foldersContainer.height > maxHeightPx) {
-                        layoutParams.height = maxHeightPx
-                        binding.contentFolder.foldersContainer.layoutParams = layoutParams
-                    }
-                }
+        binding.contentFolder.foldersRecyclerView.isNestedScrollingEnabled = false
+
+        // Headers toggle expand/collapse
+        binding.contentFolder.foldersHeader.setOnClickListener {
+            val list = binding.contentFolder.foldersRecyclerView
+            val toggle = binding.contentFolder.foldersToggle
+            if (list.visibility == android.view.View.VISIBLE) {
+                list.visibility = android.view.View.GONE
+                toggle.rotation = 0f
+            } else {
+                list.visibility = android.view.View.VISIBLE
+                toggle.rotation = 180f
             }
-        )
+        }
+        binding.contentFolder.songsHeader.setOnClickListener {
+            val list = binding.contentFolder.songsRecyclerView
+            val toggle = binding.contentFolder.songsToggle
+            if (list.visibility == android.view.View.VISIBLE) {
+                list.visibility = android.view.View.GONE
+                toggle.rotation = 0f
+            } else {
+                list.visibility = android.view.View.VISIBLE
+                toggle.rotation = 180f
+            }
+        }
     }
 
     private fun loadFolderContent() {
@@ -124,13 +128,21 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
             ?: emptyList()
         songsAdapter?.songs = audioFiles
+        // Show empty state if no songs
+        binding.contentFolder.songsEmptyText.visibility = if (audioFiles.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
+        binding.contentFolder.songsRecyclerView.visibility = if (audioFiles.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
 
         // Load subfolders
         val subfolders = folder.listFiles()
-            ?.filter { it.isDirectory }
+            // Only show directories not starting with '.'
+            ?.filter { it.isDirectory && !it.name.startsWith(".") }
             ?.map { it.path to it.name }
             ?: emptyList()
         foldersAdapter?.folders = subfolders
+        // Hide folders section entirely if no subfolders
+        val foldersSectionVisibility = if (subfolders.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        binding.contentFolder.foldersHeader.visibility = foldersSectionVisibility
+        binding.contentFolder.foldersRecyclerView.visibility = foldersSectionVisibility
     }
 
     private fun isAudioFile(file: File): Boolean {
