@@ -17,6 +17,7 @@
     <color name="backgroundColor">#FFFFFF</color>
     <color name="surfaceColor">#FFFFFF</color>
     <color name="surfaceVariant">#F5F5F5</color>
+    <color name="cardBackground">@color/surfaceColor</color>
     
     <!-- Icon and control colors -->
     <color name="iconColor">#212121</color>

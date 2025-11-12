@@ -46,7 +46,7 @@ class SettingsActivity : AppCompatActivity() {
     private val saveSongDataUseCase: SaveSongDataUseCase by inject()
     private val executorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var progressDialog: android.app.AlertDialog? = null
+    private var progressDialog: AlertDialog? = null
     private var progressMessageView: TextView? = null
     
     companion object {
@@ -65,9 +65,8 @@ class SettingsActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         setupRecyclerView()
-        setupFAB()
-        setupButtons()
-        setupThemeButton()
+        setupSectionActions()
+        setupFolderActions()
 
         loadFolders()
     }
@@ -85,13 +84,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.foldersRecyclerView.adapter = adapter
     }
 
-    private fun setupFAB() {
-        binding.fabAddFolder.setOnClickListener {
-            openFolderPicker()
-        }
-    }
-
-    private fun setupButtons() {
+    private fun setupFolderActions() {
         binding.btnAddFolder.setOnClickListener {
             openFolderPicker()
         }
@@ -101,9 +94,33 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupThemeButton() {
-        binding.btnTheme.setOnClickListener {
+    private fun setupSectionActions() {
+        binding.rowAppearance.setOnClickListener {
             showThemeSelectionDialog()
+        }
+
+        binding.rowBehavior.setOnClickListener {
+            showFeaturePlaceholder(R.string.settings_behavior_summary)
+        }
+
+        binding.rowContent.setOnClickListener {
+            showFeaturePlaceholder(R.string.settings_content_summary)
+        }
+
+        binding.rowAudio.setOnClickListener {
+            showFeaturePlaceholder(R.string.settings_audio_summary)
+        }
+
+        binding.rowMusicSources.setOnClickListener {
+            scrollToFolderSection()
+        }
+
+        binding.rowRefreshMusic.setOnClickListener {
+            scanAllFolders()
+        }
+
+        binding.rowRescanMusic.setOnClickListener {
+            confirmFullRescan()
         }
     }
 
@@ -141,9 +158,105 @@ class SettingsActivity : AppCompatActivity() {
     private fun loadFolders() {
         lifecycleScope.launch {
             try {
-                adapter.folders = folderRepository.getAllFolders()
+                val folders = folderRepository.getAllFolders()
+                adapter.folders = folders
+                updateMusicSourcesSummary(folders.size)
             } catch (e: Exception) {
                 Toast.makeText(this@SettingsActivity, "加载文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun updateMusicSourcesSummary(count: Int) {
+        binding.musicSourcesSummary.text = getString(
+            R.string.settings_music_sources_summary_with_count,
+            count
+        )
+    }
+
+    private fun scrollToFolderSection() {
+        binding.settingsScrollContainer.post {
+            binding.settingsScrollContainer.smoothScrollTo(0, binding.folderSectionCard.top)
+        }
+    }
+
+    private fun showFeaturePlaceholder(messageRes: Int) {
+        Toast.makeText(this, getString(R.string.settings_feature_placeholder, getString(messageRes)), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun confirmFullRescan() {
+        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.settings_rescan_dialog_title)
+            .setMessage(R.string.settings_rescan_dialog_message)
+            .setPositiveButton(R.string.settings_rescan_dialog_confirm) { _, _ ->
+                performFullRescan()
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun performFullRescan() {
+        lifecycleScope.launch {
+            try {
+                val folders = folderRepository.getAllFolders()
+                if (folders.isEmpty()) {
+                    Toast.makeText(this@SettingsActivity, R.string.settings_rescan_no_folder, Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
+                showProgressDialog(getString(R.string.settings_rescan_progress_reset))
+
+                executorService.execute {
+                    try {
+                        runBlocking {
+                            playlistRepository.clearAllSongs()
+                            folders.forEach { folder ->
+                                folderRepository.insertFolder(folder.copy(songCount = 0))
+                            }
+                        }
+
+                        mainHandler.post {
+                            progressMessageView?.text = getString(R.string.settings_rescan_progress_scanning)
+                        }
+
+                        var totalScanned = 0
+                        folders.forEachIndexed { index, folder ->
+                            mainHandler.post {
+                                progressMessageView?.text = getString(
+                                    R.string.settings_scan_progress_format,
+                                    folder.name,
+                                    index + 1,
+                                    folders.size
+                                )
+                            }
+                            val scanned = scanFolderInBackground(folder)
+                            totalScanned += scanned
+                        }
+
+                        mainHandler.post {
+                            dismissProgressDialog()
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                getString(R.string.settings_rescan_finished, totalScanned),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                            loadFolders()
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("SettingsActivity", "全量重新扫描失败", e)
+                        mainHandler.post {
+                            dismissProgressDialog()
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                getString(R.string.settings_rescan_failed, e.message ?: ""),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this@SettingsActivity, "获取文件夹列表失败: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -281,7 +394,7 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun handleFolderSelection(uri: android.net.Uri) {
+    private fun handleFolderSelection(uri: Uri) {
         try {
             // Get the actual path from URI
             val path = getPathFromUri(uri)
@@ -298,7 +411,7 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun getPathFromUri(uri: android.net.Uri): String? {
+    private fun getPathFromUri(uri: Uri): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // For Android 10+, we need to use DocumentFile
             val treeUri = uri
@@ -315,7 +428,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun getRealPathFromURI(uri: android.net.Uri): String? {
+    private fun getRealPathFromURI(uri: Uri): String? {
         var result: String? = null
         val cursor = contentResolver.query(uri, null, null, null, null)
         cursor?.use {
@@ -329,7 +442,7 @@ class SettingsActivity : AppCompatActivity() {
         return result
     }
 
-    private fun getPathFromTreeUri(treeUri: android.net.Uri): String? {
+    private fun getPathFromTreeUri(treeUri: Uri): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             var path = treeUri.path
             if (path != null) {
@@ -368,14 +481,19 @@ class SettingsActivity : AppCompatActivity() {
                     return@launch
                 }
 
-                showProgressDialog("正在扫描所有文件夹...")
+                showProgressDialog(getString(R.string.settings_scan_all_progress_initial))
                 
                 executorService.execute {
                     try {
                         var totalScanned = 0
                         folders.forEachIndexed { index, folder ->
                             mainHandler.post {
-                                progressDialog?.setMessage("正在扫描: ${folder.name} (${index + 1}/${folders.size})")
+                                progressMessageView?.text = getString(
+                                    R.string.settings_scan_progress_format,
+                                    folder.name,
+                                    index + 1,
+                                    folders.size
+                                )
                             }
                             val scanned = scanFolderInBackground(folder)
                             totalScanned += scanned
@@ -386,6 +504,7 @@ class SettingsActivity : AppCompatActivity() {
                             Toast.makeText(this@SettingsActivity, "扫描完成，共添加 $totalScanned 首歌曲", Toast.LENGTH_SHORT).show()
                             // Notify MainActivity to refresh data
                             sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                            loadFolders()
                         }
                     } catch (e: Exception) {
                         android.util.Log.e("SettingsActivity", "扫描文件夹时出错", e)
@@ -408,7 +527,7 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
 
-        showProgressDialog("正在扫描: ${folder.name}")
+        showProgressDialog(getString(R.string.settings_scan_single_progress, folder.name))
         
         executorService.execute {
             try {
@@ -420,6 +539,7 @@ class SettingsActivity : AppCompatActivity() {
                         Toast.makeText(this@SettingsActivity, "扫描完成，添加了 $addedCount 首歌曲", Toast.LENGTH_SHORT).show()
                         // Notify MainActivity to refresh data
                         sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                        loadFolders()
                     } else {
                         Toast.makeText(this@SettingsActivity, "未找到新歌曲", Toast.LENGTH_SHORT).show()
                     }
@@ -552,7 +672,7 @@ class SettingsActivity : AppCompatActivity() {
                 container.addView(progressBar)
                 container.addView(textView)
 
-                progressDialog = android.app.AlertDialog.Builder(this@SettingsActivity, R.style.AppTheme_Dialog)
+                progressDialog = AlertDialog.Builder(this@SettingsActivity, R.style.AppTheme_Dialog)
                     .setView(container)
                     .setCancelable(false)
                     .create()

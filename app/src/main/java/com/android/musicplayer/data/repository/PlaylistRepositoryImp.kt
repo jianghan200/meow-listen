@@ -14,6 +14,10 @@ class PlaylistRepositoryImp(private val appDatabase: AppDatabase) : PlaylistRepo
         appDatabase.songDao.delete(song)
     }
 
+    override suspend fun clearAllSongs() = withContext(Dispatchers.IO) {
+        appDatabase.songDao.deleteAll()
+    }
+
     override suspend fun getSongs(): List<Song> = withContext(Dispatchers.IO) {
         appDatabase.songDao.loadAll()
     }

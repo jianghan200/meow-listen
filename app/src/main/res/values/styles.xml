@@ -1,7 +1,7 @@
 <resources>
 
     <!-- Base application theme - Supports DayNight mode -->
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="AppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
@@ -24,20 +24,20 @@
     </style>
 
     <!-- AppBar overlay - will adapt to theme -->
-    <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.ActionBar">
+    <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.MaterialComponents.ActionBar">
         <item name="android:textColorPrimary">@color/colorTextPrimary</item>
         <item name="android:textColorSecondary">@color/colorTextSecondary</item>
         <item name="android:colorBackground">@color/appBarBackground</item>
     </style>
 
     <!-- Popup overlay - will adapt to theme -->
-    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.AppCompat">
+    <style name="AppTheme.PopupOverlay" parent="ThemeOverlay.MaterialComponents">
         <item name="android:textColorPrimary">@color/colorTextPrimary</item>
         <item name="android:background">@color/surfaceColor</item>
     </style>
 
     <!-- Dialog theme - will adapt to theme -->
-    <style name="AppTheme.Dialog" parent="ThemeOverlay.AppCompat.Dialog">
+    <style name="AppTheme.Dialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="android:windowBackground">@color/surfaceColor</item>
         <item name="android:textColorPrimary">@color/colorTextPrimary</item>
         <item name="android:textColorSecondary">@color/colorTextSecondary</item>

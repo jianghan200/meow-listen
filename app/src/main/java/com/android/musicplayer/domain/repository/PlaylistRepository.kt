@@ -11,6 +11,7 @@ interface PlaylistRepository {
     suspend fun getSongsByGenre(genreName: String): List<Song>
     suspend fun togglePinSong(song: Song)
     suspend fun delete(song: Song)
+    suspend fun clearAllSongs()
     
     // Playlist operations
     suspend fun createPlaylist(name: String): Long
