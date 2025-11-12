@@ -10,15 +10,19 @@
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="@style/AppTheme.AppBarOverlay">
+        android:theme="@style/AppTheme.AppBarOverlay"
+        android:background="@color/appBarBackground"
+        app:elevation="0dp">
 
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
+            android:background="@android:color/transparent"
             app:popupTheme="@style/AppTheme.PopupOverlay"
-            app:title="@string/settings_title" />
+            app:title="@string/settings_title"
+            app:titleTextColor="@color/colorTextPrimary"
+            app:navigationIconTint="@color/iconColor" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <LinearLayout

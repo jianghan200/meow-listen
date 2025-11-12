@@ -33,7 +33,7 @@ interface SongDao {
     @Query("SELECT * FROM Song WHERE album = :albumName ORDER BY title ASC")
     suspend fun loadSongsByAlbum(albumName: String): List<Song>
 
-    @Query("SELECT * FROM Song WHERE genre = :genreName ORDER BY title ASC")
+    @Query("SELECT * FROM Song WHERE (genre = :genreName OR (genre IS NULL AND :genreName = 'Unknown Genre')) ORDER BY title ASC")
     suspend fun loadSongsByGenre(genreName: String): List<Song>
 
     @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC")
