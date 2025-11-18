@@ -21,8 +21,8 @@
 
     <!-- Icon and control colors -->
     <color name="iconColor">#212121</color>
-    <color name="song_player_icon_color">#1A1A1A</color>
-    <color name="song_player_toggle_icon_color">@color/song_player_icon_color</color>
+    <color name="song_player_icon_color">#212121</color>
+    <color name="song_player_toggle_icon_color">#212121</color>
     <color name="dividerColor">#E0E0E0</color>
     
     <!-- Progress bar colors -->
