@@ -64,7 +64,13 @@ class ArtistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun playSong(song: Song, songs: ArrayList<Song>) {
-        SongPlayerActivity.start(this, song, songs)
+        SongPlayerActivity.start(
+            this,
+            song,
+            songs,
+            SongPlayerActivity.QUEUE_SOURCE_ARTIST,
+            artist?.name
+        )
     }
 
     override fun removeSongItem(song: Song) {

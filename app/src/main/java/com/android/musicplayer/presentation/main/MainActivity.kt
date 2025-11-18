@@ -353,7 +353,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 // If current song not in list, create a list with just this song
                 listOf(currentSong)
             }
-            SongPlayerActivity.start(this, currentSong, ArrayList(songList))
+            SongPlayerActivity.start(
+                this,
+                currentSong,
+                ArrayList(songList),
+                SongPlayerActivity.QUEUE_SOURCE_ALL,
+                getString(R.string.song_player_queue_source_all)
+            )
         }
     }
 
@@ -565,7 +571,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun playSong(song: Song, songs: ArrayList<Song>) {
-        SongPlayerActivity.start(this, song, songs)
+        SongPlayerActivity.start(
+            this,
+            song,
+            songs,
+            SongPlayerActivity.QUEUE_SOURCE_ALL,
+            getString(R.string.song_player_queue_source_all)
+        )
     }
 
     override fun removeSongItem(song: Song) {

@@ -180,7 +180,13 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun playSong(song: Song, songs: ArrayList<Song>) {
-        SongPlayerActivity.start(this, song, songs)
+        SongPlayerActivity.start(
+            this,
+            song,
+            songs,
+            SongPlayerActivity.QUEUE_SOURCE_FOLDER,
+            currentFolderName.ifBlank { getString(R.string.song_player_queue_source_folder) }
+        )
     }
 
     override fun removeSongItem(song: Song) {

@@ -4,17 +4,24 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
 import android.widget.SeekBar
 import androidx.lifecycle.Observer
+import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import coil.request.CachePolicy
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.model.Song.Companion.createMediaItem
 import com.android.musicplayer.databinding.ActivitySongPlayerBinding
+import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.player.BaseSongPlayerActivity
 import com.android.player.util.OnSwipeTouchListener
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.card.MaterialCardView
 import com.google.android.exoplayer2.MediaItem
 import com.google.gson.Gson
 import java.io.File
@@ -24,6 +31,10 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     private lateinit var binding: ActivitySongPlayerBinding
     private var mSong: Song? = null
     private var mSongList: MutableList<Song>? = null
+    private lateinit var queueAdapter: SongQueueAdapter
+    private var queueBottomSheetBehavior: BottomSheetBehavior<MaterialCardView>? = null
+    private var queueSource: String = QUEUE_SOURCE_ALL
+    private var queueName: String? = null
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
@@ -35,6 +46,17 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                     @Suppress("DEPRECATION")
                     getParcelableArrayList(PLAY_LIST_KEY)
                 }
+                updateQueueSongs()
+            }
+
+            if (containsKey(EXTRA_QUEUE_SOURCE)) {
+                queueSource = getString(EXTRA_QUEUE_SOURCE) ?: QUEUE_SOURCE_ALL
+                updateQueueMetadata()
+            }
+
+            if (containsKey(EXTRA_QUEUE_NAME)) {
+                queueName = getString(EXTRA_QUEUE_NAME)
+                updateQueueMetadata()
             }
 
             if (containsKey(Song::class.java.name)) {
@@ -48,8 +70,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             }
 
             if (containsKey(MEDIA_ITEM_KEY)) {
-                mSong = Gson().fromJson (getString(MEDIA_ITEM_KEY), Song::class.java)
-               setData(mSong)
+                mSong = Gson().fromJson(getString(MEDIA_ITEM_KEY), Song::class.java)
+                setData(mSong)
             }
         }
     }
@@ -79,6 +101,12 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         binding = ActivitySongPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setSupportActionBar(binding.songPlayerToolbar)
+        binding.songPlayerToolbar.setNavigationOnClickListener {
+            supportFinishAfterTransition()
+        }
+
+        setupQueueUi()
         onNewIntent(intent)
         
         // Ensure service is bound so we can receive player state updates
@@ -173,6 +201,94 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
     }
 
+    private fun setupQueueUi() {
+        queueAdapter = SongQueueAdapter { song ->
+            setData(song)
+            updateQueueCurrentSong(song)
+        }
+
+        binding.songPlayerQueueRecyclerView.apply {
+            layoutManager = LinearLayoutManager(this@SongPlayerActivity)
+            adapter = queueAdapter
+            itemAnimator = null
+        }
+
+        queueBottomSheetBehavior = BottomSheetBehavior.from(binding.songPlayerQueueBottomSheet).apply {
+            isFitToContents = true
+            skipCollapsed = false
+            state = BottomSheetBehavior.STATE_COLLAPSED
+            peekHeight = resources.getDimensionPixelSize(R.dimen.song_player_queue_peek_height)
+        }
+
+        binding.songPlayerQueueBottomSheet.post {
+            queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
+        }
+
+        val toggleListener = View.OnClickListener { toggleQueueBottomSheet() }
+        binding.songPlayerQueueHeader.setOnClickListener(toggleListener)
+        binding.songPlayerQueueDragHandle.setOnClickListener(toggleListener)
+
+        updateQueueMetadata()
+    }
+
+    private fun toggleQueueBottomSheet() {
+        queueBottomSheetBehavior?.let { behavior ->
+            behavior.state = if (behavior.state == BottomSheetBehavior.STATE_EXPANDED) {
+                BottomSheetBehavior.STATE_COLLAPSED
+            } else {
+                BottomSheetBehavior.STATE_EXPANDED
+            }
+        }
+    }
+
+    private fun updateQueueSongs() {
+        if (!::queueAdapter.isInitialized) return
+        val songs = mSongList?.toList() ?: emptyList()
+        queueAdapter.submitSongs(songs)
+        binding.songPlayerQueueCountTextView.text = getString(R.string.songs_count, songs.size)
+        scrollQueueToCurrent(animated = false)
+    }
+
+    private fun updateQueueMetadata() {
+        if (!this::binding.isInitialized) return
+        val source = queueSource.ifEmpty { QUEUE_SOURCE_ALL }
+        val sourceRes = when (source) {
+            QUEUE_SOURCE_ALBUM -> R.string.song_player_queue_source_album
+            QUEUE_SOURCE_ARTIST -> R.string.song_player_queue_source_artist
+            QUEUE_SOURCE_GENRE -> R.string.song_player_queue_source_genre
+            QUEUE_SOURCE_FOLDER -> R.string.song_player_queue_source_folder
+            QUEUE_SOURCE_PLAYLIST -> R.string.song_player_queue_source_playlist
+            else -> R.string.song_player_queue_source_all
+        }
+
+        val displayName = when {
+            !queueName.isNullOrBlank() -> queueName
+            source == QUEUE_SOURCE_ALL -> getString(sourceRes)
+            else -> getString(sourceRes)
+        }
+        binding.songPlayerToolbar.subtitle = displayName
+    }
+
+    private fun updateQueueCurrentSong(song: Song) {
+        if (!::queueAdapter.isInitialized) return
+        queueAdapter.setCurrentSong(song.id)
+        scrollQueueToCurrent(animated = true)
+    }
+
+    private fun scrollQueueToCurrent(animated: Boolean) {
+        if (!::queueAdapter.isInitialized) return
+        val index = queueAdapter.getCurrentIndex()
+        if (index != -1) {
+            binding.songPlayerQueueRecyclerView.post {
+                if (animated) {
+                    binding.songPlayerQueueRecyclerView.smoothScrollToPosition(index)
+                } else {
+                    binding.songPlayerQueueRecyclerView.scrollToPosition(index)
+                }
+            }
+        }
+    }
+
     private fun loadInitialData(aSong: Song) {
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
@@ -204,15 +320,50 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 }
             }
         }
+
+        updateQueueCurrentSong(aSong)
     }
 
     companion object {
-        fun start(context: Context, song: Song, songList: ArrayList<Song>) {
+        fun start(
+            context: Context,
+            song: Song,
+            songList: ArrayList<Song>,
+            queueSource: String = QUEUE_SOURCE_ALL,
+            queueName: String? = null
+        ) {
             val intent = Intent(context, SongPlayerActivity::class.java).apply {
                 putExtra(Song::class.java.name, song)
                 putExtra(PLAY_LIST_KEY, songList)
+                putExtra(EXTRA_QUEUE_SOURCE, queueSource)
+                queueName?.let { putExtra(EXTRA_QUEUE_NAME, it) }
             }
             context.startActivity(intent)
+        }
+
+        const val EXTRA_QUEUE_SOURCE = "EXTRA_QUEUE_SOURCE"
+        const val EXTRA_QUEUE_NAME = "EXTRA_QUEUE_NAME"
+
+        const val QUEUE_SOURCE_ALL = "ALL"
+        const val QUEUE_SOURCE_ALBUM = "ALBUM"
+        const val QUEUE_SOURCE_ARTIST = "ARTIST"
+        const val QUEUE_SOURCE_GENRE = "GENRE"
+        const val QUEUE_SOURCE_FOLDER = "FOLDER"
+        const val QUEUE_SOURCE_PLAYLIST = "PLAYLIST"
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_song_player, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_song_player_settings -> {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
     }
 }

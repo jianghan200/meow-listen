@@ -89,7 +89,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_play_arrow_24"
-            android:tint="@color/iconColor"
+            app:tint="@color/song_player_icon_color"
             android:contentDescription="Play/Pause"
             android:padding="8dp" />
 
@@ -99,7 +99,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_skip_next_24"
-            android:tint="@color/iconColor"
+            app:tint="@color/song_player_icon_color"
             android:contentDescription="Next"
             android:padding="8dp" />
     </LinearLayout>

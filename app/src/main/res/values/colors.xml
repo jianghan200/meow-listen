@@ -18,9 +18,11 @@
     <color name="surfaceColor">#FFFFFF</color>
     <color name="surfaceVariant">#F5F5F5</color>
     <color name="cardBackground">@color/surfaceColor</color>
-    
+
     <!-- Icon and control colors -->
     <color name="iconColor">#212121</color>
+    <color name="song_player_icon_color">#1A1A1A</color>
+    <color name="song_player_toggle_icon_color">@color/song_player_icon_color</color>
     <color name="dividerColor">#E0E0E0</color>
     
     <!-- Progress bar colors -->
@@ -31,4 +33,9 @@
     <color name="tabSelectedTextColor">#FFA936</color>
     <color name="tabUnselectedTextColor">#212121</color>
     <color name="appBarBackground">#FFFFFF</color>
+
+    <!-- Song player -->
+    <color name="song_player_badge_background">#1AFFA936</color>
+    <color name="song_player_drag_handle">#E0E0E0</color>
+    <color name="song_player_queue_item_past_text">#B0B0B0</color>
 </resources>

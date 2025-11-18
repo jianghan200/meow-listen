@@ -21,8 +21,10 @@
     
     <!-- Icon and control colors -->
     <color name="iconColor">#FFFFFF</color>
+    <color name="song_player_icon_color">#FFFFFF</color>
+    <color name="song_player_toggle_icon_color">#FFFFFF</color>
     <color name="dividerColor">#424242</color>
-    
+
     <!-- Progress bar colors -->
     <color name="progressBarColor">#9C27B0</color>
     <color name="progressBarBackground">#404040</color>
@@ -31,5 +33,10 @@
     <color name="tabSelectedTextColor">#FFCC80</color>
     <color name="tabUnselectedTextColor">#B0B0B0</color>
     <color name="appBarBackground">#1E1E1E</color>
+
+    <!-- Song player -->
+    <color name="song_player_badge_background">#33FFA936</color>
+    <color name="song_player_drag_handle">#3C3C3C</color>
+    <color name="song_player_queue_item_past_text">#5E5E5E</color>
 </resources>
 

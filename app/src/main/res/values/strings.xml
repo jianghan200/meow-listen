@@ -71,4 +71,16 @@
     
     <!-- Mini player -->
     <string name="unknown_artist">未知艺术家</string>
+
+    <!-- Song player -->
+    <string name="song_player_now_playing">正在播放</string>
+    <string name="song_player_queue_title">播放队列</string>
+    <string name="song_player_queue_default_collection">默认列表</string>
+    <string name="song_player_queue_source_all">全部歌曲</string>
+    <string name="song_player_queue_source_album">专辑</string>
+    <string name="song_player_queue_source_artist">艺术家</string>
+    <string name="song_player_queue_source_genre">流派</string>
+    <string name="song_player_queue_source_folder">文件夹</string>
+    <string name="song_player_queue_source_playlist">播放列表</string>
+    <string name="unknown_song">未知歌曲</string>
 </resources>
