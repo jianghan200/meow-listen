@@ -116,6 +116,7 @@
             app:layout_constraintTop_toBottomOf="@id/song_player_progress_seek_bar"
             tools:text="0:52" />
 
+        <!-- 播放控制按钮 -->
         <LinearLayout
             android:id="@+id/song_player_controls_container"
             android:layout_width="0dp"
@@ -124,10 +125,11 @@
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingBottom="0dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/song_player_passed_time_text_view">
+            app:layout_constraintTop_toBottomOf="@id/song_player_total_time_text_view">
+
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_shuffle_image_view"
@@ -194,6 +196,7 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- 播放队列 -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/song_player_queue_bottom_sheet"
         android:layout_width="match_parent"
@@ -202,7 +205,7 @@
         android:fitsSystemWindows="false"
         android:elevation="8dp"
         app:cardCornerRadius="@dimen/song_player_queue_corner_radius"
-        app:cardBackgroundColor="@color/surfaceColor"
+        app:cardBackgroundColor="@color/surfaceVariant"
         app:cardUseCompatPadding="false"
         app:layout_behavior="@string/bottom_sheet_behavior"
         app:behavior_fitToContents="true"
