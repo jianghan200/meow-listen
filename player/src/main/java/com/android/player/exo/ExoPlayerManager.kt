@@ -208,7 +208,8 @@ class ExoPlayerManager(
         if (!mAudioNoisyReceiverRegistered) {
             context.applicationContext.registerReceiver(
                 mAudioNoisyReceiver,
-                mAudioNoisyIntentFilter
+                mAudioNoisyIntentFilter,
+                Context.RECEIVER_NOT_EXPORTED
             )
             mAudioNoisyReceiverRegistered = true
         }

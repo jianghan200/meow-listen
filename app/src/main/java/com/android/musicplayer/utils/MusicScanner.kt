@@ -1,12 +1,23 @@
 package com.android.musicplayer.utils
 
 import android.content.ContentResolver
+import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import com.android.musicplayer.data.model.Song
 import java.io.File
 
 object MusicScanner {
+    
+    // 用于保存封面到内部缓存目录的 Context（通过 init 设置）
+    private var appContext: Context? = null
+    
+    /**
+     * 初始化 MusicScanner，设置 Application Context 用于保存封面缓存
+     */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
 
     private val audioExtensions = setOf(
         ".mp3", ".mp4", ".m4a", ".aac", ".ogg", ".wav", ".flac", ".wma"
@@ -128,6 +139,7 @@ object MusicScanner {
                             val title = it.getString(titleColumn) ?: file.nameWithoutExtension
                             val artist = it.getString(artistColumn) ?: "Unknown Artist"
                             val album = it.getString(albumColumn)
+                            val albumId = it.getString(albumIdColumn)
                             var genre = it.getString(genreColumn)
                             
                             // If genre is null or empty, try to extract from file directly
@@ -135,13 +147,15 @@ object MusicScanner {
                                 genre = extractGenreFromFile(file)
                             }
                             
-                            // Don't extract album art during scanning - it will be loaded on demand
+                            // Extract album art from MediaStore or file
+                            val albumArt = extractAlbumArt(contentResolver, file, albumId)
+                            
                             return Song(
                                 id = id,
                                 title = title,
                                 artist = artist,
                                 path = path,
-                                albumArt = null, // Will be loaded asynchronously when needed
+                                albumArt = albumArt,
                                 album = album,
                                 genre = genre
                             )
@@ -158,15 +172,15 @@ object MusicScanner {
             val artist = if (parts.size > 1) parts[0].trim() else null
             val title = if (parts.size > 1) parts[1].trim() else parts[0].trim()
             
-            // Try to extract metadata directly from file (excluding album art)
-            val metadata = extractMetadataFromFile(file, includeAlbumArt = false)
+            // Try to extract metadata directly from file
+            val metadata = extractMetadataFromFile(file, includeAlbumArt = true)
             
             Song(
                 id = path.hashCode().toString(),
                 title = metadata.title ?: title,
                 artist = metadata.artist ?: artist ?: "Unknown Artist",
                 path = path,
-                albumArt = null, // Will be loaded asynchronously when needed
+                albumArt = metadata.albumArt,
                 album = metadata.album,
                 genre = metadata.genre
             )
@@ -262,13 +276,16 @@ object MusicScanner {
                             genre = extractGenreFromFile(File(filePath))
                         }
 
-                        // Don't extract album art during scanning - it will be loaded on demand
+                        // Extract album art from MediaStore or file
+                        val albumId = it.getString(albumIdColumn)
+                        val albumArt = extractAlbumArt(contentResolver, File(filePath), albumId)
+
                         val song = Song(
                             id = id,
                             title = title,
                             artist = artist,
                             path = filePath, // Use canonical path
-                            albumArt = null, // Will be loaded asynchronously when needed
+                            albumArt = albumArt,
                             album = album,
                             genre = genre
                         )
@@ -297,13 +314,14 @@ object MusicScanner {
         val title: String? = null,
         val artist: String? = null,
         val album: String? = null,
-        val genre: String? = null
+        val genre: String? = null,
+        val albumArt: String? = null
     )
 
     /**
-     * 从音频文件提取元数据（不包括专辑封面，以提高扫描速度）
+     * 从音频文件提取元数据（包括专辑封面）
      */
-    private fun extractMetadataFromFile(file: File, includeAlbumArt: Boolean = false): FileMetadata {
+    private fun extractMetadataFromFile(file: File, includeAlbumArt: Boolean = true): FileMetadata {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
@@ -313,11 +331,19 @@ object MusicScanner {
             val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
             val genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
             
+            // Extract album art if requested
+            val albumArt = if (includeAlbumArt) {
+                extractAlbumArtFromFile(file, retriever)
+            } else {
+                null
+            }
+            
             FileMetadata(
                 title = title?.takeIf { it.isNotEmpty() },
                 artist = artist?.takeIf { it.isNotEmpty() },
                 album = album?.takeIf { it.isNotEmpty() },
-                genre = genre?.takeIf { it.isNotEmpty() }
+                genre = genre?.takeIf { it.isNotEmpty() },
+                albumArt = albumArt
             )
         } catch (e: Exception) {
             android.util.Log.w("MusicScanner", "从文件提取元数据失败: ${file.path}", e)
@@ -327,6 +353,78 @@ object MusicScanner {
                 retriever.release()
             } catch (e: Exception) {
                 // Ignore release errors
+            }
+        }
+    }
+    
+    /**
+     * 提取专辑封面（直接从文件提取，避免 Scoped Storage 权限问题）
+     * Android 10+ 不再从 MediaStore 获取文件路径，因为可能无法访问
+     */
+    private fun extractAlbumArt(contentResolver: ContentResolver?, file: File, albumId: String?): String? {
+        // 直接从文件提取，避免 Scoped Storage 权限问题
+        // MediaStore 返回的文件路径在 Android 10+ 可能无法访问
+        return extractAlbumArtFromFile(file, null)
+    }
+    
+    /**
+     * 从音频文件提取专辑封面并保存到 App 内部缓存目录
+     * 避免 Scoped Storage 权限问题（Android 10+）
+     */
+    private fun extractAlbumArtFromFile(file: File, retriever: MediaMetadataRetriever? = null): String? {
+        val metadataRetriever = retriever ?: MediaMetadataRetriever()
+        val shouldRelease = retriever == null
+        
+        return try {
+            if (shouldRelease) {
+                metadataRetriever.setDataSource(file.absolutePath)
+            }
+            val picture = metadataRetriever.embeddedPicture
+            
+            if (picture != null && picture.isNotEmpty()) {
+                val context = appContext
+                if (context != null) {
+                    // 保存到 App 内部缓存目录，避免 Scoped Storage 权限问题
+                    val cacheDir = File(context.cacheDir, "album_art")
+                    if (!cacheDir.exists()) {
+                        cacheDir.mkdirs()
+                    }
+                    
+                    // 使用文件路径的 hash 作为封面文件名，避免重复
+                    val filePathHash = file.absolutePath.hashCode()
+                    val artFileName = "${filePathHash}.jpg"
+                    val artFile = File(cacheDir, artFileName)
+                    
+                    // 如果文件已存在，直接返回路径
+                    if (artFile.exists()) {
+                        return artFile.absolutePath
+                    }
+                    
+                    // 保存封面图片到内部缓存目录
+                    artFile.outputStream().use { output ->
+                        output.write(picture)
+                    }
+                    
+                    android.util.Log.d("MusicScanner", "封面已保存到: ${artFile.absolutePath}")
+                    return artFile.absolutePath
+                } else {
+                    android.util.Log.w("MusicScanner", "App Context 未初始化，无法保存封面缓存")
+                    // 如果没有 Context，返回音频文件路径，让 UI 层按需提取
+                    return file.absolutePath
+                }
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MusicScanner", "从文件提取专辑封面失败: ${file.path}", e)
+            null
+        } finally {
+            if (shouldRelease) {
+                try {
+                    metadataRetriever.release()
+                } catch (e: Exception) {
+                    // Ignore release errors
+                }
             }
         }
     }

@@ -89,11 +89,20 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
             addAction(ACTION_PREV)
             addAction(ACTION_STOP)
         }
-        mService.registerReceiver(this, filter)
+        mService.registerReceiver(this, filter, Context.RECEIVER_NOT_EXPORTED)
 
         if (!mStarted) {
             mStarted = true
-            mService.startForeground(NOTIFICATION_ID, generateNotification())
+            val notification = generateNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                mService.startForeground(
+                    NOTIFICATION_ID,
+                    notification!!,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+            } else {
+                mService.startForeground(NOTIFICATION_ID, notification!!)
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package com.android.musicplayer.presentation.main
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,6 +29,7 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
+import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ThemeManager
 import android.text.InputType
 import android.widget.EditText
@@ -139,7 +141,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             addAction("com.android.musicplayer.REFRESH_DATA")
             addAction("com.android.musicplayer.REFRESH_FOLDERS")
         }
-        registerReceiver(refreshReceiver, filter)
+        registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onResume() {

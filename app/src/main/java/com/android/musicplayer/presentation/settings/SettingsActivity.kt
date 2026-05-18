@@ -28,6 +28,9 @@ import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.BackgroundMusicScanner
+import com.android.musicplayer.databinding.DialogScanProgressBinding
+import android.widget.Button
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.util.concurrent.Executors
@@ -36,6 +39,8 @@ import android.os.Looper
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicInteger
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -48,6 +53,8 @@ class SettingsActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var progressDialog: AlertDialog? = null
     private var progressMessageView: TextView? = null
+    private var backgroundScanner: BackgroundMusicScanner? = null
+    private var progressDialogBinding: DialogScanProgressBinding? = null
     
     companion object {
         private const val PICK_FOLDER_KEY = 2018
@@ -481,36 +488,65 @@ class SettingsActivity : AppCompatActivity() {
                     return@launch
                 }
 
-                showProgressDialog(getString(R.string.settings_scan_all_progress_initial))
+                // Cancel previous scanner if exists
+                backgroundScanner?.cancel()
                 
-                executorService.execute {
+                showProgressDialogWithControls(getString(R.string.settings_scan_all_progress_initial))
+                
+                val totalAddedCount = AtomicInteger(0)
+                val existingPaths = mutableSetOf<String>()
+                
+                // Get existing songs first
+                launch(Dispatchers.IO) {
                     try {
-                        var totalScanned = 0
-                        folders.forEachIndexed { index, folder ->
-                            mainHandler.post {
-                                progressMessageView?.text = getString(
-                                    R.string.settings_scan_progress_format,
-                                    folder.name,
-                                    index + 1,
-                                    folders.size
-                                )
-                            }
-                            val scanned = scanFolderInBackground(folder)
-                            totalScanned += scanned
-                        }
-                        
-                        mainHandler.post {
-                            dismissProgressDialog()
-                            Toast.makeText(this@SettingsActivity, "扫描完成，共添加 $totalScanned 首歌曲", Toast.LENGTH_SHORT).show()
-                            // Notify MainActivity to refresh data
-                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
-                            loadFolders()
-                        }
+                        val existingSongs = playlistRepository.getSongs()
+                        existingPaths.addAll(existingSongs.map { it.path })
                     } catch (e: Exception) {
-                        android.util.Log.e("SettingsActivity", "扫描文件夹时出错", e)
-                        mainHandler.post {
-                            dismissProgressDialog()
-                            Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
+                        android.util.Log.e("SettingsActivity", "获取现有歌曲列表失败", e)
+                    }
+                }
+                
+                backgroundScanner = BackgroundMusicScanner(
+                    contentResolver = contentResolver,
+                    onProgressUpdate = { current, total, currentFolder, currentSong ->
+                        updateProgressDialog(current, total, currentFolder, currentSong)
+                    },
+                    onComplete = { totalScanned ->
+                        dismissProgressDialog()
+                        Toast.makeText(this@SettingsActivity, "扫描完成，共添加 ${totalAddedCount.get()} 首歌曲", Toast.LENGTH_SHORT).show()
+                        sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                        loadFolders()
+                        backgroundScanner = null
+                    },
+                    onError = { error ->
+                        dismissProgressDialog()
+                        Toast.makeText(this@SettingsActivity, "扫描失败: ${error.message}", Toast.LENGTH_LONG).show()
+                        backgroundScanner = null
+                    }
+                )
+                
+                // Start scanning with song saving callback
+                backgroundScanner?.startScan(folders) { song ->
+                    // Save song in background
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        try {
+                            // Check if path exists first (outside synchronized)
+                            val shouldSave = synchronized(existingPaths) {
+                                song.path !in existingPaths
+                            }
+                            
+                            if (shouldSave) {
+                                // Save song (suspend function, outside synchronized)
+                                val result = saveSongDataUseCase.saveSongItem(song)
+                                if (result > 0) {
+                                    synchronized(existingPaths) {
+                                        existingPaths.add(song.path)
+                                    }
+                                    totalAddedCount.incrementAndGet()
+                                }
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.e("SettingsActivity", "保存歌曲失败: ${song.path}", e)
                         }
                     }
                 }
@@ -527,28 +563,70 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
 
-        showProgressDialog(getString(R.string.settings_scan_single_progress, folder.name))
+        // Cancel previous scanner if exists
+        backgroundScanner?.cancel()
         
-        executorService.execute {
+        showProgressDialogWithControls(getString(R.string.settings_scan_single_progress, folder.name))
+        
+        val addedCount = AtomicInteger(0)
+        val existingPaths = mutableSetOf<String>()
+        
+        // Get existing songs first
+        lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val addedCount = scanFolderInBackground(folder)
-                
-                mainHandler.post {
-                    dismissProgressDialog()
-                    if (addedCount > 0) {
-                        Toast.makeText(this@SettingsActivity, "扫描完成，添加了 $addedCount 首歌曲", Toast.LENGTH_SHORT).show()
-                        // Notify MainActivity to refresh data
-                        sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
-                        loadFolders()
-                    } else {
-                        Toast.makeText(this@SettingsActivity, "未找到新歌曲", Toast.LENGTH_SHORT).show()
-                    }
-                }
+                val existingSongs = playlistRepository.getSongs()
+                existingPaths.addAll(existingSongs.map { it.path })
             } catch (e: Exception) {
-                android.util.Log.e("SettingsActivity", "扫描文件夹时出错: ${folder.path}", e)
-                mainHandler.post {
-                    dismissProgressDialog()
-                    Toast.makeText(this@SettingsActivity, "扫描失败: ${e.message}", Toast.LENGTH_LONG).show()
+                android.util.Log.e("SettingsActivity", "获取现有歌曲列表失败", e)
+            }
+        }
+        
+        backgroundScanner = BackgroundMusicScanner(
+            contentResolver = contentResolver,
+            onProgressUpdate = { current, total, currentFolder, currentSong ->
+                updateProgressDialog(current, total, currentFolder, currentSong)
+            },
+            onComplete = { totalScanned ->
+                dismissProgressDialog()
+                val count = addedCount.get()
+                if (count > 0) {
+                    Toast.makeText(this@SettingsActivity, "扫描完成，添加了 $count 首歌曲", Toast.LENGTH_SHORT).show()
+                    sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                    loadFolders()
+                } else {
+                    Toast.makeText(this@SettingsActivity, "未找到新歌曲", Toast.LENGTH_SHORT).show()
+                }
+                backgroundScanner = null
+            },
+            onError = { error ->
+                dismissProgressDialog()
+                Toast.makeText(this@SettingsActivity, "扫描失败: ${error.message}", Toast.LENGTH_LONG).show()
+                backgroundScanner = null
+            }
+        )
+        
+        // Start scanning with song saving callback
+        backgroundScanner?.startScanSingleFolder(folder) { song ->
+            // Save song in background
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    // Check if path exists first (outside synchronized)
+                    val shouldSave = synchronized(existingPaths) {
+                        song.path !in existingPaths
+                    }
+                    
+                    if (shouldSave) {
+                        // Save song (suspend function, outside synchronized)
+                        val result = saveSongDataUseCase.saveSongItem(song)
+                        if (result > 0) {
+                            synchronized(existingPaths) {
+                                existingPaths.add(song.path)
+                            }
+                            addedCount.incrementAndGet()
+                        }
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("SettingsActivity", "保存歌曲失败: ${song.path}", e)
                 }
             }
         }
@@ -682,11 +760,81 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
     }
+    
+    private fun showProgressDialogWithControls(initialMessage: String) {
+        mainHandler.post {
+            if (progressDialog == null || !(progressDialog?.isShowing ?: false)) {
+                val binding = DialogScanProgressBinding.inflate(layoutInflater)
+                progressDialogBinding = binding
+                
+                binding.scanProgressTitle.text = initialMessage
+                binding.scanProgressMessage.text = ""
+                binding.scanProgressBar.progress = 0
+                binding.scanProgressPercent.text = "0%"
+                
+                binding.scanProgressPauseResume.setOnClickListener {
+                    val scanner = backgroundScanner
+                    if (scanner != null) {
+                        if (scanner.isPaused()) {
+                            scanner.resume()
+                            binding.scanProgressPauseResume.text = getString(R.string.scan_pause)
+                        } else {
+                            scanner.pause()
+                            binding.scanProgressPauseResume.text = getString(R.string.scan_resume)
+                        }
+                    }
+                }
+                
+                binding.scanProgressCancel.setOnClickListener {
+                    backgroundScanner?.cancel()
+                    dismissProgressDialog()
+                }
+
+                progressDialog = AlertDialog.Builder(this@SettingsActivity, R.style.AppTheme_Dialog)
+                    .setView(binding.root)
+                    .setCancelable(false)
+                    .create()
+                progressDialog?.show()
+            }
+        }
+    }
+    
+    private fun updateProgressDialog(current: Int, total: Int, currentFolder: String?, currentSong: String?) {
+        mainHandler.post {
+            val binding = progressDialogBinding
+            if (binding != null && progressDialog?.isShowing == true) {
+                val percent = if (total > 0) {
+                    (current * 100 / total).coerceIn(0, 100)
+                } else {
+                    0
+                }
+                
+                binding.scanProgressBar.max = total
+                binding.scanProgressBar.progress = current
+                binding.scanProgressPercent.text = getString(R.string.scan_progress_percent, percent)
+                
+                val message = buildString {
+                    if (currentFolder != null) {
+                        append(currentFolder)
+                    }
+                    if (currentSong != null) {
+                        if (isNotEmpty()) append(" - ")
+                        append(currentSong)
+                    }
+                    if (isEmpty()) {
+                        append(getString(R.string.scan_progress_format, current, total))
+                    }
+                }
+                binding.scanProgressMessage.text = message
+            }
+        }
+    }
 
     private fun dismissProgressDialog() {
         mainHandler.post {
             progressDialog?.dismiss()
             progressDialog = null
+            progressDialogBinding = null
         }
     }
 
@@ -697,6 +845,8 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        backgroundScanner?.release()
+        backgroundScanner = null
         executorService.shutdown()
         dismissProgressDialog()
     }

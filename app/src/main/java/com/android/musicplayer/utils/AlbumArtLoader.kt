@@ -1,6 +1,7 @@
 package com.android.musicplayer.utils
 
 import android.content.ContentResolver
+import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import com.android.musicplayer.data.model.Song
@@ -15,6 +16,14 @@ object AlbumArtLoader {
     
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val cache = mutableMapOf<String, String?>() // path -> albumArt path
+    private var appContext: Context? = null
+    
+    /**
+     * 初始化 AlbumArtLoader，设置 Application Context 用于保存封面缓存
+     */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
     
     /**
      * 异步加载单个歌曲的专辑封面
@@ -103,9 +112,17 @@ object AlbumArtLoader {
     
     /**
      * 从 MediaStore 获取专辑封面
+     * 注意：Android 10+ 不再使用此方法，因为 MediaStore 返回的文件路径可能无法访问
+     * 保留此方法仅用于兼容旧版本
      */
     @Suppress("DEPRECATION")
     private fun getAlbumArtFromMediaStore(contentResolver: ContentResolver, song: Song): String? {
+        // Android 10+ 不再从 MediaStore 获取文件路径，因为可能无法访问
+        // 直接返回 null，让后续逻辑从文件提取
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            return null
+        }
+        
         return try {
             val selection = "${MediaStore.Audio.Media.DATA} = ?"
             val selectionArgs = arrayOf(song.path)
@@ -139,7 +156,16 @@ object AlbumArtLoader {
                                 val artColumn = ac.getColumnIndexOrThrow(MediaStore.Audio.Albums.ALBUM_ART)
                                 val albumArt = ac.getString(artColumn)
                                 if (!albumArt.isNullOrEmpty()) {
-                                    return albumArt
+                                    // 检查文件是否可访问（Android 10+ 可能无法访问）
+                                    try {
+                                        val artFile = File(albumArt)
+                                        if (artFile.exists() && artFile.canRead()) {
+                                            return albumArt
+                                        }
+                                    } catch (e: Exception) {
+                                        // 文件无法访问，返回 null
+                                        return null
+                                    }
                                 }
                             }
                         }
@@ -156,6 +182,7 @@ object AlbumArtLoader {
     /**
      * 从音频文件提取专辑封面
      * 返回封面图片的文件路径，如果提取失败则返回null
+     * 保存到 App 内部缓存目录，避免 Scoped Storage 权限问题（Android 10+）
      */
     private fun extractAlbumArtFromFile(file: File): String? {
         val retriever = MediaMetadataRetriever()
@@ -164,37 +191,41 @@ object AlbumArtLoader {
             val picture = retriever.embeddedPicture
             
             if (picture != null && picture.isNotEmpty()) {
-                // 将封面保存到与音频文件同目录下的隐藏文件夹
-                val audioDir = file.parentFile
-                if (audioDir != null && audioDir.exists()) {
-                    val albumArtDir = File(audioDir, ".album_art")
-                    if (!albumArtDir.exists()) {
-                        albumArtDir.mkdirs()
+                val context = appContext
+                if (context != null) {
+                    // 保存到 App 内部缓存目录，避免 Scoped Storage 权限问题
+                    val cacheDir = File(context.cacheDir, "album_art")
+                    if (!cacheDir.exists()) {
+                        cacheDir.mkdirs()
                     }
                     
-                    // 使用文件名的hash作为封面文件名，避免重复
-                    val artFileName = "${file.nameWithoutExtension.hashCode()}.jpg"
-                    val artFile = File(albumArtDir, artFileName)
+                    // 使用文件路径的 hash 作为封面文件名，避免重复
+                    val filePathHash = file.absolutePath.hashCode()
+                    val artFileName = "${filePathHash}.jpg"
+                    val artFile = File(cacheDir, artFileName)
                     
                     // 如果文件已存在，直接返回路径
                     if (artFile.exists()) {
                         return artFile.absolutePath
                     }
                     
-                    // 保存封面图片
+                    // 保存封面图片到内部缓存目录
                     artFile.outputStream().use { output ->
                         output.write(picture)
                     }
                     
-                    artFile.absolutePath
+                    android.util.Log.d("AlbumArtLoader", "封面已保存到: ${artFile.absolutePath}")
+                    return artFile.absolutePath
                 } else {
-                    null
+                    android.util.Log.w("AlbumArtLoader", "App Context 未初始化，无法保存封面缓存")
+                    // 如果没有 Context，返回音频文件路径，让 UI 层按需提取
+                    return file.absolutePath
                 }
             } else {
                 null
             }
         } catch (e: Exception) {
-            android.util.Log.d("AlbumArtLoader", "从文件提取专辑封面失败: ${file.path}", e)
+            android.util.Log.w("AlbumArtLoader", "从文件提取专辑封面失败: ${file.path}", e)
             null
         } finally {
             try {

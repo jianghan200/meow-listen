@@ -68,6 +68,10 @@
     <string name="settings_scan_progress_format">正在扫描 %1$s (%2$d/%3$d)</string>
     <string name="settings_rescan_finished">重新扫描完成，新增 %1$d 首歌曲</string>
     <string name="settings_rescan_failed">重新扫描失败：%1$s</string>
+    <string name="scan_pause">暂停</string>
+    <string name="scan_resume">继续</string>
+    <string name="scan_progress_format">%1$d / %2$d</string>
+    <string name="scan_progress_percent">%1$d%%</string>
     
     <!-- Mini player -->
     <string name="unknown_artist">未知艺术家</string>
