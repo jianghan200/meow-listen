@@ -8,6 +8,7 @@
     tools:context=".presentation.main.MainActivity">
 
     <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:theme="@style/AppTheme.AppBarOverlay"
@@ -61,21 +62,25 @@
 
                 <ImageButton
                     android:id="@+id/search_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/action_settings"
-                    android:src="@android:drawable/ic_menu_search"
-                    android:tint="@color/iconColor" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_toolbar_action"
+                    android:contentDescription="@string/search"
+                    android:padding="9dp"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_meow_search" />
 
                 <ImageButton
                     android:id="@+id/more_options_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_toolbar_action"
                     android:contentDescription="@string/action_settings"
-                    android:src="@android:drawable/ic_menu_more"
-                    android:tint="@color/iconColor" />
+                    android:padding="9dp"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_meow_more" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
 

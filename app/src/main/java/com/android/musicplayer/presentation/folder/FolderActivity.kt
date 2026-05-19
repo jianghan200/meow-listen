@@ -14,6 +14,8 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import org.koin.android.ext.android.inject
 import java.io.File
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         super.onCreate(savedInstanceState)
         binding = ActivityFolderBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupStatusBar()
         setSupportActionBar(binding.toolbar)
 
         // Enable back button
@@ -52,6 +55,31 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         loadFolderContent()
     }
 
+    private fun setupStatusBar() {
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = getColor(R.color.appBarBackground)
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.appBar) { view, insets ->
+            val statusBarInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            view.setPadding(
+                view.paddingLeft,
+                statusBarInsets.top,
+                view.paddingRight,
+                view.paddingBottom
+            )
+            insets
+        }
+
+        val isDarkMode = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller?.isAppearanceLightStatusBars = !isDarkMode
+    }
+
     private fun setupRecyclerViews() {
         songsAdapter = PlaylistAdapter(this)
         binding.contentFolder.songsRecyclerView.adapter = songsAdapter
@@ -69,30 +97,25 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         )
         binding.contentFolder.foldersRecyclerView.adapter = foldersAdapter
         binding.contentFolder.foldersRecyclerView.isNestedScrollingEnabled = false
+        binding.contentFolder.foldersToggle.rotation = 180f
+        binding.contentFolder.songsToggle.rotation = 180f
 
         // Headers toggle expand/collapse
         binding.contentFolder.foldersHeader.setOnClickListener {
-            val list = binding.contentFolder.foldersRecyclerView
-            val toggle = binding.contentFolder.foldersToggle
-            if (list.visibility == android.view.View.VISIBLE) {
-                list.visibility = android.view.View.GONE
-                toggle.rotation = 0f
-            } else {
-                list.visibility = android.view.View.VISIBLE
-                toggle.rotation = 180f
-            }
+            toggleSection(binding.contentFolder.foldersRecyclerView, binding.contentFolder.foldersToggle)
         }
         binding.contentFolder.songsHeader.setOnClickListener {
-            val list = binding.contentFolder.songsRecyclerView
-            val toggle = binding.contentFolder.songsToggle
-            if (list.visibility == android.view.View.VISIBLE) {
-                list.visibility = android.view.View.GONE
-                toggle.rotation = 0f
-            } else {
-                list.visibility = android.view.View.VISIBLE
-                toggle.rotation = 180f
-            }
+            toggleSection(binding.contentFolder.songsRecyclerView, binding.contentFolder.songsToggle)
         }
+    }
+
+    private fun toggleSection(list: android.view.View, toggle: android.view.View) {
+        val expanded = list.visibility == android.view.View.VISIBLE
+        list.visibility = if (expanded) android.view.View.GONE else android.view.View.VISIBLE
+        toggle.animate()
+            .rotation(if (expanded) 0f else 180f)
+            .setDuration(160L)
+            .start()
     }
 
     private fun loadFolderContent() {
@@ -252,6 +275,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             fun bind(folder: Pair<String, String>) {
                 binding.folderName.text = folder.second
                 binding.folderPath.text = folder.first
+                binding.folderIcon.setImageResource(R.drawable.ic_meow_folder_cat)
 
                 binding.root.setOnClickListener {
                     onFolderClick(folder.first, folder.second)
@@ -328,4 +352,3 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 }
-

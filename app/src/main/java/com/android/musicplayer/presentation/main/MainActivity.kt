@@ -35,6 +35,8 @@ import com.android.musicplayer.utils.ThemeManager
 import android.text.InputType
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.util.concurrent.Executors
 import android.os.Handler
@@ -100,6 +102,17 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         @Suppress("DEPRECATION")
         run {
             window.statusBarColor = getColor(R.color.appBarBackground)
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.appBar) { view, insets ->
+            val statusBarInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            view.setPadding(
+                view.paddingLeft,
+                statusBarInsets.top,
+                view.paddingRight,
+                view.paddingBottom
+            )
+            insets
         }
 
         // Set status bar icon color based on theme using WindowInsetsControllerCompat
@@ -628,6 +641,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         val dialogView = layoutInflater.inflate(R.layout.dialog_search, null)
         val searchEditText = dialogView.findViewById<android.widget.EditText>(R.id.search_edit_text)
         val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.search_results_recycler_view)
+        val closeButton = dialogView.findViewById<android.widget.ImageButton>(R.id.search_close_button)
         
         val searchAdapter = SearchResultsAdapter { song ->
             // Play the selected song
@@ -653,13 +667,18 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
         })
         
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
-            .setTitle("搜索歌曲")
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setView(dialogView)
-            .setNegativeButton("关闭", null)
             .create()
-        
+
+        closeButton.setOnClickListener {
+            dialog.dismiss()
+        }
+
         dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        searchEditText.requestFocus()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
     }
 
     inner class SearchResultsAdapter(

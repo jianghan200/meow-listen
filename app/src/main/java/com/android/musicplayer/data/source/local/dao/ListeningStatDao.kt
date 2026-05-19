@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import com.android.musicplayer.data.model.ListeningSession
 import com.android.musicplayer.data.model.ListeningStat
 
 @Dao
@@ -11,6 +13,9 @@ interface ListeningStatDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(stat: ListeningStat)
+
+    @Insert
+    suspend fun insertSession(session: ListeningSession)
 
     @Query("SELECT * FROM listening_stats WHERE songId = :songId")
     suspend fun loadBySongId(songId: String): ListeningStat?
@@ -32,8 +37,89 @@ interface ListeningStatDao {
     )
     suspend fun folderListeningStats(): List<FolderListeningStat>
 
+    @Query(
+        """
+        SELECT sessionId, songId, title, artist, path, folderPath, folderName,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis,
+            MIN(listenedAt) AS startedAt,
+            MAX(listenedAt) AS endedAt
+        FROM listening_sessions
+        GROUP BY sessionId, songId, title, artist, path, folderPath, folderName
+        ORDER BY endedAt DESC
+        """
+    )
+    suspend fun listeningHistory(): List<ListeningHistoryItem>
+
+    @Query(
+        """
+        SELECT sessionId, songId, title, artist, path, folderPath, folderName,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis,
+            MIN(listenedAt) AS startedAt,
+            MAX(listenedAt) AS endedAt
+        FROM listening_sessions
+        WHERE listenedAt >= :startMillis
+        GROUP BY sessionId, songId, title, artist, path, folderPath, folderName
+        ORDER BY endedAt DESC
+        """
+    )
+    suspend fun listeningHistorySince(startMillis: Long): List<ListeningHistoryItem>
+
+    @Query(
+        """
+        SELECT songId, title, artist, path, folderPath, folderName,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis,
+            COUNT(DISTINCT sessionId) AS playCount,
+            MAX(listenedAt) AS lastListenedAt
+        FROM listening_sessions
+        WHERE folderPath = :folderPath
+        GROUP BY songId, title, artist, path, folderPath, folderName
+        ORDER BY listenedMillis DESC
+        """
+    )
+    suspend fun songStatsForFolder(folderPath: String): List<SongListeningStat>
+
+    @Query(
+        """
+        SELECT songId, title, artist, path, folderPath, folderName,
+            listenedMillis,
+            CASE WHEN listenedMillis > 0 THEN 1 ELSE 0 END AS playCount,
+            lastListenedAt
+        FROM listening_stats
+        WHERE folderPath = :folderPath
+        ORDER BY listenedMillis DESC
+        """
+    )
+    suspend fun legacySongStatsForFolder(folderPath: String): List<SongListeningStat>
+
+    @Query(
+        """
+        SELECT strftime('%H', listenedAt / 1000, 'unixepoch', 'localtime') AS hour,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis
+        FROM listening_sessions
+        WHERE listenedAt >= :startMillis AND listenedAt < :endMillis
+        GROUP BY hour
+        ORDER BY hour ASC
+        """
+    )
+    suspend fun hourlyStats(startMillis: Long, endMillis: Long): List<HourlyListeningStat>
+
+    @Query(
+        """
+        SELECT strftime('%Y-%m-%d', listenedAt / 1000, 'unixepoch', 'localtime') AS day,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis
+        FROM listening_sessions
+        WHERE listenedAt >= :startMillis AND listenedAt < :endMillis
+        GROUP BY day
+        ORDER BY day ASC
+        """
+    )
+    suspend fun dailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat>
+
     @Query("DELETE FROM listening_stats")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM listening_sessions")
+    suspend fun deleteAllSessions()
 }
 
 data class FolderListeningStat(
@@ -41,4 +127,39 @@ data class FolderListeningStat(
     val folderName: String?,
     val listenedMillis: Long,
     val songCount: Int
+)
+
+data class ListeningHistoryItem(
+    val sessionId: String,
+    val songId: String,
+    val title: String?,
+    val artist: String?,
+    val path: String,
+    val folderPath: String?,
+    val folderName: String?,
+    val listenedMillis: Long,
+    val startedAt: Long,
+    val endedAt: Long
+)
+
+data class SongListeningStat(
+    val songId: String,
+    val title: String?,
+    val artist: String?,
+    val path: String,
+    val folderPath: String?,
+    val folderName: String?,
+    val listenedMillis: Long,
+    val playCount: Int,
+    val lastListenedAt: Long
+)
+
+data class HourlyListeningStat(
+    val hour: String,
+    val listenedMillis: Long
+)
+
+data class DailyListeningStat(
+    val day: String,
+    val listenedMillis: Long
 )

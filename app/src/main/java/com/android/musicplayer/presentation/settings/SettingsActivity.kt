@@ -31,6 +31,8 @@ import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.databinding.DialogScanProgressBinding
 import android.widget.Button
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.util.concurrent.Executors
@@ -68,6 +70,7 @@ class SettingsActivity : AppCompatActivity() {
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupStatusBar()
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
@@ -76,6 +79,31 @@ class SettingsActivity : AppCompatActivity() {
         setupFolderActions()
 
         loadFolders()
+    }
+
+    private fun setupStatusBar() {
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = getColor(R.color.appBarBackground)
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.appBar) { view, insets ->
+            val statusBarInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars())
+            view.setPadding(
+                view.paddingLeft,
+                statusBarInsets.top,
+                view.paddingRight,
+                view.paddingBottom
+            )
+            insets
+        }
+
+        val isDarkMode = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        controller?.isAppearanceLightStatusBars = !isDarkMode
     }
 
     private fun setupRecyclerView() {
@@ -898,4 +926,3 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 }
-

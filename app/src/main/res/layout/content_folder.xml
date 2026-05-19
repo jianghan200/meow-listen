@@ -41,10 +41,11 @@
 
             <ImageView
                 android:id="@+id/folders_toggle"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@android:drawable/arrow_down_float"
-                android:tint="@color/iconColor"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_section_toggle"
+                android:padding="6dp"
+                android:src="@drawable/ic_meow_chevron_down"
                 android:contentDescription="@string/app_name" />
         </LinearLayout>
 
@@ -82,10 +83,11 @@
 
             <ImageView
                 android:id="@+id/songs_toggle"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@android:drawable/arrow_down_float"
-                android:tint="@color/iconColor"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_section_toggle"
+                android:padding="6dp"
+                android:src="@drawable/ic_meow_chevron_down"
                 android:contentDescription="@string/app_name" />
         </LinearLayout>
 
@@ -112,4 +114,3 @@
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
-

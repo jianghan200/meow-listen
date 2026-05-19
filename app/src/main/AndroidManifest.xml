@@ -66,6 +66,18 @@
             android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
 
         <activity
+            android:name="com.android.musicplayer.presentation.stats.ListeningHistoryActivity"
+            android:exported="false"
+            android:label="@string/listening_history_title"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
+            android:name="com.android.musicplayer.presentation.stats.FolderListeningStatsActivity"
+            android:exported="false"
+            android:label="@string/folder_listening_title"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
+
+        <activity
             android:name="com.android.musicplayer.presentation.settings.SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title"

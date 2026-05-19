@@ -6,6 +6,8 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
     android:background="@drawable/bg_meow_stat_card"
+    android:clickable="true"
+    android:focusable="true"
     android:padding="14dp">
 
     <ImageView

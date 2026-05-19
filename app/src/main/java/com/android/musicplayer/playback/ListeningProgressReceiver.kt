@@ -35,7 +35,7 @@ class ListeningProgressReceiver : BroadcastReceiver(), KoinComponent {
         )
 
         scope.launch {
-            repository.addListeningTime(song, listenedMillis)
+            repository.addListeningTime(song, listenedMillis, intent.getStringExtra(EXTRA_SESSION_ID))
         }
     }
 
@@ -49,6 +49,7 @@ class ListeningProgressReceiver : BroadcastReceiver(), KoinComponent {
         const val EXTRA_SONG_ARTWORK = "extra_song_artwork"
         const val EXTRA_SONG_ALBUM = "extra_song_album"
         const val EXTRA_SONG_GENRE = "extra_song_genre"
+        const val EXTRA_SESSION_ID = "extra_session_id"
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:background="@drawable/bg_meow_card"
+    android:padding="14dp">
+
+    <ImageView
+        android:id="@+id/song_stat_icon"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_avatar_round"
+        android:padding="5dp"
+        android:src="@drawable/ic_meow_cat"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/song_stat_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/colorTextPrimary"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toStartOf="@id/song_stat_time"
+        app:layout_constraintStart_toEndOf="@id/song_stat_icon"
+        app:layout_constraintTop_toTopOf="@id/song_stat_icon"
+        tools:text="Brown Bear" />
+
+    <TextView
+        android:id="@+id/song_stat_subtitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="12dp"
+        android:textColor="@color/colorTextSecondary"
+        android:textSize="12sp"
+        app:layout_constraintEnd_toStartOf="@id/song_stat_time"
+        app:layout_constraintStart_toEndOf="@id/song_stat_icon"
+        app:layout_constraintTop_toBottomOf="@id/song_stat_title"
+        tools:text="听过 3 次" />
+
+    <TextView
+        android:id="@+id/song_stat_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/meowOrange"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/song_stat_icon"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/song_stat_icon"
+        tools:text="24分钟" />
+</androidx.constraintlayout.widget.ConstraintLayout>

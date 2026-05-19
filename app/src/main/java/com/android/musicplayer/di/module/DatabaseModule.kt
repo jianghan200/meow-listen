@@ -26,7 +26,7 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
         .fallbackToDestructiveMigration(true) // allows database to be cleared after upgrading version
         .build()
 }
@@ -83,6 +83,28 @@ val MIGRATION_5_6 = androidx.room.migration.Migration(5, 6) {
         )
         """.trimIndent()
     )
+}
+
+val MIGRATION_6_7 = androidx.room.migration.Migration(6, 7) {
+    it.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS listening_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            sessionId TEXT NOT NULL,
+            songId TEXT NOT NULL,
+            title TEXT,
+            artist TEXT,
+            path TEXT NOT NULL,
+            folderPath TEXT,
+            folderName TEXT,
+            listenedMillis INTEGER NOT NULL,
+            listenedAt INTEGER NOT NULL
+        )
+        """.trimIndent()
+    )
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_sessionId ON listening_sessions(sessionId)")
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_folderPath ON listening_sessions(folderPath)")
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_listenedAt ON listening_sessions(listenedAt)")
 }
 
 fun createSongDao(appDatabase: AppDatabase): SongDao {

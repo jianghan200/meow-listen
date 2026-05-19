@@ -16,6 +16,7 @@ import com.android.musicplayer.databinding.FragmentHomeBinding
 import com.android.musicplayer.databinding.ItemFolderBinding
 import com.android.musicplayer.presentation.folder.FolderActivity
 import com.android.musicplayer.presentation.settings.SettingsActivity
+import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import java.io.File
@@ -42,6 +43,9 @@ class HomeFragment : Fragment() {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@HomeFragment.adapter
             isNestedScrollingEnabled = false
+        }
+        binding?.homeTotalListeningCard?.setOnClickListener {
+            startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
         loadData()
     }
@@ -107,7 +111,7 @@ class HomeFragment : Fragment() {
                 itemBinding.folderName.text = folder.name
                 itemBinding.folderPath.text = itemView.context.getString(R.string.songs_count, folder.songCount)
                 itemBinding.folderPath.visibility = View.VISIBLE
-                itemBinding.folderIcon.setImageResource(R.drawable.ic_meow_cat)
+                itemBinding.folderIcon.setImageResource(R.drawable.ic_meow_folder_cat)
 
                 val mainActivity = activity as? MainActivity
                 val firstSong = mainActivity?.viewModel?.songs?.value
@@ -122,8 +126,8 @@ class HomeFragment : Fragment() {
                     AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
                         if (song.id == firstSong.id && !albumArtPath.isNullOrEmpty()) {
                             itemBinding.folderIcon.load(File(albumArtPath)) {
-                                placeholder(R.drawable.ic_meow_cat)
-                                error(R.drawable.ic_meow_cat)
+                                placeholder(R.drawable.ic_meow_folder_cat)
+                                error(R.drawable.ic_meow_folder_cat)
                             }
                         }
                     }

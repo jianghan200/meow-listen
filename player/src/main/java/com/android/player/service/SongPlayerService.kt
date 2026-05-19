@@ -21,6 +21,7 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     var command: String? = null
     var mMediaItems : ArrayList<MediaItem> ?= null
     private var currentMediaItem: MediaItem? = null
+    private var currentSessionId: String? = null
     private var lastProgressPosition: Long = 0L
 
     override fun onCreate() {
@@ -59,6 +60,7 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     fun play(mediaItems: ArrayList<MediaItem>?, mediaItem: MediaItem?) {
         mMediaItems = mediaItems
         currentMediaItem = mediaItem
+        currentSessionId = newSessionId(mediaItem)
         lastProgressPosition = 0L
         exoPlayerManager?.let {
             mediaItem?.let { mediaItem -> it.play(mediaItem) }
@@ -121,6 +123,7 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
 
     override fun updateUiForPlayingMediaItem(mediaItem: MediaItem?) {
         currentMediaItem = mediaItem
+        currentSessionId = newSessionId(mediaItem)
         lastProgressPosition = 0L
         mCallback?.updateUiForPlayingMediaItem(mediaItem)
     }
@@ -144,8 +147,13 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
             putExtra(EXTRA_SONG_ARTWORK, metadata.artworkUri?.path)
             putExtra(EXTRA_SONG_ALBUM, metadata.albumTitle?.toString())
             putExtra(EXTRA_SONG_GENRE, metadata.genre?.toString())
+            putExtra(EXTRA_SESSION_ID, currentSessionId)
         }
         sendBroadcast(intent)
+    }
+
+    private fun newSessionId(mediaItem: MediaItem?): String? {
+        return mediaItem?.let { "${it.mediaId}-${System.currentTimeMillis()}" }
     }
 
     private fun unsubscribeToSongPlayerUpdates() {
@@ -189,5 +197,6 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         private const val EXTRA_SONG_ARTWORK = "extra_song_artwork"
         private const val EXTRA_SONG_ALBUM = "extra_song_album"
         private const val EXTRA_SONG_GENRE = "extra_song_genre"
+        private const val EXTRA_SESSION_ID = "extra_session_id"
     }
 }

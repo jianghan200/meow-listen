@@ -13,6 +13,7 @@ import com.android.musicplayer.data.source.local.dao.FolderListeningStat
 import com.android.musicplayer.databinding.FragmentGrowthBinding
 import com.android.musicplayer.databinding.ItemFolderStatBinding
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
+import com.android.musicplayer.presentation.stats.FolderListeningStatsActivity
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,7 +38,14 @@ class GrowthFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = FolderStatsAdapter()
+        adapter = FolderStatsAdapter { item ->
+            val folderPath = item.folderPath ?: return@FolderStatsAdapter
+            FolderListeningStatsActivity.start(
+                requireContext(),
+                folderPath,
+                item.folderName ?: getString(R.string.home_folder_placeholder)
+            )
+        }
         binding?.growthFolderStatsRecyclerView?.apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@GrowthFragment.adapter
@@ -82,7 +90,9 @@ class GrowthFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private class FolderStatsAdapter : RecyclerView.Adapter<FolderStatsAdapter.StatViewHolder>() {
+    private class FolderStatsAdapter(
+        private val onItemClick: (FolderListeningStat) -> Unit
+    ) : RecyclerView.Adapter<FolderStatsAdapter.StatViewHolder>() {
 
         var items: List<FolderListeningStat> = emptyList()
             set(value) {
@@ -96,7 +106,7 @@ class GrowthFragment : Fragment() {
                 parent,
                 false
             )
-            return StatViewHolder(binding)
+            return StatViewHolder(binding, onItemClick)
         }
 
         override fun onBindViewHolder(holder: StatViewHolder, position: Int) {
@@ -106,13 +116,15 @@ class GrowthFragment : Fragment() {
         override fun getItemCount(): Int = items.size
 
         class StatViewHolder(
-            private val binding: ItemFolderStatBinding
+            private val binding: ItemFolderStatBinding,
+            private val onItemClick: (FolderListeningStat) -> Unit
         ) : RecyclerView.ViewHolder(binding.root) {
 
             fun bind(item: FolderListeningStat) {
                 binding.folderStatName.text = item.folderName ?: itemView.context.getString(R.string.home_folder_placeholder)
                 binding.folderStatCount.text = itemView.context.getString(R.string.songs_count, item.songCount)
                 binding.folderStatTime.text = ListeningTimeFormatter.format(item.listenedMillis)
+                binding.root.setOnClickListener { onItemClick(item) }
             }
         }
     }

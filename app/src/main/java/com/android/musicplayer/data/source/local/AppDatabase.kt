@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.ListeningStat
+import com.android.musicplayer.data.model.ListeningSession
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.PlaylistSong
 import com.android.musicplayer.data.model.Song
@@ -19,8 +20,8 @@ import com.android.musicplayer.data.source.local.dao.SongDao
  * @Created by ZARA
  */
 @Database(
-    entities = [Song::class, MusicFolder::class, Playlist::class, PlaylistSong::class, ListeningStat::class],
-    version = 6,
+    entities = [Song::class, MusicFolder::class, Playlist::class, PlaylistSong::class, ListeningStat::class, ListeningSession::class],
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

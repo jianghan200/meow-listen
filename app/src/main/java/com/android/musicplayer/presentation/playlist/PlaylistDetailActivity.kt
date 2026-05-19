@@ -81,6 +81,9 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             val dialogView = layoutInflater.inflate(com.android.musicplayer.R.layout.dialog_search, null)
             val searchEditText = dialogView.findViewById<android.widget.EditText>(com.android.musicplayer.R.id.search_edit_text)
             val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(com.android.musicplayer.R.id.search_results_recycler_view)
+            val closeButton = dialogView.findViewById<android.widget.ImageButton>(com.android.musicplayer.R.id.search_close_button)
+            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_title).text = "添加歌曲"
+            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_subtitle).text = "选一首加入播放列表"
             
             val searchAdapter = AddSongAdapter { song ->
                 // Add song to playlist
@@ -116,13 +119,18 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 }
             })
             
-            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity, com.android.musicplayer.R.style.AppTheme_Dialog)
-                .setTitle("添加歌曲到播放列表")
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity)
                 .setView(dialogView)
-                .setNegativeButton("关闭", null)
                 .create()
-            
+
+            closeButton.setOnClickListener {
+                dialog.dismiss()
+            }
+
             dialog.show()
+            dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            searchEditText.requestFocus()
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         }
     }
     
@@ -214,4 +222,3 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
         }
     }
 }
-

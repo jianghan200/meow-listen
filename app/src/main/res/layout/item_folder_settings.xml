@@ -4,26 +4,28 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="@color/surfaceVariant"
-    app:cardCornerRadius="14dp"
+    app:cardBackgroundColor="@color/surfaceColor"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/dividerColor"
-    app:strokeWidth="0dp">
+    app:strokeWidth="1dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="16dp"
+        android:minHeight="72dp"
+        android:padding="12dp"
         android:clickable="true"
         android:focusable="true"
         android:background="?attr/selectableItemBackground">
 
         <ImageView
             android:id="@+id/folder_icon"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_settings_library"
-            android:tint="@color/iconColor"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_avatar_round"
+            android:padding="5dp"
+            android:src="@drawable/ic_meow_folder_cat"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent" />
@@ -65,7 +67,8 @@
             android:id="@+id/folder_delete"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_folder_action"
+            android:padding="8dp"
             android:src="@drawable/ic_delete_outline_24px_vector"
             android:tint="#FF5252"
             android:contentDescription="@string/remove"
@@ -76,4 +79,3 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </com.google.android.material.card.MaterialCardView>
-

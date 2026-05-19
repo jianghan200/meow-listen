@@ -1,6 +1,10 @@
 <resources>
     <string name="app_name">猫听听</string>
     <string name="action_settings">Settings</string>
+    <string name="search">搜索</string>
+    <string name="close">关闭</string>
+    <string name="search_hint">搜索歌曲、艺术家、专辑...</string>
+    <string name="search_hint_short">找一首马上播放</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="you_denied_permission">Unfortunately, you denied the storage access permission!</string>
@@ -99,8 +103,23 @@
     <string name="growth_subtitle">听得越多，小树越茂盛</string>
     <string name="growth_total">累计听歌 %1$s</string>
     <string name="growth_next_level">距离下一级还差 %1$s</string>
+    <string name="listening_history_title">听歌记录</string>
+    <string name="listening_history_today">今日熏听</string>
+    <string name="listening_history_today_hours">今天各时段</string>
+    <string name="listening_history_week">最近一周每天</string>
+    <string name="listening_history_month">最近一个月每天</string>
+    <string name="listening_history_recent">最近听歌明细</string>
+    <string name="listening_history_empty">还没有听歌记录</string>
+    <string name="listening_history_no_today">今天暂无</string>
+    <string name="listening_history_item_subtitle">%1$s · %2$s</string>
+    <string name="folder_listening_title">文件夹熏听</string>
+    <string name="folder_listening_summary">%1$d 首歌 · 累计 %2$s · %3$d 次</string>
+    <string name="folder_listening_song_count">听过 %1$d 次</string>
+    <string name="folder_listening_empty">这个文件夹还没有听歌记录</string>
     <string name="settings_parental_control">家长控制</string>
     <string name="settings_parental_control_summary">定时关闭、锁定设置和应用保护</string>
     <string name="settings_learning_focus">专注学习</string>
     <string name="settings_learning_focus_summary">无广告干扰，只播放本地音频</string>
+    <string name="settings_parent_console">家长设置</string>
+    <string name="settings_parent_console_summary">管理音乐源、扫描曲库和播放环境，给孩子保留简单入口。</string>
 </resources>

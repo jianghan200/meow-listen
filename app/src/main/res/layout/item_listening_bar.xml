@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:background="@drawable/bg_meow_stat_card"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/bar_label"
+        android:layout_width="72dp"
+        android:layout_height="wrap_content"
+        android:textColor="@color/colorTextPrimary"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="08:00" />
+
+    <ProgressBar
+        android:id="@+id/bar_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:max="100"
+        android:progress="45"
+        android:progressTint="@color/meowOrange"
+        android:progressBackgroundTint="@color/progressBarBackground"
+        app:layout_constraintBottom_toBottomOf="@id/bar_label"
+        app:layout_constraintEnd_toStartOf="@id/bar_value"
+        app:layout_constraintStart_toEndOf="@id/bar_label"
+        app:layout_constraintTop_toTopOf="@id/bar_label" />
+
+    <TextView
+        android:id="@+id/bar_value"
+        android:layout_width="76dp"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:textColor="@color/meowOrange"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toBottomOf="@id/bar_label"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@id/bar_label"
+        tools:text="35分钟" />
+</androidx.constraintlayout.widget.ConstraintLayout>
