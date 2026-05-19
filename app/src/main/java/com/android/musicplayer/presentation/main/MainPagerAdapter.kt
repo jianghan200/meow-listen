@@ -10,7 +10,9 @@ class MainPagerAdapter(fragmentActivity: FragmentActivity) : FragmentStateAdapte
 
     override fun createFragment(position: Int): Fragment {
         return when (TabPosition.fromPosition(position)) {
+            TabPosition.HOME -> HomeFragment()
             TabPosition.FOLDERS -> FoldersFragment()
+            TabPosition.GROWTH -> GrowthFragment()
             TabPosition.ALBUMS -> AlbumsFragment()
             TabPosition.ARTISTS -> ArtistsFragment()
             TabPosition.GENRES -> GenresFragment()

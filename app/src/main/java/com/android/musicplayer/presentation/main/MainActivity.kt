@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.annotation.NonNull
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.Observer
 import coil.load
 import com.android.musicplayer.R
@@ -44,12 +45,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class TabPosition(val position: Int) {
-    FOLDERS(0),
-    ALBUMS(1),
-    ARTISTS(2),
-    GENRES(3),
-    PLAYLISTS(4),
-    SONGS(5);
+    HOME(0),
+    FOLDERS(1),
+    GROWTH(2),
+    PLAYLISTS(3),
+    SONGS(4),
+    ALBUMS(5),
+    ARTISTS(6),
+    GENRES(7);
     
     companion object {
         fun fromPosition(position: Int): TabPosition? {
@@ -127,6 +130,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                         updateAllFragments()
                     }, 200)
                 }
+                "com.android.musicplayer.LISTENING_PROGRESS" -> {
+                    binding.root.postDelayed({
+                        viewModel.loadListeningSummary()
+                    }, 500)
+                }
             }
         }
     }
@@ -140,6 +148,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         val filter = android.content.IntentFilter().apply {
             addAction("com.android.musicplayer.REFRESH_DATA")
             addAction("com.android.musicplayer.REFRESH_FOLDERS")
+            addAction("com.android.musicplayer.LISTENING_PROGRESS")
         }
         registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
     }
@@ -186,7 +195,9 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
             tab.text = when (TabPosition.fromPosition(position)) {
+                TabPosition.HOME -> getString(R.string.tab_home)
                 TabPosition.FOLDERS -> getString(R.string.tab_folders)
+                TabPosition.GROWTH -> getString(R.string.tab_growth)
                 TabPosition.ALBUMS -> getString(R.string.tab_albums)
                 TabPosition.ARTISTS -> getString(R.string.tab_artists)
                 TabPosition.GENRES -> getString(R.string.tab_genres)
@@ -280,6 +291,9 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             TabPosition.FOLDERS -> {
                 // Folders tab - show add icon
                 binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+            }
+            TabPosition.HOME, TabPosition.GROWTH -> {
+                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
             }
             else -> {
                 // Other tabs - show shuffle icon
@@ -406,6 +420,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.folders.observe(this, Observer { folders ->
             android.util.Log.d("MainActivity", "Folders updated: ${folders.size} folders")
+            val homeFragment = getFragmentAt(TabPosition.HOME.position) as? HomeFragment
+            homeFragment?.updateFolders(folders)
             val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {
                 android.util.Log.d("MainActivity", "Updating FoldersFragment with ${folders.size} folders")
@@ -418,6 +434,19 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             } else {
                 android.util.Log.d("MainActivity", "FoldersFragment not found, will update in onResume")
             }
+        })
+
+        viewModel.totalListeningMillis.observe(this, Observer { totalMillis ->
+            val topFolder = viewModel.topFolderName.value
+            (getFragmentAt(TabPosition.HOME.position) as? HomeFragment)
+                ?.updateListeningSummary(totalMillis, topFolder)
+            (getFragmentAt(TabPosition.GROWTH.position) as? GrowthFragment)?.refreshStats()
+        })
+
+        viewModel.topFolderName.observe(this, Observer { topFolder ->
+            val totalMillis = viewModel.totalListeningMillis.value ?: 0L
+            (getFragmentAt(TabPosition.HOME.position) as? HomeFragment)
+                ?.updateListeningSummary(totalMillis, topFolder)
         })
 
         // Observe player state
@@ -449,7 +478,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // PlaylistsFragment now manages its own data, no need to update with songs
     }
 
-    private fun getFragmentAt(position: Int): BaseTabFragment? {
+    private fun getFragmentAt(position: Int): Fragment? {
         // ViewPager2 with FragmentStateAdapter - try to find fragment by tag
         // The tag format is typically "f" + position or "androidx:fragment:f" + position
         return try {
@@ -464,7 +493,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             // Method 3: Search through all fragments and match by type
             if (fragment == null) {
                 supportFragmentManager.fragments.forEach { frag ->
-                    if (frag is BaseTabFragment) {
+                    if (frag is BaseTabFragment || frag is HomeFragment || frag is GrowthFragment) {
                         // Check if this fragment matches the position by checking its tag
                         val tag = frag.tag
                         if (tag != null && (tag.contains("f$position") || tag.endsWith(":$position"))) {
@@ -475,7 +504,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
             }
             
-            fragment as? BaseTabFragment
+            fragment
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Error getting fragment at position $position", e)
             null
@@ -486,6 +515,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // Update all fragments with current data from ViewModel
         // This ensures all fragments have the latest data even if they're not currently visible
         try {
+            val homeFragment = getFragmentAt(TabPosition.HOME.position) as? HomeFragment
+            homeFragment?.updateFolders(viewModel.folders.value ?: emptyList())
+            homeFragment?.updateListeningSummary(
+                viewModel.totalListeningMillis.value ?: 0L,
+                viewModel.topFolderName.value
+            )
+
             val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {
                 foldersFragment.updateFolders(viewModel.folders.value ?: emptyList())
@@ -509,6 +545,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             
             val playlistsFragment = getFragmentAt(TabPosition.PLAYLISTS.position) as? PlaylistsFragment
             // PlaylistsFragment now manages its own data, no need to set listener or update songs
+            val growthFragment = getFragmentAt(TabPosition.GROWTH.position) as? GrowthFragment
+            growthFragment?.refreshStats()
         } catch (e: Exception) {
             android.util.Log.e("MainActivity", "Error updating fragments", e)
         }
@@ -535,14 +573,14 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     
     private fun loadMiniPlayerAlbumArt(song: Song) {
         // Set placeholder first
-        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.placeholder)
+        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.ic_meow_cat)
         
         // If album art path exists, load it directly
         if (!song.albumArt.isNullOrEmpty()) {
             val nonNullAlbumArt: String = song.albumArt ?: ""
             binding.miniPlayer.miniPlayerAlbumArt.load(File(nonNullAlbumArt)) {
-                placeholder(R.drawable.placeholder)
-                error(R.drawable.placeholder)
+                placeholder(R.drawable.ic_meow_cat)
+                error(R.drawable.ic_meow_cat)
             }
         } else {
             // Asynchronously load album art from MediaStore
@@ -553,8 +591,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 if (currentMediaItem != null && Song(currentMediaItem).id == loadedSong.id) {
                     if (!albumArtPath.isNullOrEmpty()) {
                         binding.miniPlayer.miniPlayerAlbumArt.load(File(albumArtPath)) {
-                            placeholder(R.drawable.placeholder)
-                            error(R.drawable.placeholder)
+                            placeholder(R.drawable.ic_meow_cat)
+                            error(R.drawable.ic_meow_cat)
                         }
                     }
                 }
@@ -1002,4 +1040,3 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         return null
     }
 }
-

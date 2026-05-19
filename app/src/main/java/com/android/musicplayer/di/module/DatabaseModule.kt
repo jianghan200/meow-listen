@@ -2,10 +2,12 @@ package com.android.musicplayer.di.module
 
 import android.app.Application
 import androidx.room.Room
+import com.android.musicplayer.data.repository.ListeningStatsRepositoryImp
 import com.android.musicplayer.data.repository.PlaylistRepositoryImp
 import com.android.musicplayer.data.source.local.AppDatabase
 import com.android.musicplayer.data.source.local.dao.MusicFolderDao
 import com.android.musicplayer.data.source.local.dao.SongDao
+import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import org.koin.dsl.module
 
@@ -15,6 +17,7 @@ val DatabaseModule = module {
     single { createSongDao(get()) }
     single { createMusicFolderDao(get()) }
     single { createPlaylistRepository(get()) }
+    single { createListeningStatsRepository(get()) }
 }
 
 internal fun createAppDatabase(application: Application): AppDatabase {
@@ -23,7 +26,7 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .fallbackToDestructiveMigration(true) // allows database to be cleared after upgrading version
         .build()
 }
@@ -65,6 +68,23 @@ val MIGRATION_4_5 = androidx.room.migration.Migration(4, 5) {
     it.execSQL("CREATE INDEX IF NOT EXISTS index_playlist_songs_songId ON playlist_songs(songId)")
 }
 
+val MIGRATION_5_6 = androidx.room.migration.Migration(5, 6) {
+    it.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS listening_stats (
+            songId TEXT PRIMARY KEY NOT NULL,
+            title TEXT,
+            artist TEXT,
+            path TEXT NOT NULL,
+            folderPath TEXT,
+            folderName TEXT,
+            listenedMillis INTEGER NOT NULL DEFAULT 0,
+            lastListenedAt INTEGER NOT NULL DEFAULT 0
+        )
+        """.trimIndent()
+    )
+}
+
 fun createSongDao(appDatabase: AppDatabase): SongDao {
     return appDatabase.songDao
 }
@@ -77,3 +97,6 @@ fun createPlaylistRepository(appDatabase: AppDatabase): PlaylistRepository {
     return PlaylistRepositoryImp(appDatabase)
 }
 
+fun createListeningStatsRepository(appDatabase: AppDatabase): ListeningStatsRepository {
+    return ListeningStatsRepositoryImp(appDatabase)
+}

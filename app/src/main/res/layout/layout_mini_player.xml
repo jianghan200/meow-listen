@@ -4,7 +4,7 @@
     android:id="@+id/mini_player_container"
     android:layout_width="match_parent"
     android:layout_height="72dp"
-    android:background="@drawable/mini_player_background"
+    android:background="@drawable/bg_mini_player_meow"
     android:paddingStart="12dp"
     android:paddingTop="8dp"
     android:paddingEnd="12dp"
@@ -19,7 +19,7 @@
         android:id="@+id/mini_player_album_art_container"
         android:layout_width="56dp"
         android:layout_height="56dp"
-        app:cardCornerRadius="8dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
@@ -31,7 +31,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:contentDescription="Album Art"
-            android:background="@drawable/placeholder" />
+            android:background="@drawable/ic_meow_cat" />
     </androidx.cardview.widget.CardView>
 
     <!-- Song Info Container -->
@@ -54,7 +54,7 @@
             android:layout_height="wrap_content"
             android:textColor="@color/colorTextPrimary"
             android:textSize="14sp"
-            android:textStyle="normal"
+            android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"
             android:lineSpacingExtra="2dp" />
@@ -89,7 +89,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_play_arrow_24"
-            app:tint="@color/song_player_icon_color"
+            app:tint="@color/iconColor"
             android:contentDescription="Play/Pause"
             android:padding="8dp" />
 
@@ -99,7 +99,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_skip_next_24"
-            app:tint="@color/song_player_icon_color"
+            app:tint="@color/iconColor"
             android:contentDescription="Next"
             android:padding="8dp" />
     </LinearLayout>

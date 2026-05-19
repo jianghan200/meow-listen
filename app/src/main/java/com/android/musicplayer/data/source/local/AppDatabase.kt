@@ -3,9 +3,11 @@ package com.android.musicplayer.data.source.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.android.musicplayer.data.model.MusicFolder
+import com.android.musicplayer.data.model.ListeningStat
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.PlaylistSong
 import com.android.musicplayer.data.model.Song
+import com.android.musicplayer.data.source.local.dao.ListeningStatDao
 import com.android.musicplayer.data.source.local.dao.MusicFolderDao
 import com.android.musicplayer.data.source.local.dao.PlaylistDao
 import com.android.musicplayer.data.source.local.dao.SongDao
@@ -16,12 +18,17 @@ import com.android.musicplayer.data.source.local.dao.SongDao
  *
  * @Created by ZARA
  */
-@Database(entities = [Song::class, MusicFolder::class, Playlist::class, PlaylistSong::class], version = 5, exportSchema = false)
+@Database(
+    entities = [Song::class, MusicFolder::class, Playlist::class, PlaylistSong::class, ListeningStat::class],
+    version = 6,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract val songDao: SongDao
     abstract val musicFolderDao: MusicFolderDao
     abstract val playlistDao: PlaylistDao
+    abstract val listeningStatDao: ListeningStatDao
 
     companion object {
         const val DB_NAME = "MusicPlayerApp.db"

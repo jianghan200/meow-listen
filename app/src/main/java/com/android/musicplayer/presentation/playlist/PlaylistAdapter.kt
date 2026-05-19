@@ -64,15 +64,15 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
             binding.musicItemNameTextView.text = song.title ?: ""
 
             // 先显示占位符
-            binding.musicItemAvatarImageView.setImageResource(R.drawable.placeholder)
+            binding.musicItemAvatarImageView.setImageResource(R.drawable.ic_meow_cat)
 
             // 如果有已存在的封面，直接显示
             if (!song.albumArt.isNullOrEmpty()) {
                 val nonNullAlbumArt: String = song.albumArt ?: ""
                 binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
                     crossfade(true)
-                    placeholder(R.drawable.placeholder)
-                    error(R.drawable.placeholder)
+                    placeholder(R.drawable.ic_meow_cat)
+                    error(R.drawable.ic_meow_cat)
                     CachePolicy.ENABLED
                 }
             } else {
@@ -83,8 +83,8 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
                     if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
                         binding.musicItemAvatarImageView.load(File(albumArtPath)) {
                             crossfade(true)
-                            placeholder(R.drawable.placeholder)
-                            error(R.drawable.placeholder)
+                            placeholder(R.drawable.ic_meow_cat)
+                            error(R.drawable.ic_meow_cat)
                             CachePolicy.ENABLED
                         }
                     }

@@ -119,7 +119,7 @@ class FoldersFragment : BaseTabFragment() {
 
                 // Load folder cover art (like album) - get first song in folder
                 binding.folderIcon.setImageResource(
-                    com.android.musicplayer.R.drawable.placeholder
+                    com.android.musicplayer.R.drawable.ic_meow_cat
                 )
 
                 // Try to load cover art from first song in folder
@@ -142,7 +142,7 @@ class FoldersFragment : BaseTabFragment() {
                         if (!albumArtPath.isNullOrEmpty()) {
                             binding.folderIcon.load(java.io.File(albumArtPath)) {
                                 placeholder(com.android.musicplayer.R.drawable.placeholder)
-                                error(com.android.musicplayer.R.drawable.placeholder)
+                                error(com.android.musicplayer.R.drawable.ic_meow_cat)
                             }
                         }
                     }
@@ -211,4 +211,3 @@ class FoldersFragment : BaseTabFragment() {
         }
     }
 }
-

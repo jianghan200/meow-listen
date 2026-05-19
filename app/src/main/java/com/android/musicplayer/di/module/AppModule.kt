@@ -25,7 +25,8 @@ val AppModule = module {
             getSongsUseCase = get(),
             deleteSongUseCase = get(),
             playlistRepository = get(),
-            folderRepository = get()
+            folderRepository = get(),
+            listeningStatsRepository = get()
         )
     }
     viewModel {

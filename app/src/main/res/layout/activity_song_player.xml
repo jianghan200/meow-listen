@@ -5,7 +5,7 @@
     android:id="@+id/song_player_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/backgroundColor">
+    android:background="@drawable/bg_song_player_blue">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/song_player_content"
@@ -14,7 +14,7 @@
         android:paddingStart="@dimen/song_player_horizontal_padding"
         android:paddingEnd="@dimen/song_player_horizontal_padding"
         android:paddingTop="@dimen/song_player_content_vertical_padding"
-        android:paddingBottom="@dimen/song_player_content_bottom_padding">
+            android:paddingBottom="@dimen/song_player_content_bottom_padding">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/song_player_toolbar"
@@ -31,19 +31,19 @@
             app:layout_constraintTop_toTopOf="parent"
             app:menu="@menu/menu_song_player"
             app:navigationIcon="@drawable/ic_arrow_down_24"
-            app:navigationIconTint="@color/iconColor"
+            app:navigationIconTint="@android:color/white"
             app:title="@string/song_player_now_playing"
+            app:titleTextColor="@android:color/white"
+            app:subtitleTextColor="#CCFFFFFF"
             app:titleCentered="true"
             app:subtitleCentered="true"
             tools:subtitle="Childrens" />
 
-        <com.google.android.material.card.MaterialCardView
+        <FrameLayout
             android:id="@+id/song_player_artwork_card"
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:layout_marginTop="@dimen/song_player_artwork_top_margin"
-            app:cardCornerRadius="@dimen/song_player_artwork_corner_radius"
-            app:cardUseCompatPadding="false"
             app:layout_constraintDimensionRatio="1:1"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -53,10 +53,11 @@
                 android:id="@+id/song_player_image_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                tools:src="@drawable/placeholder" />
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                tools:src="@drawable/ic_meow_moon" />
 
-        </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
 
         <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/song_player_title_text_view"
@@ -64,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/song_player_title_margin_top"
             android:gravity="center"
-            android:textColor="@color/colorTextPrimary"
+            android:textColor="@android:color/white"
             android:textSize="@dimen/title"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
@@ -78,7 +79,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:textColor="@color/colorTextSecondary"
+            android:textColor="#D8FFFFFF"
             android:textSize="@dimen/body1"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -90,6 +91,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/song_player_seekbar_margin_top"
+            android:progressTint="@android:color/white"
+            android:progressBackgroundTint="#66FFFFFF"
+            android:thumbTint="@android:color/white"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/song_player_singer_name_text_view" />
@@ -99,7 +103,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textColor="@color/colorTextSecondary"
+            android:textColor="#D8FFFFFF"
             android:textSize="@dimen/caption"
             app:layout_constraintStart_toStartOf="@id/song_player_progress_seek_bar"
             app:layout_constraintTop_toBottomOf="@id/song_player_progress_seek_bar"
@@ -110,7 +114,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textColor="@color/colorTextSecondary"
+            android:textColor="#D8FFFFFF"
             android:textSize="@dimen/caption"
             app:layout_constraintEnd_toEndOf="@id/song_player_progress_seek_bar"
             app:layout_constraintTop_toBottomOf="@id/song_player_progress_seek_bar"
@@ -136,7 +140,7 @@
                 android:layout_width="@dimen/song_player_control_button_size"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:padding="8dp"
-                app:tint="@color/song_player_icon_color"
+                app:tint="@android:color/white"
                 app:srcCompat="@drawable/ic_shuffle_black_vector"
                 tools:ignore="ContentDescription" />
 
@@ -146,7 +150,7 @@
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:layout_marginStart="@dimen/song_player_control_spacing"
                 android:padding="8dp"
-                app:tint="@color/song_player_icon_color"
+                app:tint="@android:color/white"
                 app:srcCompat="@drawable/ic_skip_back_vector"
                 tools:ignore="ContentDescription" />
 
@@ -156,9 +160,9 @@
                 android:layout_height="@dimen/song_player_toggle_size"
                 android:layout_marginStart="@dimen/song_player_control_spacing_large"
                 android:layout_marginEnd="@dimen/song_player_control_spacing_large"
-                app:backgroundTint="@color/colorPrimary"
+                app:backgroundTint="@android:color/white"
                 android:src="@drawable/ic_play_vector"
-                app:tint="@color/song_player_toggle_icon_color"
+                app:tint="@color/meowBlue"
                 app:fabCustomSize="@dimen/song_player_toggle_size"
                 app:useCompatPadding="false"
                 tools:ignore="ImageContrastCheck" />
@@ -169,7 +173,7 @@
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:layout_marginEnd="@dimen/song_player_control_spacing"
                 android:padding="8dp"
-                app:tint="@color/song_player_icon_color"
+                app:tint="@android:color/white"
                 app:srcCompat="@drawable/ic_skip_next_vector"
                 tools:ignore="ContentDescription" />
 
@@ -178,7 +182,7 @@
                 android:layout_width="@dimen/song_player_control_button_size"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:padding="8dp"
-                app:tint="@color/song_player_icon_color"
+                app:tint="@android:color/white"
                 app:srcCompat="@drawable/ic_repeat_one_black_vector"
                 tools:ignore="ContentDescription" />
         </LinearLayout>
@@ -205,7 +209,7 @@
         android:fitsSystemWindows="false"
         android:elevation="8dp"
         app:cardCornerRadius="@dimen/song_player_queue_corner_radius"
-        app:cardBackgroundColor="@color/surfaceVariant"
+        app:cardBackgroundColor="@color/surfaceColor"
         app:cardUseCompatPadding="false"
         app:layout_behavior="@string/bottom_sheet_behavior"
         app:behavior_fitToContents="true"

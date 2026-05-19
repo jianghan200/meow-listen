@@ -1,42 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Primary colors (same for both themes) -->
-    <color name="colorPrimary">#FFA936</color>
-    <color name="colorPrimaryDark">#1E1E1E</color>
-    <color name="colorPrimaryLight">#4A6572</color>
-    <color name="colorAccent">#FFA936</color>
+    <color name="colorPrimary">#FFB72F</color>
+    <color name="colorPrimaryDark">#211811</color>
+    <color name="colorPrimaryLight">#7A5432</color>
+    <color name="colorAccent">#FF8E70</color>
 
     <!-- Dark Mode text colors -->
-    <color name="colorTextPrimary">#FFFFFF</color>
-    <color name="colorTextSecondary">#B0B0B0</color>
-    <color name="colorTextHint">#808080</color>
+    <color name="colorTextPrimary">#FFF5E8</color>
+    <color name="colorTextSecondary">#D1B9A3</color>
+    <color name="colorTextHint">#9E816C</color>
     <color name="gainsBoro">#B0B0B0</color>
     <color name="whiteSmoke">#1E1E1E</color>
     
     <!-- Dark Mode background colors -->
-    <color name="backgroundColor">#121212</color>
-    <color name="surfaceColor">#1E1E1E</color>
-    <color name="surfaceVariant">#2C2C2C</color>
+    <color name="backgroundColor">#1C1511</color>
+    <color name="surfaceColor">#2A2019</color>
+    <color name="surfaceVariant">#38291F</color>
     <color name="cardBackground">@color/surfaceColor</color>
     
     <!-- Icon and control colors -->
-    <color name="iconColor">#FFFFFF</color>
+    <color name="iconColor">#FFE0B6</color>
     <color name="song_player_icon_color">#FFFFFF</color>
     <color name="song_player_toggle_icon_color">#FFFFFF</color>
     <color name="dividerColor">#424242</color>
 
     <!-- Progress bar colors -->
-    <color name="progressBarColor">#9C27B0</color>
-    <color name="progressBarBackground">#404040</color>
+    <color name="progressBarColor">#FF9B74</color>
+    <color name="progressBarBackground">#5B4436</color>
     
     <!-- Tab colors for Dark Mode - use lighter orange (#FFCC80) for maximum contrast and readability -->
-    <color name="tabSelectedTextColor">#FFCC80</color>
-    <color name="tabUnselectedTextColor">#B0B0B0</color>
-    <color name="appBarBackground">#1E1E1E</color>
+    <color name="tabSelectedTextColor">#FFD27A</color>
+    <color name="tabUnselectedTextColor">#D1B9A3</color>
+    <color name="appBarBackground">#1C1511</color>
 
     <!-- Song player -->
     <color name="song_player_badge_background">#33FFA936</color>
     <color name="song_player_drag_handle">#3C3C3C</color>
     <color name="song_player_queue_item_past_text">#5E5E5E</color>
+    <color name="meowPink">#FF7FAD</color>
+    <color name="meowOrange">#FF9B4A</color>
+    <color name="meowYellow">#FFE16D</color>
+    <color name="meowMint">#A6D9CC</color>
+    <color name="meowBlue">#37A9E8</color>
+    <color name="meowLavender">#B496F2</color>
 </resources>
-

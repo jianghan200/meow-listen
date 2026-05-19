@@ -1,0 +1,119 @@
+package com.android.musicplayer.presentation.main
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.android.musicplayer.R
+import com.android.musicplayer.data.source.local.dao.FolderListeningStat
+import com.android.musicplayer.databinding.FragmentGrowthBinding
+import com.android.musicplayer.databinding.ItemFolderStatBinding
+import com.android.musicplayer.domain.repository.ListeningStatsRepository
+import com.android.musicplayer.utils.ListeningTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
+
+class GrowthFragment : Fragment() {
+
+    private val listeningStatsRepository: ListeningStatsRepository by inject()
+    private var binding: FragmentGrowthBinding? = null
+    private var adapter: FolderStatsAdapter? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        val viewBinding = FragmentGrowthBinding.inflate(inflater, container, false)
+        binding = viewBinding
+        return viewBinding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        adapter = FolderStatsAdapter()
+        binding?.growthFolderStatsRecyclerView?.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = this@GrowthFragment.adapter
+            isNestedScrollingEnabled = false
+        }
+        loadStats()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadStats()
+    }
+
+    fun refreshStats() {
+        loadStats()
+    }
+
+    private fun loadStats() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val totalMillis = withContext(Dispatchers.IO) {
+                listeningStatsRepository.getTotalListeningMillis()
+            }
+            val folders = withContext(Dispatchers.IO) {
+                listeningStatsRepository.getFolderStats()
+            }
+            val level = ListeningTimeFormatter.levelFor(totalMillis)
+            binding?.growthLevelText?.text = getString(R.string.home_growth_level, level)
+            binding?.growthTotalText?.text = getString(
+                R.string.growth_total,
+                ListeningTimeFormatter.format(totalMillis)
+            )
+            binding?.growthNextLevelText?.text = getString(
+                R.string.growth_next_level,
+                ListeningTimeFormatter.format(ListeningTimeFormatter.millisUntilNextLevel(totalMillis))
+            )
+            adapter?.items = folders
+        }
+    }
+
+    override fun onDestroyView() {
+        binding = null
+        super.onDestroyView()
+    }
+
+    private class FolderStatsAdapter : RecyclerView.Adapter<FolderStatsAdapter.StatViewHolder>() {
+
+        var items: List<FolderListeningStat> = emptyList()
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StatViewHolder {
+            val binding = ItemFolderStatBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false
+            )
+            return StatViewHolder(binding)
+        }
+
+        override fun onBindViewHolder(holder: StatViewHolder, position: Int) {
+            holder.bind(items[position])
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        class StatViewHolder(
+            private val binding: ItemFolderStatBinding
+        ) : RecyclerView.ViewHolder(binding.root) {
+
+            fun bind(item: FolderListeningStat) {
+                binding.folderStatName.text = item.folderName ?: itemView.context.getString(R.string.home_folder_placeholder)
+                binding.folderStatCount.text = itemView.context.getString(R.string.songs_count, item.songCount)
+                binding.folderStatTime.text = ListeningTimeFormatter.format(item.listenedMillis)
+            }
+        }
+    }
+}

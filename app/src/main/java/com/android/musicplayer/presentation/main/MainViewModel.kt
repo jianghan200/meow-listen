@@ -9,6 +9,7 @@ import com.android.musicplayer.data.model.Genre
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.domain.repository.FolderRepository
+import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.DeleteSongUseCase
 import com.android.musicplayer.domain.usecase.GetSongsUseCase
@@ -21,7 +22,8 @@ class MainViewModel(
     private val getSongsUseCase: GetSongsUseCase,
     private val deleteSongUseCase: DeleteSongUseCase,
     private val playlistRepository: PlaylistRepository,
-    private val folderRepository: FolderRepository
+    private val folderRepository: FolderRepository,
+    private val listeningStatsRepository: ListeningStatsRepository
 ) : ViewModel() {
 
     val songs = MutableLiveData<List<Song>>()
@@ -29,10 +31,13 @@ class MainViewModel(
     val artists = MutableLiveData<List<Artist>>()
     val genres = MutableLiveData<List<Genre>>()
     val folders = MutableLiveData<List<MusicFolder>>()
+    val totalListeningMillis = MutableLiveData<Long>()
+    val topFolderName = MutableLiveData<String?>()
 
     fun loadData() {
         loadSongs()
         loadFolders()
+        loadListeningSummary()
     }
 
     private fun loadSongs() {
@@ -183,6 +188,24 @@ class MainViewModel(
         }
     }
 
+    fun loadListeningSummary() {
+        viewModelScope.launch {
+            try {
+                val totalMillis = withContext(Dispatchers.IO) {
+                    listeningStatsRepository.getTotalListeningMillis()
+                }
+                totalListeningMillis.value = totalMillis
+
+                val topFolder = withContext(Dispatchers.IO) {
+                    listeningStatsRepository.getFolderStats().firstOrNull()
+                }
+                topFolderName.value = topFolder?.folderName
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error loading listening summary", e)
+            }
+        }
+    }
+
     fun loadFolderSongs(folder: MusicFolder) {
         // Scan folder for music files
         val folderFile = File(folder.path)
@@ -224,4 +247,3 @@ class MainViewModel(
         }
     }
 }
-

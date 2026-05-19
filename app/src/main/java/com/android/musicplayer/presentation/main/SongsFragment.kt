@@ -82,7 +82,7 @@ class SongsFragment : BaseTabFragment() {
 
                 // 先显示占位符
                 binding.musicItemAvatarImageView.setImageResource(
-                    com.android.musicplayer.R.drawable.placeholder
+                    com.android.musicplayer.R.drawable.ic_meow_cat
                 )
 
                 // 如果有已存在的封面，直接显示
@@ -90,7 +90,7 @@ class SongsFragment : BaseTabFragment() {
                     val nonNullAlbumArt: String = song.albumArt ?: ""
                     binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
                         placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
+                        error(com.android.musicplayer.R.drawable.ic_meow_cat)
                     }
                 } else {
                     // 异步加载专辑封面（只加载可见项）
@@ -100,7 +100,7 @@ class SongsFragment : BaseTabFragment() {
                         if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
                             binding.musicItemAvatarImageView.load(File(albumArtPath)) {
                                 placeholder(com.android.musicplayer.R.drawable.placeholder)
-                                error(com.android.musicplayer.R.drawable.placeholder)
+                                error(com.android.musicplayer.R.drawable.ic_meow_cat)
                             }
                         }
                     }
@@ -143,4 +143,3 @@ class SongsFragment : BaseTabFragment() {
             .show()
     }
 }
-

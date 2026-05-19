@@ -20,6 +20,8 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     var mCallback: OnPlayerServiceCallback? = null
     var command: String? = null
     var mMediaItems : ArrayList<MediaItem> ?= null
+    private var currentMediaItem: MediaItem? = null
+    private var lastProgressPosition: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -56,6 +58,8 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
 
     fun play(mediaItems: ArrayList<MediaItem>?, mediaItem: MediaItem?) {
         mMediaItems = mediaItems
+        currentMediaItem = mediaItem
+        lastProgressPosition = 0L
         exoPlayerManager?.let {
             mediaItem?.let { mediaItem -> it.play(mediaItem) }
             mediaItems?.let { mediaItems -> it.setPlaylist(mediaItems) }
@@ -111,11 +115,37 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     }
 
     override fun onUpdateProgress(duration: Long, position: Long) {
+        recordListeningProgress(position)
         mCallback?.updateSongProgress(duration, position)
     }
 
     override fun updateUiForPlayingMediaItem(mediaItem: MediaItem?) {
+        currentMediaItem = mediaItem
+        lastProgressPosition = 0L
         mCallback?.updateUiForPlayingMediaItem(mediaItem)
+    }
+
+    private fun recordListeningProgress(position: Long) {
+        val mediaItem = currentMediaItem ?: return
+        if (position < 0L) return
+
+        val delta = position - lastProgressPosition
+        lastProgressPosition = position
+        if (delta <= 0L || delta > MAX_PROGRESS_DELTA_MILLIS) return
+
+        val metadata = mediaItem.mediaMetadata
+        val intent = Intent(ACTION_LISTENING_PROGRESS).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_LISTENED_MILLIS, delta)
+            putExtra(EXTRA_SONG_ID, mediaItem.mediaId)
+            putExtra(EXTRA_SONG_TITLE, metadata.title?.toString())
+            putExtra(EXTRA_SONG_ARTIST, metadata.artist?.toString())
+            putExtra(EXTRA_SONG_PATH, metadata.mediaUri?.path ?: mediaItem.localConfiguration?.uri?.path)
+            putExtra(EXTRA_SONG_ARTWORK, metadata.artworkUri?.path)
+            putExtra(EXTRA_SONG_ALBUM, metadata.albumTitle?.toString())
+            putExtra(EXTRA_SONG_GENRE, metadata.genre?.toString())
+        }
+        sendBroadcast(intent)
     }
 
     private fun unsubscribeToSongPlayerUpdates() {
@@ -148,5 +178,16 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         const val CMD_PAUSE = "CMD_PAUSE"
         const val NEXT = 1L
         const val PREVIOUS = -1L
+        private const val MAX_PROGRESS_DELTA_MILLIS = 5_000L
+
+        private const val ACTION_LISTENING_PROGRESS = "com.android.musicplayer.LISTENING_PROGRESS"
+        private const val EXTRA_LISTENED_MILLIS = "extra_listened_millis"
+        private const val EXTRA_SONG_ID = "extra_song_id"
+        private const val EXTRA_SONG_TITLE = "extra_song_title"
+        private const val EXTRA_SONG_ARTIST = "extra_song_artist"
+        private const val EXTRA_SONG_PATH = "extra_song_path"
+        private const val EXTRA_SONG_ARTWORK = "extra_song_artwork"
+        private const val EXTRA_SONG_ALBUM = "extra_song_album"
+        private const val EXTRA_SONG_GENRE = "extra_song_genre"
     }
 }

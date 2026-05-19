@@ -294,15 +294,15 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         binding.songPlayerSingerNameTextView.text = aSong.artist
 
         // 先显示占位符
-        binding.songPlayerImageView.setImageResource(R.drawable.placeholder)
+        binding.songPlayerImageView.setImageResource(R.drawable.ic_meow_moon)
         
         // 如果有已存在的封面，直接显示
         if (!aSong.albumArt.isNullOrEmpty()) {
             val nonNullAlbumArt: String = aSong.albumArt ?: ""
-            binding.songPlayerImageView.load(File(nonNullAlbumArt)) {
-                placeholder(R.drawable.placeholder)
+                binding.songPlayerImageView.load(File(nonNullAlbumArt)) {
+                placeholder(R.drawable.ic_meow_moon)
                 CachePolicy.ENABLED
-                error(R.drawable.placeholder)
+                error(R.drawable.ic_meow_moon)
             }
         } else {
             // 异步加载专辑封面
@@ -312,9 +312,9 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 if (song.id == aSong.id) {
                     if (!albumArtPath.isNullOrEmpty()) {
                         binding.songPlayerImageView.load(File(albumArtPath)) {
-                            placeholder(R.drawable.placeholder)
+                            placeholder(R.drawable.ic_meow_moon)
                             CachePolicy.ENABLED
-                            error(R.drawable.placeholder)
+                            error(R.drawable.ic_meow_moon)
                         }
                     }
                 }
