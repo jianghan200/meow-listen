@@ -14,7 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.android.player.R
 import com.android.player.service.SongPlayerService
-import com.google.android.exoplayer2.MediaItem
+import androidx.media3.common.MediaItem
 import java.io.File
 
 /**

@@ -2,16 +2,16 @@
 
 ### 开发环境
 - Android Studio Ladybug+，Gradle 8.13+，AGP 8.13.0，JDK 17
-- Kotlin 2.2.0，compileSdk 35，minSdk 23，targetSdk 35
+- Kotlin 2.2.0，compileSdk 36，minSdk 23，targetSdk 35
 - 运行前检查 `local.properties` 的 SDK 路径是否正确
 
 ### 模块说明
 - app: UI、领域、数据、DI 和资源
-- player: 播放内核（ExoPlayer）、前台 Service、通知与工具
+- player: 播放内核（AndroidX Media3 ExoPlayer）、前台 Service、通知与工具
 
 ### 依赖与版本
-- 根 `build.gradle` 中集中声明版本（kotlin_version、room_version 等）
-- 更新库前先阅读变更日志，特别是 Room/ExoPlayer/AGP 的破坏性变更
+- 根 `build.gradle` 中集中声明版本（kotlin_version、room_version、media3_version 等）
+- 更新库前先阅读变更日志，特别是 Room/AndroidX Media3/AGP 的破坏性变更
 
 ### 依赖注入(Koin)
 - 在 `di/module/AppModule.kt` 与 `DatabaseModule.kt` 添加/修改绑定
@@ -71,5 +71,4 @@
 - 通知不更新：检查通知渠道、前台服务是否存活、媒体会话回调
 - 列表为空：检查权限是否授予、`MusicScanner` 是否执行、DAO 查询是否正确
 - 崩溃：查看崩溃堆栈，优先定位到 player 服务/Exo 回调/Room 迁移
-
 

@@ -16,7 +16,7 @@ Core visual language:
 
 This is an Android/Kotlin project with two Gradle modules:
 - `app`: UI, DI, Room data layer, domain use cases, repositories, scanning, settings, growth, folders, playlists.
-- `player`: ExoPlayer wrapper, foreground playback service, notifications, playback ViewModel, shared player base activity.
+- `player`: AndroidX Media3 ExoPlayer wrapper, foreground playback service, notifications, playback ViewModel, shared player base activity.
 
 Important stack:
 - UI: AppCompat, Material Components, RecyclerView, ViewPager2, ViewBinding/DataBinding.
@@ -24,7 +24,7 @@ Important stack:
 - Data: Room.
 - Async: Kotlin coroutines plus some legacy executor/handler code.
 - Images: Coil.
-- Playback: ExoPlayer in the `player` module.
+- Playback: AndroidX Media3 ExoPlayer in the `player` module.
 
 Key packages:
 - `app/src/main/java/com/android/musicplayer/presentation/main`: main tabs, home/folders/growth/songs UI, mini player wiring.

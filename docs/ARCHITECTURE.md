@@ -2,12 +2,12 @@
 
 - 模块
   - app: 应用层 UI、DI、领域用例与数据仓库、Room 存储、扫描与加载器
-  - player: 播放内核封装（ExoPlayer）、前台服务、通知栏、播放 ViewModel 与工具
+  - player: 播放内核封装（AndroidX Media3 ExoPlayer）、前台服务、通知栏、播放 ViewModel 与工具
 - 关键依赖
   - UI: AppCompat, Material, RecyclerView, ViewPager2, ViewBinding/DataBinding
   - 架构: Lifecycle(ViewModel/Runtime KTX), Coroutines, Koin(依赖注入)
   - 数据: Room(Runtime/KTX/Compiler)
-  - 播放: ExoPlayer (core/dash/ui)
+  - 播放: AndroidX Media3 ExoPlayer (common/exoplayer/dash/ui)
   - 其他: Gson, Coil, LeakCanary(debug)
 
 ## 分层设计
@@ -21,7 +21,7 @@
 模块依赖关系：
 - app -> player
 - app -> Room/Koin/Lifecycle/Coroutines/Coil 等
-- player -> ExoPlayer
+- player -> AndroidX Media3 ExoPlayer
 
 ## 模块与包结构
 
@@ -252,5 +252,4 @@ player/src/main/java/com/android/player
 - util/
   - OnSwipeTouchListener.kt: 播放界面手势
   - Utils.kt/Extensions.kt: 通用工具与 Kotlin 扩展
-
 

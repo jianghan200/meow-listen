@@ -22,7 +22,7 @@ import com.android.player.BaseSongPlayerActivity
 import com.android.player.util.OnSwipeTouchListener
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
-import com.google.android.exoplayer2.MediaItem
+import androidx.media3.common.MediaItem
 import com.google.gson.Gson
 import java.io.File
 

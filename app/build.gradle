@@ -5,7 +5,7 @@ apply plugin: 'kotlin-kapt'
 
 android {
     namespace "com.android.musicplayer"
-    compileSdkVersion 35
+    compileSdkVersion 36
     defaultConfig {
         applicationId "com.android.musicplayer"
         minSdkVersion 23
@@ -102,4 +102,3 @@ dependencies {
         because("debugImplementation because LeakCanary should only run in debug builds.")
     }
 }
-

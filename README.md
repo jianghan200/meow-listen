@@ -40,7 +40,7 @@ Also if you click long on the song item of playlist, it will be removed both fro
 - MVVM Pattern
 - LiveData
 - Coil(Image Loader)
-- ExoPlayer
+- AndroidX Media3 ExoPlayer
 - Mockito
 
 
@@ -66,7 +66,7 @@ shuffle songs,...
 1. [Github](https://github.com/casidiablo/multidex) - Multidex
 2. [Github](https://github.com/InsertKoinIO/koin) - Koin
 3. [Github](https://github.com/coil-kt/coil) - Coil
-4. [Github](https://github.com/google/ExoPlayer) - ExoPlayer
+4. [Github](https://github.com/androidx/media) - AndroidX Media3 ExoPlayer
 5. [Github](https://github.com/mockito/mockito) - Mockito
 
 

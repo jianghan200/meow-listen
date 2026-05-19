@@ -565,7 +565,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
-    private fun updateMiniPlayer(mediaItem: com.google.android.exoplayer2.MediaItem?) {
+    private fun updateMiniPlayer(mediaItem: androidx.media3.common.MediaItem?) {
         if (mediaItem != null) {
             binding.miniPlayer.miniPlayerContainer.visibility = View.VISIBLE
             

@@ -4,9 +4,9 @@ import android.os.Parcelable
 import androidx.core.net.toUri
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.google.android.exoplayer2.MediaItem
-import com.google.android.exoplayer2.MediaMetadata
-import com.google.android.exoplayer2.util.MimeTypes
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import kotlinx.parcelize.Parcelize
 import java.io.File
 
@@ -27,7 +27,7 @@ data class Song(
         mediaItem.mediaId,
         mediaItem.mediaMetadata.title?.toString(),
         mediaItem.mediaMetadata.artist?.toString(),
-        mediaItem.mediaMetadata.mediaUri?.toString() ?: "",
+        mediaItem.localConfiguration?.uri?.toString() ?: "",
         mediaItem.mediaMetadata.artworkUri?.path?.toString(),
         mediaItem.mediaMetadata.albumTitle?.toString(),
         mediaItem.mediaMetadata.genre?.toString()

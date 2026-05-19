@@ -8,8 +8,8 @@ import androidx.core.content.ContextCompat
 import com.android.player.exo.ExoPlayerManager
 import com.android.player.exo.OnExoPlayerManagerCallback
 import com.android.player.notification.PlayerNotificationManager
-import com.google.android.exoplayer2.MediaItem
-import com.google.android.exoplayer2.Player
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import java.util.*
 
 class SongPlayerService : Service(), OnExoPlayerManagerCallback {
@@ -143,7 +143,7 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
             putExtra(EXTRA_SONG_ID, mediaItem.mediaId)
             putExtra(EXTRA_SONG_TITLE, metadata.title?.toString())
             putExtra(EXTRA_SONG_ARTIST, metadata.artist?.toString())
-            putExtra(EXTRA_SONG_PATH, metadata.mediaUri?.path ?: mediaItem.localConfiguration?.uri?.path)
+            putExtra(EXTRA_SONG_PATH, mediaItem.localConfiguration?.uri?.path)
             putExtra(EXTRA_SONG_ARTWORK, metadata.artworkUri?.path)
             putExtra(EXTRA_SONG_ALBUM, metadata.albumTitle?.toString())
             putExtra(EXTRA_SONG_GENRE, metadata.genre?.toString())

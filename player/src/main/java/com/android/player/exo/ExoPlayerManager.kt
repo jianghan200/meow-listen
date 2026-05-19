@@ -11,11 +11,12 @@ import android.os.Looper
 import android.os.Message
 import androidx.annotation.Nullable
 import com.android.player.service.SongPlayerService
-import com.google.android.exoplayer2.*
-import com.google.android.exoplayer2.C.CONTENT_TYPE_MUSIC
-import com.google.android.exoplayer2.C.USAGE_MEDIA
-import com.google.android.exoplayer2.audio.AudioAttributes
-import com.google.android.exoplayer2.Player.MediaItemTransitionReason
+import androidx.media3.common.*
+import androidx.media3.common.C.CONTENT_TYPE_MUSIC
+import androidx.media3.common.C.USAGE_MEDIA
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.Player.MediaItemTransitionReason
+import androidx.media3.exoplayer.ExoPlayer
 
 /**
  * This class is responsible for managing the player(actions, state, ...) using [ExoPlayer]

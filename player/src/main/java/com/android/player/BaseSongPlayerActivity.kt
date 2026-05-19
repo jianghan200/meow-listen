@@ -14,7 +14,7 @@ import com.android.player.SongPlayerViewModel.Companion.getPlayerViewModelInstan
 import com.android.player.service.OnPlayerServiceCallback
 import com.android.player.service.SongPlayerService
 import com.android.player.util.orFalse
-import com.google.android.exoplayer2.MediaItem
+import androidx.media3.common.MediaItem
 
 open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback {
     

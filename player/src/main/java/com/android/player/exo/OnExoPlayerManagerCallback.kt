@@ -1,6 +1,6 @@
 package com.android.player.exo
 
-import com.google.android.exoplayer2.MediaItem
+import androidx.media3.common.MediaItem
 
 /**
  * To make an interaction between [ExoPlayerManager] & [SongPlayerService]

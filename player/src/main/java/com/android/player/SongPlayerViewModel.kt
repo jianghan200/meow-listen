@@ -4,7 +4,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import com.android.player.util.formatTimeInMillisToString
-import com.google.android.exoplayer2.MediaItem
+import androidx.media3.common.MediaItem
 
 class SongPlayerViewModel : ViewModel() {
 
