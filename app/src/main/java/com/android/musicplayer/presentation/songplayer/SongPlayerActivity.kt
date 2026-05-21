@@ -21,6 +21,7 @@ import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import com.android.player.util.OnSwipeTouchListener
+import androidx.activity.OnBackPressedCallback
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
 import androidx.media3.common.MediaItem
@@ -110,6 +111,17 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
         setupQueueUi()
         onNewIntent(intent)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
+                    queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
         
         // Ensure service is bound so we can receive player state updates
         // This is important even if the song is already playing
@@ -158,11 +170,19 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         binding.songPlayerContainer.setOnTouchListener(object :
             OnSwipeTouchListener(this@SongPlayerActivity) {
             override fun onSwipeRight() {
-                if (mSongList?.size ?: 0 > 1) previous()
+                if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
+                    queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
+                } else if (mSongList?.size ?: 0 > 1) {
+                    previous()
+                }
             }
 
             override fun onSwipeLeft() {
-                if (mSongList?.size ?: 0 > 1) next()
+                if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
+                    queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
+                } else if (mSongList?.size ?: 0 > 1) {
+                    next()
+                }
             }
         })
 
