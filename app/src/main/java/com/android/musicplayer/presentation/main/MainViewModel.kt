@@ -33,6 +33,8 @@ class MainViewModel(
     val folders = MutableLiveData<List<MusicFolder>>()
     val totalListeningMillis = MutableLiveData<Long>()
     val topFolderName = MutableLiveData<String?>()
+    val mostListenedSongs = MutableLiveData<List<Song>>()
+    val recentlyPlayedSongs = MutableLiveData<List<Song>>()
 
     fun loadData() {
         loadSongs()
@@ -200,8 +202,55 @@ class MainViewModel(
                     listeningStatsRepository.getFolderStats().firstOrNull()
                 }
                 topFolderName.value = topFolder?.folderName
+                loadHomeSections()
             } catch (e: Exception) {
                 android.util.Log.e("MainViewModel", "Error loading listening summary", e)
+            }
+        }
+    }
+
+    fun loadHomeSections() {
+        viewModelScope.launch {
+            try {
+                val stats = withContext(Dispatchers.IO) {
+                    listeningStatsRepository.getMostListenedSongs(10)
+                }
+                val songs = stats.map { stat ->
+                    Song(
+                        id = stat.songId,
+                        title = stat.title,
+                        artist = stat.artist,
+                        path = stat.path,
+                        albumArt = null,
+                        album = null,
+                        genre = null
+                    )
+                }
+                mostListenedSongs.postValue(songs)
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error loading most listened", e)
+            }
+        }
+
+        viewModelScope.launch {
+            try {
+                val stats = withContext(Dispatchers.IO) {
+                    listeningStatsRepository.getRecentlyPlayedSongs(10)
+                }
+                val songs = stats.map { stat ->
+                    Song(
+                        id = stat.songId,
+                        title = stat.title,
+                        artist = stat.artist,
+                        path = stat.path,
+                        albumArt = null,
+                        album = null,
+                        genre = null
+                    )
+                }
+                recentlyPlayedSongs.postValue(songs)
+            } catch (e: Exception) {
+                android.util.Log.e("MainViewModel", "Error loading recently played", e)
             }
         }
     }

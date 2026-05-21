@@ -11,6 +11,8 @@ import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter
 import com.android.player.BaseSongPlayerActivity
 import com.android.musicplayer.domain.repository.FolderRepository
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.utils.PlaylistPickerHelper
 import org.koin.android.ext.android.inject
 import java.io.File
 import androidx.lifecycle.lifecycleScope
@@ -28,6 +30,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private var currentPath: String = ""
     private var currentFolderName: String = ""
     private val folderRepository: FolderRepository by inject()
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +85,8 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private fun setupRecyclerViews() {
         songsAdapter = PlaylistAdapter(this)
+        songsAdapter?.onSongLongClick = { song -> addToPlaylist(song) }
+        songsAdapter?.moreButtonClickListener = { song -> addToPlaylist(song) }
         binding.contentFolder.songsRecyclerView.adapter = songsAdapter
         binding.contentFolder.songsRecyclerView.isNestedScrollingEnabled = false
 
@@ -216,6 +221,28 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // Not implemented for folder view
     }
 
+    override fun addToPlaylist(song: Song) {
+        PlaylistPickerHelper.showPlaylistPicker(this, this, playlistRepository, song)
+    }
+
+    override fun onCreateOptionsMenu(menu: android.view.Menu?): Boolean {
+        menuInflater.inflate(R.menu.menu_detail, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_add_all_to_playlist -> {
+                val songs = songsAdapter?.songs ?: emptyList()
+                if (songs.isNotEmpty()) {
+                    PlaylistPickerHelper.addSongsToPlaylistByGroup(this, this, playlistRepository, songs, currentFolderName)
+                }
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
     private fun navigateToFolder(folderPath: String, folderName: String) {
         currentPath = folderPath
         currentFolderName = folderName
@@ -285,6 +312,10 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     onFolderLongClick(folder.first, folder.second)
                     true
                 }
+
+                binding.folderMore.setOnClickListener {
+                    onFolderLongClick(folder.first, folder.second)
+                }
             }
         }
     }
@@ -292,19 +323,64 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun showFolderOptionsMenu(folderPath: String, folderName: String) {
         androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(folderName)
-            .setItems(arrayOf("添加到快捷方式", "打开")) { _, which ->
+            .setItems(arrayOf("添加到播放列表", "添加到快捷方式", "打开")) { _, which ->
                 when (which) {
                     0 -> {
+                        // Add songs in this folder to playlist
+                        addFolderSongsToPlaylist(folderPath, folderName)
+                    }
+                    1 -> {
                         // Add as shortcut
                         addFolderShortcut(folderPath, folderName)
                     }
-                    1 -> {
+                    2 -> {
                         // Open folder - navigate within same activity
                         navigateToFolder(folderPath, folderName)
                     }
                 }
             }
             .show()
+    }
+
+    private fun addFolderSongsToPlaylist(folderPath: String, folderName: String) {
+        val folder = File(folderPath)
+        if (!folder.exists() || !folder.isDirectory) return
+
+        // Recursively collect all audio files in this folder
+        val songs = mutableListOf<com.android.musicplayer.data.model.Song>()
+        fun collectSongs(dir: File) {
+            dir.listFiles()?.forEach { file ->
+                if (file.isDirectory && !file.name.startsWith(".")) {
+                    collectSongs(file)
+                } else if (file.isFile && isAudioFile(file)) {
+                    val path = try { file.canonicalPath } catch (e: Exception) { file.absolutePath }
+                    val fileName = file.nameWithoutExtension
+                    val parts = fileName.split(" - ", limit = 2)
+                    val artist = if (parts.size > 1) parts[0].trim() else null
+                    val title = if (parts.size > 1) parts[1].trim() else parts[0].trim()
+                    songs.add(
+                        com.android.musicplayer.data.model.Song(
+                            id = path.hashCode().toString(),
+                            title = title,
+                            artist = artist ?: "Unknown Artist",
+                            path = path,
+                            albumArt = null,
+                            album = null,
+                            genre = null
+                        )
+                    )
+                }
+            }
+        }
+        collectSongs(folder)
+
+        if (songs.isNotEmpty()) {
+            PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                this, this, playlistRepository, songs, folderName
+            )
+        } else {
+            android.widget.Toast.makeText(this, "文件夹内没有歌曲", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun addFolderShortcut(folderPath: String, folderName: String) {

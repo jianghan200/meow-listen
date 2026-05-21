@@ -17,6 +17,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     suspend fun loadById(playlistId: Long): Playlist?
 
+    @Query("SELECT * FROM playlists WHERE name = :name LIMIT 1")
+    suspend fun loadByName(name: String): Playlist?
+
     @Delete
     suspend fun delete(playlist: Playlist)
 

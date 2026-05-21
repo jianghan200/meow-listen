@@ -9,6 +9,9 @@ import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 import com.android.musicplayer.utils.AlbumArtLoader
 import coil.load
 import java.io.File
@@ -17,6 +20,7 @@ class SongsFragment : BaseTabFragment() {
 
     private var adapter: SongsAdapter? = null
     private var listener: OnPlaylistAdapterListener? = null
+    private val playlistRepository: PlaylistRepository by inject()
 
     fun setListener(listener: OnPlaylistAdapterListener) {
         this.listener = listener
@@ -121,12 +125,13 @@ class SongsFragment : BaseTabFragment() {
     private fun showSongOptionsMenu(song: Song) {
         val activity = activity as? com.android.musicplayer.presentation.main.MainActivity
         val viewModel = activity?.viewModel ?: return
-        
+
         val menuItems = arrayOf(
             if (song.isPinned) "取消置顶" else "置顶",
+            "添加到播放列表",
             "删除"
         )
-        
+
         androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
             .setItems(menuItems) { _, which ->
                 when (which) {
@@ -135,6 +140,10 @@ class SongsFragment : BaseTabFragment() {
                         viewModel.togglePinSong(song)
                     }
                     1 -> {
+                        // Add to playlist
+                        PlaylistPickerHelper.showPlaylistPicker(requireContext(), this, playlistRepository, song)
+                    }
+                    2 -> {
                         // Delete
                         listener?.removeSongItem(song)
                     }

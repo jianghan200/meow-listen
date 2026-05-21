@@ -7,12 +7,16 @@ import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.data.model.Artist
 import com.android.musicplayer.databinding.ItemArtistBinding
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 import coil.load
 import java.io.File
 
 class ArtistsFragment : BaseTabFragment() {
 
     private var adapter: ArtistsAdapter? = null
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = ArtistsAdapter()
@@ -32,6 +36,17 @@ class ArtistsFragment : BaseTabFragment() {
 
     fun updateArtists(artists: List<Artist>) {
         adapter?.artists = artists
+    }
+
+    private fun addArtistToPlaylist(artist: Artist) {
+        val mainActivity = activity as? MainActivity
+        val songs = mainActivity?.viewModel?.songs?.value
+            ?.filter { it.artist == artist.name } ?: emptyList()
+        if (songs.isNotEmpty()) {
+            PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                requireContext(), this, playlistRepository, songs, artist.name
+            )
+        }
     }
 
     inner class ArtistsAdapter : RecyclerView.Adapter<ArtistsAdapter.ArtistViewHolder>() {
@@ -123,6 +138,15 @@ class ArtistsFragment : BaseTabFragment() {
                         requireContext(),
                         artist
                     )
+                }
+
+                binding.root.setOnLongClickListener {
+                    addArtistToPlaylist(artist)
+                    true
+                }
+
+                binding.artistMore.setOnClickListener {
+                    addArtistToPlaylist(artist)
                 }
             }
         }

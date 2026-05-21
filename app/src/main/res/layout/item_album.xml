@@ -10,7 +10,8 @@
     android:padding="14dp"
     android:background="@drawable/bg_meow_card"
     android:clickable="true"
-    android:focusable="true">
+    android:focusable="true"
+    android:longClickable="true">
 
     <ImageView
         android:id="@+id/album_art"

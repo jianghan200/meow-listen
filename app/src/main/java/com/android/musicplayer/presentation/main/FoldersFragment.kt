@@ -1,17 +1,15 @@
 package com.android.musicplayer.presentation.main
 
-import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.databinding.ItemFolderBinding
-import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.domain.repository.FolderRepository
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.utils.PlaylistPickerHelper
 import org.koin.android.ext.android.inject
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import android.content.ContentResolver
 import coil.load
 
@@ -20,25 +18,39 @@ class FoldersFragment : BaseTabFragment() {
     private var adapter: FoldersAdapter? = null
     var onFolderClick: ((MusicFolder) -> Unit)? = null
     private val folderRepository: FolderRepository by inject()
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
-        adapter = FoldersAdapter { folder ->
-            // Always try to use the click listener
-            if (onFolderClick != null) {
-                onFolderClick?.invoke(folder)
-            } else {
-                // Fallback: directly navigate if listener not set yet
-                // This can happen if adapter is created before listener is set
-                val context = this@FoldersFragment.context
-                if (context != null) {
-                    com.android.musicplayer.presentation.folder.FolderActivity.start(
-                        context,
-                        folder.path,
-                        folder.name
+        adapter = FoldersAdapter(
+            onFolderClick = { folder ->
+                if (onFolderClick != null) {
+                    onFolderClick?.invoke(folder)
+                } else {
+                    val context = this@FoldersFragment.context
+                    if (context != null) {
+                        com.android.musicplayer.presentation.folder.FolderActivity.start(
+                            context,
+                            folder.path,
+                            folder.name
+                        )
+                    }
+                }
+            },
+            onFolderLongClick = { folder ->
+                val mainActivity = activity as? MainActivity
+                val songs = mainActivity?.viewModel?.songs?.value?.filter { song ->
+                    val songFile = java.io.File(song.path)
+                    val folderFile = java.io.File(folder.path)
+                    songFile.parent == folderFile.absolutePath ||
+                        songFile.absolutePath.startsWith(folderFile.absolutePath)
+                } ?: emptyList()
+                if (songs.isNotEmpty()) {
+                    PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                        requireContext(), this@FoldersFragment, playlistRepository, songs, folder.name
                     )
                 }
             }
-        }
+        )
         return adapter!!
     }
 
@@ -55,36 +67,17 @@ class FoldersFragment : BaseTabFragment() {
 
     fun updateFolders(folders: List<MusicFolder>) {
         adapter?.folders = folders
-        // Ensure click listener is set when folders are updated
-        ensureClickListener()
     }
-    
-    private fun ensureClickListener() {
-        // Set click listener if not already set
-        if (onFolderClick == null) {
-            val mainActivity = activity as? MainActivity
-            if (mainActivity != null) {
-                onFolderClick = { folder ->
-                    // Navigate to folder detail to view songs
-                    com.android.musicplayer.presentation.folder.FolderActivity.start(
-                        requireContext(),
-                        folder.path,
-                        folder.name
-                    )
-                }
-            }
-        }
-    }
-    
+
     override fun onResume() {
         super.onResume()
-        // Ensure click listener is set when fragment becomes visible
-        ensureClickListener()
-        // Also reload data to ensure everything is up to date
         loadData()
     }
 
-    inner class FoldersAdapter(private val onFolderClick: (MusicFolder) -> Unit) :
+    inner class FoldersAdapter(
+        private val onFolderClick: (MusicFolder) -> Unit,
+        private val onFolderLongClick: ((MusicFolder) -> Unit)? = null
+    ) :
         RecyclerView.Adapter<FoldersAdapter.FolderViewHolder>() {
 
         var folders: List<MusicFolder> = emptyList()
@@ -152,60 +145,14 @@ class FoldersFragment : BaseTabFragment() {
                     onFolderClick(folder)
                 }
 
+                binding.root.setOnLongClickListener {
+                    onFolderLongClick?.invoke(folder)
+                    true
+                }
+
                 binding.folderMore.setOnClickListener {
-                    // Show folder options menu
-                    showFolderOptionsMenu(folder)
-                }
-            }
-
-            private fun showFolderOptionsMenu(folder: MusicFolder) {
-                val menuItems = if (folder.isShortcut) {
-                    arrayOf("移除快捷方式", "打开设置")
-                } else {
-                    arrayOf("打开设置")
-                }
-
-                androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
-                    .setTitle(folder.name)
-                    .setItems(menuItems) { _, which ->
-                        when {
-                            folder.isShortcut && which == 0 -> {
-                                // Remove shortcut
-                                removeShortcut(folder)
-                            }
-                            else -> {
-                                // Open settings
-                                val intent = Intent(requireContext(), SettingsActivity::class.java)
-                                startActivity(intent)
-                            }
-                        }
-                    }
-                    .show()
-            }
-
-            private fun removeShortcut(folder: MusicFolder) {
-                val activity = activity as? MainActivity
-                val viewModel = activity?.viewModel ?: return
-                
-                lifecycleScope.launch {
-                    try {
-                        folderRepository.deleteFolder(folder)
-                        
-                        // Refresh folders
-                        viewModel.loadData()
-                        
-                        android.widget.Toast.makeText(
-                            requireContext(),
-                            "已移除快捷方式",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    } catch (e: Exception) {
-                        android.widget.Toast.makeText(
-                            requireContext(),
-                            "移除失败: ${e.message}",
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    // Route to long-click handler for add-to-playlist
+                    onFolderLongClick?.invoke(folder)
                 }
             }
         }

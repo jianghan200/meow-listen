@@ -18,4 +18,6 @@ interface ListeningStatsRepository {
     suspend fun getSongStatsForFolder(folderPath: String): List<SongListeningStat>
     suspend fun getHourlyStats(startMillis: Long, endMillis: Long): List<HourlyListeningStat>
     suspend fun getDailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat>
+    suspend fun getMostListenedSongs(limit: Int): List<ListeningStat>
+    suspend fun getRecentlyPlayedSongs(limit: Int): List<ListeningStat>
 }

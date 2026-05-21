@@ -23,4 +23,6 @@ interface PlaylistRepository {
     suspend fun removeSongFromPlaylist(playlistId: Long, songId: String)
     suspend fun getSongsForPlaylist(playlistId: Long): List<Song>
     suspend fun getPlaylistSongCount(playlistId: Long): Int
+    suspend fun getPlaylistByName(name: String): Playlist?
+    suspend fun getOrCreatePlaylist(name: String): Long
 }

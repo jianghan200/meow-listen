@@ -108,4 +108,18 @@ class PlaylistRepositoryImp(private val appDatabase: AppDatabase) : PlaylistRepo
     override suspend fun getPlaylistSongCount(playlistId: Long): Int = withContext(Dispatchers.IO) {
         appDatabase.playlistDao.getSongCount(playlistId)
     }
+
+    override suspend fun getPlaylistByName(name: String): Playlist? = withContext(Dispatchers.IO) {
+        appDatabase.playlistDao.loadByName(name)
+    }
+
+    override suspend fun getOrCreatePlaylist(name: String): Long = withContext(Dispatchers.IO) {
+        val existing = appDatabase.playlistDao.loadByName(name)
+        if (existing != null) {
+            existing.id
+        } else {
+            val playlist = Playlist(name = name, songCount = 0)
+            appDatabase.playlistDao.insert(playlist)
+        }
+    }
 }

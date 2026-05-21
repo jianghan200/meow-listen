@@ -27,6 +27,9 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
         notifyDataSetChanged()
     }
 
+    var onSongLongClick: ((Song) -> Unit)? = null
+    var moreButtonClickListener: ((Song) -> Unit)? = null
+
     /*
      * This method is called right when adapter is created &
      * is used to initialize ViewHolders
@@ -92,12 +95,16 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
             }
 
             binding.root.setOnLongClickListener {
-                mListener.removeSongItem(song)
+                onSongLongClick?.invoke(song) ?: mListener.removeSongItem(song)
                 true
             }
 
             binding.root.setOnClickListener {
                 mListener.playSong(song, ArrayList(songs))
+            }
+
+            binding.songMore.setOnClickListener {
+                moreButtonClickListener?.invoke(song) ?: onSongLongClick?.invoke(song) ?: mListener.removeSongItem(song)
             }
         }
     }

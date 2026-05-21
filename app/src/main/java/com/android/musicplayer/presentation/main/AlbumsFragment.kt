@@ -7,12 +7,16 @@ import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.data.model.Album
 import com.android.musicplayer.databinding.ItemAlbumBinding
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 import coil.load
 import java.io.File
 
 class AlbumsFragment : BaseTabFragment() {
 
     private var adapter: AlbumsAdapter? = null
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = AlbumsAdapter()
@@ -32,6 +36,17 @@ class AlbumsFragment : BaseTabFragment() {
 
     fun updateAlbums(albums: List<Album>) {
         adapter?.albums = albums
+    }
+
+    private fun addAlbumToPlaylist(album: Album) {
+        val mainActivity = activity as? MainActivity
+        val songs = mainActivity?.viewModel?.songs?.value
+            ?.filter { it.album == album.name } ?: emptyList()
+        if (songs.isNotEmpty()) {
+            PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                requireContext(), this, playlistRepository, songs, album.name
+            )
+        }
     }
 
     inner class AlbumsAdapter : RecyclerView.Adapter<AlbumsAdapter.AlbumViewHolder>() {
@@ -107,6 +122,15 @@ class AlbumsFragment : BaseTabFragment() {
                         requireContext(),
                         album
                     )
+                }
+
+                binding.root.setOnLongClickListener {
+                    addAlbumToPlaylist(album)
+                    true
+                }
+
+                binding.albumMore.setOnClickListener {
+                    addAlbumToPlaylist(album)
                 }
             }
         }

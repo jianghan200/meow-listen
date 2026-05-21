@@ -82,4 +82,12 @@ class ListeningStatsRepositoryImp(
     override suspend fun getDailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat> = withContext(Dispatchers.IO) {
         appDatabase.listeningStatDao.dailyStats(startMillis, endMillis)
     }
+
+    override suspend fun getMostListenedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {
+        appDatabase.listeningStatDao.loadAll().take(limit)
+    }
+
+    override suspend fun getRecentlyPlayedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {
+        appDatabase.listeningStatDao.loadRecentlyPlayed(limit)
+    }
 }

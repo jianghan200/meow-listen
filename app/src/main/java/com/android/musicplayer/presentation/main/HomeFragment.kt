@@ -11,11 +11,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.android.musicplayer.R
-import com.android.musicplayer.data.model.MusicFolder
+import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.FragmentHomeBinding
-import com.android.musicplayer.databinding.ItemFolderBinding
-import com.android.musicplayer.presentation.folder.FolderActivity
-import com.android.musicplayer.presentation.settings.SettingsActivity
+import com.android.musicplayer.databinding.HolderSongBinding
+import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.ListeningTimeFormatter
@@ -24,7 +23,8 @@ import java.io.File
 class HomeFragment : Fragment() {
 
     private var binding: FragmentHomeBinding? = null
-    private var adapter: HomeFoldersAdapter? = null
+    private var mostListenedAdapter: HomeSongsAdapter? = null
+    private var recentlyPlayedAdapter: HomeSongsAdapter? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,15 +38,33 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        adapter = HomeFoldersAdapter()
-        binding?.homeFoldersRecyclerView?.apply {
+
+        mostListenedAdapter = HomeSongsAdapter()
+        binding?.homeMostListenedRecyclerView?.apply {
             layoutManager = LinearLayoutManager(requireContext())
-            adapter = this@HomeFragment.adapter
+            adapter = this@HomeFragment.mostListenedAdapter
             isNestedScrollingEnabled = false
         }
+
+        recentlyPlayedAdapter = HomeSongsAdapter()
+        binding?.homeRecentlyPlayedRecyclerView?.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = this@HomeFragment.recentlyPlayedAdapter
+            isNestedScrollingEnabled = false
+        }
+
         binding?.homeTotalListeningCard?.setOnClickListener {
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
+
+        binding?.homeMostListenedMore?.setOnClickListener {
+            startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
+        }
+
+        binding?.homeRecentlyPlayedMore?.setOnClickListener {
+            startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
+        }
+
         loadData()
     }
 
@@ -55,8 +73,12 @@ class HomeFragment : Fragment() {
         loadData()
     }
 
-    fun updateFolders(folders: List<MusicFolder>) {
-        adapter?.folders = folders.take(5)
+    fun updateMostListened(songs: List<Song>) {
+        mostListenedAdapter?.songs = songs
+    }
+
+    fun updateRecentlyPlayed(songs: List<Song>) {
+        recentlyPlayedAdapter?.songs = songs
     }
 
     fun updateListeningSummary(totalMillis: Long, topFolderName: String?) {
@@ -68,11 +90,12 @@ class HomeFragment : Fragment() {
 
     private fun loadData() {
         val mainActivity = activity as? MainActivity ?: return
-        updateFolders(mainActivity.viewModel.folders.value ?: emptyList())
         updateListeningSummary(
             mainActivity.viewModel.totalListeningMillis.value ?: 0L,
             mainActivity.viewModel.topFolderName.value
         )
+        updateMostListened(mainActivity.viewModel.mostListenedSongs.value ?: emptyList())
+        updateRecentlyPlayed(mainActivity.viewModel.recentlyPlayedSongs.value ?: emptyList())
     }
 
     override fun onDestroyView() {
@@ -80,65 +103,61 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private inner class HomeFoldersAdapter : RecyclerView.Adapter<HomeFoldersAdapter.FolderViewHolder>() {
+    private inner class HomeSongsAdapter : RecyclerView.Adapter<HomeSongsAdapter.SongViewHolder>() {
 
-        var folders: List<MusicFolder> = emptyList()
+        var songs: List<Song> = emptyList()
             set(value) {
                 field = value
                 notifyDataSetChanged()
             }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FolderViewHolder {
-            val itemBinding = ItemFolderBinding.inflate(
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SongViewHolder {
+            val itemBinding = HolderSongBinding.inflate(
                 LayoutInflater.from(parent.context),
                 parent,
                 false
             )
-            return FolderViewHolder(itemBinding)
+            return SongViewHolder(itemBinding)
         }
 
-        override fun onBindViewHolder(holder: FolderViewHolder, position: Int) {
-            holder.bind(folders[position])
+        override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
+            holder.bind(songs[position])
         }
 
-        override fun getItemCount(): Int = folders.size
+        override fun getItemCount(): Int = songs.size
 
-        private inner class FolderViewHolder(
-            private val itemBinding: ItemFolderBinding
+        private inner class SongViewHolder(
+            private val itemBinding: HolderSongBinding
         ) : RecyclerView.ViewHolder(itemBinding.root) {
 
-            fun bind(folder: MusicFolder) {
-                itemBinding.folderName.text = folder.name
-                itemBinding.folderPath.text = itemView.context.getString(R.string.songs_count, folder.songCount)
-                itemBinding.folderPath.visibility = View.VISIBLE
-                itemBinding.folderIcon.setImageResource(R.drawable.ic_launcher_cat_tile)
+            fun bind(song: Song) {
+                itemBinding.musicItemNameTextView.text = song.title ?: ""
+                itemBinding.musicItemArtistTextView.text = song.artist ?: ""
 
-                val mainActivity = activity as? MainActivity
-                val firstSong = mainActivity?.viewModel?.songs?.value
-                    ?.firstOrNull { song ->
-                        val songFile = File(song.path)
-                        val folderFile = File(folder.path)
-                        songFile.parent == folderFile.absolutePath ||
-                            songFile.absolutePath.startsWith(folderFile.absolutePath)
+                itemBinding.musicItemAvatarImageView.setImageResource(R.drawable.ic_meow_cat)
+
+                if (!song.albumArt.isNullOrEmpty()) {
+                    val nonNullAlbumArt: String = song.albumArt ?: ""
+                    itemBinding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
+                        placeholder(R.drawable.placeholder)
+                        error(R.drawable.ic_meow_cat)
                     }
-                if (firstSong != null) {
+                } else {
                     val contentResolver: ContentResolver? = itemView.context.contentResolver
-                    AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
-                        if (song.id == firstSong.id && !albumArtPath.isNullOrEmpty()) {
-                            itemBinding.folderIcon.load(File(albumArtPath)) {
-                                placeholder(R.drawable.ic_launcher_cat_tile)
-                                error(R.drawable.ic_launcher_cat_tile)
+                    AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
+                        if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
+                            itemBinding.musicItemAvatarImageView.load(File(albumArtPath)) {
+                                placeholder(R.drawable.placeholder)
+                                error(R.drawable.ic_meow_cat)
                             }
                         }
                     }
                 }
 
                 itemBinding.root.setOnClickListener {
-                    FolderActivity.start(requireContext(), folder.path, folder.name)
-                }
-
-                itemBinding.folderMore.setOnClickListener {
-                    startActivity(Intent(requireContext(), SettingsActivity::class.java))
+                    val mainActivity = activity as? MainActivity ?: return@setOnClickListener
+                    val listener = mainActivity as? OnPlaylistAdapterListener ?: return@setOnClickListener
+                    listener.playSong(song, ArrayList(songs))
                 }
             }
         }

@@ -10,4 +10,5 @@ import com.android.musicplayer.data.model.Song
 interface OnPlaylistAdapterListener {
     fun playSong(song: Song, songs: ArrayList<Song>)
     fun removeSongItem(song: Song)
+    fun addToPlaylist(song: Song) {}
 }

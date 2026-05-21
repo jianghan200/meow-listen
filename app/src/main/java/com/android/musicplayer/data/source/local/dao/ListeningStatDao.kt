@@ -115,6 +115,9 @@ interface ListeningStatDao {
     )
     suspend fun dailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat>
 
+    @Query("SELECT * FROM listening_stats ORDER BY lastListenedAt DESC LIMIT :limit")
+    suspend fun loadRecentlyPlayed(limit: Int): List<ListeningStat>
+
     @Query("DELETE FROM listening_stats")
     suspend fun deleteAll()
 

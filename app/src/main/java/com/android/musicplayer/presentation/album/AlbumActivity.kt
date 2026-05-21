@@ -11,6 +11,9 @@ import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter
 import com.android.musicplayer.utils.StatusBarUtils
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 import com.android.player.BaseSongPlayerActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -19,6 +22,7 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private lateinit var binding: ActivityAlbumBinding
     private var adapter: PlaylistAdapter? = null
     private val viewModel: AlbumViewModel by viewModel()
+    private val playlistRepository: PlaylistRepository by inject()
     private var album: Album? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +53,8 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
 
         adapter = PlaylistAdapter(this)
+        adapter?.onSongLongClick = { song -> addToPlaylist(song) }
+        adapter?.moreButtonClickListener = { song -> addToPlaylist(song) }
         binding.contentAlbum.albumSongsRecyclerView.adapter = adapter
 
         viewModel.songs.observe(this, Observer { songs ->
@@ -77,6 +83,28 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun removeSongItem(song: Song) {
         // Not implemented for album view
+    }
+
+    override fun addToPlaylist(song: Song) {
+        PlaylistPickerHelper.showPlaylistPicker(this, this, playlistRepository, song)
+    }
+
+    override fun onCreateOptionsMenu(menu: android.view.Menu?): Boolean {
+        menuInflater.inflate(R.menu.menu_detail, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_add_all_to_playlist -> {
+                val songs = adapter?.songs ?: emptyList()
+                if (songs.isNotEmpty()) {
+                    PlaylistPickerHelper.addSongsToPlaylistByGroup(this, this, playlistRepository, songs, album?.name ?: "Album")
+                }
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
     }
 
     companion object {

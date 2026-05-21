@@ -453,8 +453,6 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.folders.observe(this, Observer { folders ->
             android.util.Log.d("MainActivity", "Folders updated: ${folders.size} folders")
-            val homeFragment = getFragmentAt(TabPosition.HOME.position) as? HomeFragment
-            homeFragment?.updateFolders(folders)
             val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {
                 android.util.Log.d("MainActivity", "Updating FoldersFragment with ${folders.size} folders")
@@ -480,6 +478,16 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             val totalMillis = viewModel.totalListeningMillis.value ?: 0L
             (getFragmentAt(TabPosition.HOME.position) as? HomeFragment)
                 ?.updateListeningSummary(totalMillis, topFolder)
+        })
+
+        viewModel.mostListenedSongs.observe(this, Observer { songs ->
+            (getFragmentAt(TabPosition.HOME.position) as? HomeFragment)
+                ?.updateMostListened(songs)
+        })
+
+        viewModel.recentlyPlayedSongs.observe(this, Observer { songs ->
+            (getFragmentAt(TabPosition.HOME.position) as? HomeFragment)
+                ?.updateRecentlyPlayed(songs)
         })
 
         // Observe player state
@@ -549,11 +557,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // This ensures all fragments have the latest data even if they're not currently visible
         try {
             val homeFragment = getFragmentAt(TabPosition.HOME.position) as? HomeFragment
-            homeFragment?.updateFolders(viewModel.folders.value ?: emptyList())
             homeFragment?.updateListeningSummary(
                 viewModel.totalListeningMillis.value ?: 0L,
                 viewModel.topFolderName.value
             )
+            homeFragment?.updateMostListened(viewModel.mostListenedSongs.value ?: emptyList())
+            homeFragment?.updateRecentlyPlayed(viewModel.recentlyPlayedSongs.value ?: emptyList())
 
             val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
             if (foldersFragment != null) {

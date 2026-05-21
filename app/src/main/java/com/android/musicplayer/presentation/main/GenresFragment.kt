@@ -5,10 +5,14 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.data.model.Genre
 import com.android.musicplayer.databinding.ItemGenreBinding
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 
 class GenresFragment : BaseTabFragment() {
 
     private var adapter: GenresAdapter? = null
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = GenresAdapter()
@@ -28,6 +32,17 @@ class GenresFragment : BaseTabFragment() {
 
     fun updateGenres(genres: List<Genre>) {
         adapter?.genres = genres
+    }
+
+    private fun addGenreToPlaylist(genre: Genre) {
+        val mainActivity = activity as? MainActivity
+        val songs = mainActivity?.viewModel?.songs?.value
+            ?.filter { it.genre == genre.name } ?: emptyList()
+        if (songs.isNotEmpty()) {
+            PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                requireContext(), this, playlistRepository, songs, genre.name
+            )
+        }
     }
 
     inner class GenresAdapter : RecyclerView.Adapter<GenresAdapter.GenreViewHolder>() {
@@ -72,6 +87,15 @@ class GenresFragment : BaseTabFragment() {
                         requireContext(),
                         genre
                     )
+                }
+
+                binding.root.setOnLongClickListener {
+                    addGenreToPlaylist(genre)
+                    true
+                }
+
+                binding.genreMore.setOnClickListener {
+                    addGenreToPlaylist(genre)
                 }
             }
         }
