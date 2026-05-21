@@ -6,8 +6,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.graphics.Color
 import android.widget.SeekBar
+import kotlin.math.abs
 import androidx.lifecycle.Observer
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
@@ -20,8 +23,8 @@ import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
-import com.android.player.util.OnSwipeTouchListener
 import androidx.activity.OnBackPressedCallback
+import androidx.core.app.ActivityOptionsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
 import androidx.media3.common.MediaItem
@@ -37,6 +40,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     private var queueBottomSheetBehavior: BottomSheetBehavior<MaterialCardView>? = null
     private var queueSource: String = QUEUE_SOURCE_ALL
     private var queueName: String? = null
+    private var downRawX = 0f
+    private var downRawY = 0f
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
@@ -100,13 +105,16 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
         binding = ActivitySongPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         StatusBarUtils.setupStatusBarImmersive(this, binding.songPlayerContent)
 
         setSupportActionBar(binding.songPlayerToolbar)
         binding.songPlayerToolbar.setNavigationOnClickListener {
-            supportFinishAfterTransition()
+            finishWithSlideDown()
         }
 
         setupQueueUi()
@@ -117,8 +125,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
                     queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
                 } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                    finishWithSlideDown()
                 }
             }
         })
@@ -167,24 +174,40 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             })
         }
 
-        binding.songPlayerContainer.setOnTouchListener(object :
-            OnSwipeTouchListener(this@SongPlayerActivity) {
-            override fun onSwipeRight() {
-                if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
-                    queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
-                } else if (mSongList?.size ?: 0 > 1) {
-                    previous()
+        binding.songPlayerContainer.setOnTouchListener { _, event ->
+            when (event.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    true
                 }
-            }
+                android.view.MotionEvent.ACTION_UP -> {
+                    // Skip gestures if queue sheet is not fully collapsed
+                    if (queueBottomSheetBehavior?.state != BottomSheetBehavior.STATE_COLLAPSED) {
+                        return@setOnTouchListener false
+                    }
 
-            override fun onSwipeLeft() {
-                if (queueBottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
-                    queueBottomSheetBehavior?.state = BottomSheetBehavior.STATE_COLLAPSED
-                } else if (mSongList?.size ?: 0 > 1) {
-                    next()
+                    val diffX = event.rawX - downRawX
+                    val diffY = event.rawY - downRawY
+
+                    // Swipe down to shrink to mini player
+                    if (abs(diffY) > 80 && diffY > 0 && abs(diffY) > abs(diffX) * 1.5f) {
+                        finishWithSlideDown()
+                        return@setOnTouchListener true
+                    }
+
+                    // Left/right swipes
+                    if (abs(diffX) > 80 && abs(diffX) > abs(diffY) * 1.5f) {
+                        if ((mSongList?.size ?: 0) > 1) {
+                            if (diffX > 0) previous() else next()
+                        }
+                        return@setOnTouchListener true
+                    }
+                    false
                 }
+                else -> false
             }
-        })
+        }
 
         binding.songPlayerProgressSeekBar.setOnSeekBarChangeListener(object :
             SeekBar.OnSeekBarChangeListener {
@@ -346,6 +369,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         updateQueueCurrentSong(aSong)
     }
 
+    private fun finishWithSlideDown() {
+        finish()
+        overridePendingTransition(R.anim.slide_up, R.anim.slide_down)
+    }
+
     companion object {
         fun start(
             context: Context,
@@ -360,7 +388,16 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 putExtra(EXTRA_QUEUE_SOURCE, queueSource)
                 queueName?.let { putExtra(EXTRA_QUEUE_NAME, it) }
             }
-            context.startActivity(intent)
+            if (context is android.app.Activity) {
+                val options = ActivityOptionsCompat.makeCustomAnimation(
+                    context,
+                    R.anim.slide_up,
+                    R.anim.no_animation
+                )
+                context.startActivity(intent, options.toBundle())
+            } else {
+                context.startActivity(intent)
+            }
         }
 
         const val EXTRA_QUEUE_SOURCE = "EXTRA_QUEUE_SOURCE"

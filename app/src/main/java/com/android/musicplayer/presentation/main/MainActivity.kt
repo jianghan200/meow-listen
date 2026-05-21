@@ -41,10 +41,13 @@ import java.io.File
 import java.util.concurrent.Executors
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
+import android.view.MotionEvent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 enum class TabPosition(val position: Int) {
     HOME(0),
@@ -347,23 +350,44 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun setupMiniPlayer() {
-        // Add click listener to open full player when clicking on mini player (excluding controls)
+        // Swipe-up gesture to expand into full player
+        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            private val SWIPE_THRESHOLD = 100
+            private val SWIPE_VELOCITY_THRESHOLD = 200
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val diffY = e2.y - e1.y
+                if (abs(diffY) > SWIPE_THRESHOLD && abs(velocityY) > SWIPE_VELOCITY_THRESHOLD && diffY < 0) {
+                    openFullPlayer()
+                    return true
+                }
+                return false
+            }
+        })
+
+        binding.miniPlayer.miniPlayerContainer.setOnTouchListener { v, event ->
+            gestureDetector.onTouchEvent(event)
+        }
+
         binding.miniPlayer.miniPlayerContainer.setOnClickListener {
             openFullPlayer()
         }
 
         binding.miniPlayer.miniPlayerPlayPause.setOnClickListener {
-            // Stop event propagation to prevent opening full player
             if (songPlayerViewModel.isPlayingData.value == true) {
                 pause()
             } else {
-                // Resume playing - toggle will handle this
                 toggle()
             }
         }
 
         binding.miniPlayer.miniPlayerNext.setOnClickListener {
-            // Stop event propagation to prevent opening full player
             next()
         }
     }
@@ -371,15 +395,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun openFullPlayer() {
         val currentMediaItem = songPlayerViewModel.mediaItemData.value
         if (currentMediaItem != null) {
-            // Convert MediaItem to Song
             val currentSong = Song(currentMediaItem)
-            // Get all songs from ViewModel to create playlist
             val allSongs = viewModel.songs.value ?: emptyList()
-            // Find the current song in the list or use all songs
             val songList = if (allSongs.any { it.id == currentSong.id }) {
                 allSongs
             } else {
-                // If current song not in list, create a list with just this song
                 listOf(currentSong)
             }
             SongPlayerActivity.start(
