@@ -35,7 +35,7 @@
         <ImageView
             android:id="@+id/growth_tree_image"
             android:layout_width="match_parent"
-            android:layout_height="220dp"
+            android:layout_height="246dp"
             android:layout_marginTop="16dp"
             android:background="@drawable/bg_meow_card"
             android:contentDescription="@null"

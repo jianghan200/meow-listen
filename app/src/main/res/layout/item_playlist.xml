@@ -3,8 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:padding="16dp"
-    android:background="?attr/selectableItemBackground"
+    android:layout_marginStart="16dp"
+    android:layout_marginTop="8dp"
+    android:layout_marginEnd="16dp"
+    android:layout_marginBottom="4dp"
+    android:padding="14dp"
+    android:background="@drawable/bg_meow_card"
     android:clickable="true"
     android:focusable="true">
 
@@ -13,7 +17,9 @@
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:scaleType="centerCrop"
-        android:background="@drawable/placeholder"
+        android:background="@drawable/bg_avatar_round"
+        android:padding="4dp"
+        android:src="@drawable/ic_launcher_cat_tile"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />
@@ -53,8 +59,10 @@
         android:id="@+id/playlist_more"
         android:layout_width="40dp"
         android:layout_height="40dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@android:drawable/ic_menu_more"
+        android:background="@drawable/bg_folder_action"
+        android:padding="8dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_meow_chevron_down"
         android:tint="@color/colorTextSecondary"
         android:contentDescription="More options"
         app:layout_constraintEnd_toEndOf="parent"
@@ -62,5 +70,4 @@
         app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
-
 

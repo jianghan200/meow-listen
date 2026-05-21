@@ -586,14 +586,14 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     
     private fun loadMiniPlayerAlbumArt(song: Song) {
         // Set placeholder first
-        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.ic_meow_cat)
+        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.ic_launcher_cat_tile)
         
         // If album art path exists, load it directly
         if (!song.albumArt.isNullOrEmpty()) {
             val nonNullAlbumArt: String = song.albumArt ?: ""
             binding.miniPlayer.miniPlayerAlbumArt.load(File(nonNullAlbumArt)) {
-                placeholder(R.drawable.ic_meow_cat)
-                error(R.drawable.ic_meow_cat)
+                placeholder(R.drawable.ic_launcher_cat_tile)
+                error(R.drawable.ic_launcher_cat_tile)
             }
         } else {
             // Asynchronously load album art from MediaStore
@@ -604,8 +604,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 if (currentMediaItem != null && Song(currentMediaItem).id == loadedSong.id) {
                     if (!albumArtPath.isNullOrEmpty()) {
                         binding.miniPlayer.miniPlayerAlbumArt.load(File(albumArtPath)) {
-                            placeholder(R.drawable.ic_meow_cat)
-                            error(R.drawable.ic_meow_cat)
+                            placeholder(R.drawable.ic_launcher_cat_tile)
+                            error(R.drawable.ic_launcher_cat_tile)
                         }
                     }
                 }
@@ -715,12 +715,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
                 song.albumArt?.let { nonNullImage ->
                     binding.musicItemAvatarImageView.load(File(nonNullImage)) {
-                        placeholder(R.drawable.placeholder)
-                        error(R.drawable.placeholder)
+                        placeholder(R.drawable.ic_launcher_cat_tile)
+                        error(R.drawable.ic_launcher_cat_tile)
                     }
                 } ?: run {
                     binding.musicItemAvatarImageView.setImageResource(
-                        R.drawable.placeholder
+                        R.drawable.ic_launcher_cat_tile
                     )
                 }
 

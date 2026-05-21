@@ -31,7 +31,7 @@
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             android:contentDescription="Album Art"
-            android:background="@drawable/ic_meow_cat" />
+            android:src="@drawable/ic_launcher_cat_tile" />
     </androidx.cardview.widget.CardView>
 
     <!-- Song Info Container -->

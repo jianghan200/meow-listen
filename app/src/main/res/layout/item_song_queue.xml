@@ -10,9 +10,9 @@
 
     <androidx.appcompat.widget.AppCompatTextView
         android:id="@+id/song_queue_item_index_text_view"
-        android:layout_width="wrap_content"
+        android:layout_width="28dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
+        android:gravity="start"
         android:textColor="@color/colorTextSecondary"
         android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -24,13 +24,13 @@
         android:id="@+id/song_queue_item_current_indicator"
         android:layout_width="20dp"
         android:layout_height="20dp"
-        android:layout_marginEnd="12dp"
+        android:layout_marginEnd="4dp"
         android:alpha="0"
         android:contentDescription="@null"
         android:src="@drawable/ic_play_vector"
         android:tint="@color/colorPrimary"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@+id/song_queue_item_text_container"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:alpha="1" />
 
@@ -38,7 +38,7 @@
         android:id="@+id/song_queue_item_text_container"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/song_queue_item_current_indicator"
         app:layout_constraintStart_toEndOf="@id/song_queue_item_index_text_view"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent">
@@ -72,4 +72,3 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
-

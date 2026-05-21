@@ -19,7 +19,7 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/home_hero_card"
             android:layout_width="match_parent"
-            android:layout_height="190dp"
+            android:layout_height="214dp"
             android:background="@drawable/bg_meow_card_yellow"
             android:padding="18dp">
 
@@ -29,7 +29,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
                 android:textColor="@color/colorTextPrimary"
-                android:textSize="28sp"
+                android:textSize="30sp"
                 android:textStyle="bold"
                 app:layout_constraintEnd_toStartOf="@id/home_cat"
                 app:layout_constraintStart_toStartOf="parent"
@@ -76,10 +76,11 @@
 
             <ImageView
                 android:id="@+id/home_cat"
-                android:layout_width="136dp"
-                android:layout_height="136dp"
+                android:layout_width="154dp"
+                android:layout_height="164dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_meow_headphones"
+                android:scaleType="fitCenter"
+                android:src="@drawable/meow_home_hero"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
         </androidx.constraintlayout.widget.ConstraintLayout>

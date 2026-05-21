@@ -17,6 +17,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityPlaylistBinding
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
+import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import com.google.android.material.snackbar.Snackbar
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -40,6 +41,7 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding = ActivityPlaylistBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
+        StatusBarUtils.setupStatusBar(this, binding.appBar)
 
         adapter = PlaylistAdapter(this)
         binding.contentMain.playlistRecyclerView.adapter = adapter

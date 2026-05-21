@@ -53,12 +53,13 @@
 
                 <ImageView
                     android:id="@+id/settings_hero_icon"
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
+                    android:layout_width="86dp"
+                    android:layout_height="70dp"
                     android:background="@drawable/bg_avatar_round"
                     android:contentDescription="@null"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_meow_cat"
+                    android:padding="2dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/meow_settings_hero"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />

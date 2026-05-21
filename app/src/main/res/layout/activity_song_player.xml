@@ -13,7 +13,7 @@
         android:layout_height="match_parent"
         android:paddingStart="@dimen/song_player_horizontal_padding"
         android:paddingEnd="@dimen/song_player_horizontal_padding"
-        android:paddingTop="@dimen/song_player_content_vertical_padding"
+        android:paddingTop="0dp"
             android:paddingBottom="@dimen/song_player_content_bottom_padding">
 
         <com.google.android.material.appbar.MaterialToolbar

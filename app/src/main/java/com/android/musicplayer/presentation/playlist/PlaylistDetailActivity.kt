@@ -9,6 +9,7 @@ import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityPlaylistBinding
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
+import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -25,6 +26,7 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
         binding = ActivityPlaylistBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
+        StatusBarUtils.setupStatusBar(this, binding.appBar)
 
         // Enable back button
         supportActionBar?.setDisplayHomeAsUpEnabled(true)

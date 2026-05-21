@@ -18,6 +18,7 @@ import com.android.musicplayer.data.model.Song.Companion.createMediaItem
 import com.android.musicplayer.databinding.ActivitySongPlayerBinding
 import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import com.android.player.util.OnSwipeTouchListener
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -100,6 +101,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySongPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        StatusBarUtils.setupStatusBarImmersive(this, binding.songPlayerContent)
 
         setSupportActionBar(binding.songPlayerToolbar)
         binding.songPlayerToolbar.setNavigationOnClickListener {

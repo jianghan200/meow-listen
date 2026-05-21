@@ -111,7 +111,7 @@ class HomeFragment : Fragment() {
                 itemBinding.folderName.text = folder.name
                 itemBinding.folderPath.text = itemView.context.getString(R.string.songs_count, folder.songCount)
                 itemBinding.folderPath.visibility = View.VISIBLE
-                itemBinding.folderIcon.setImageResource(R.drawable.ic_meow_folder_cat)
+                itemBinding.folderIcon.setImageResource(R.drawable.ic_launcher_cat_tile)
 
                 val mainActivity = activity as? MainActivity
                 val firstSong = mainActivity?.viewModel?.songs?.value
@@ -126,8 +126,8 @@ class HomeFragment : Fragment() {
                     AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
                         if (song.id == firstSong.id && !albumArtPath.isNullOrEmpty()) {
                             itemBinding.folderIcon.load(File(albumArtPath)) {
-                                placeholder(R.drawable.ic_meow_folder_cat)
-                                error(R.drawable.ic_meow_folder_cat)
+                                placeholder(R.drawable.ic_launcher_cat_tile)
+                                error(R.drawable.ic_launcher_cat_tile)
                             }
                         }
                     }
