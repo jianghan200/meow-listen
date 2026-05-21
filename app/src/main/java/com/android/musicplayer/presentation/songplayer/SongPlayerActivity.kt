@@ -151,10 +151,13 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 binding.songPlayerProgressSeekBar.progress = it.toInt()
             })
 
-            isRepeatData.observe(this@SongPlayerActivity, {
+            repeatModeData.observe(this@SongPlayerActivity, { mode ->
                 binding.songPlayerRepeatImageView.setImageResource(
-                    if (it) R.drawable.ic_repeat_one_color_primary_vector
-                    else R.drawable.ic_repeat_one_black_vector
+                    when (mode) {
+                        1 -> R.drawable.ic_repeat_color_primary_vector
+                        2 -> R.drawable.ic_repeat_one_color_primary_vector
+                        else -> R.drawable.ic_repeat_one_black_vector
+                    }
                 )
             })
 

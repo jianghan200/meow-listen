@@ -22,10 +22,9 @@ class SongPlayerViewModel : ViewModel() {
     val songPositionData: LiveData<Long> = _songPositionData
     private val _isShuffleData = MutableLiveData<Boolean>()
     val isShuffleData: LiveData<Boolean> = _isShuffleData
-    private val _isRepeatAllData = MutableLiveData<Boolean>()
-    val isRepeatAllData: LiveData<Boolean> = _isRepeatAllData
-    private val _isRepeatData = MutableLiveData<Boolean>()
-    val isRepeatData: LiveData<Boolean> = _isRepeatData
+    // Repeat mode: 0 = off, 1 = repeat all, 2 = repeat one
+    private val _repeatModeData = MutableLiveData(0)
+    val repeatModeData: LiveData<Int> = _repeatModeData
 
     fun updateMediaItem(mediaItem: MediaItem?){
         _mediaItemData.value = mediaItem
@@ -35,12 +34,11 @@ class SongPlayerViewModel : ViewModel() {
         _isShuffleData.value = _isShuffleData.value != true
     }
 
-    fun repeatAll() {
-        _isRepeatAllData.value = _isRepeatAllData.value != true
-    }
-
-    fun repeat() {
-        _isRepeatData.value = _isRepeatData.value != true
+    fun nextRepeatMode(): Int {
+        val current = _repeatModeData.value ?: 0
+        val next = (current + 1) % 3
+        _repeatModeData.value = next
+        return next
     }
 
     fun setPlayingStatus(playStatus : Boolean){

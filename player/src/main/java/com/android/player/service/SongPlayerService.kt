@@ -72,12 +72,8 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         exoPlayerManager?.onShuffleModeEnabledChanged(isShuffle)
     }
 
-    fun onRepeatAll() {
-        exoPlayerManager?.onRepeatModeChanged(Player.REPEAT_MODE_ALL)
-    }
-
-    fun onRepeat(isRepeat: Boolean) {
-        exoPlayerManager?.onRepeatModeChanged(if (isRepeat) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE)
+    fun onRepeatMode(repeatMode: Int) {
+        exoPlayerManager?.onRepeatModeChanged(repeatMode)
     }
 
     fun seekTo(position: Long) {

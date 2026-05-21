@@ -13,8 +13,8 @@ import androidx.appcompat.app.AppCompatActivity
 import com.android.player.SongPlayerViewModel.Companion.getPlayerViewModelInstance
 import com.android.player.service.OnPlayerServiceCallback
 import com.android.player.service.SongPlayerService
-import com.android.player.util.orFalse
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 
 open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback {
     
@@ -31,6 +31,9 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     private var msg = 0
     val songPlayerViewModel: SongPlayerViewModel = getPlayerViewModelInstance()
 
+    private var pendingShuffle: Boolean? = null
+    private var pendingRepeatMode: Int = -1
+
     private val mHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
             when (msg.what) {
@@ -39,6 +42,18 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
                 ACTION_STOP -> {
                     mService?.stop()
                     songPlayerViewModel.stop()
+                }
+                ACTION_SHUFFLE -> {
+                    pendingShuffle?.let {
+                        mService?.onShuffle(it)
+                        pendingShuffle = null
+                    }
+                }
+                ACTION_REPEAT -> {
+                    if (pendingRepeatMode >= 0) {
+                        mService?.onRepeatMode(pendingRepeatMode)
+                        pendingRepeatMode = -1
+                    }
                 }
             }
         }
@@ -114,13 +129,31 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     fun shuffle() {
-        mService?.onShuffle(songPlayerViewModel.isShuffleData.value.orFalse())
+        val newShuffle = songPlayerViewModel.isShuffleData.value != true
         songPlayerViewModel.shuffle()
+        if (mService == null) {
+            pendingShuffle = newShuffle
+            bindPlayerService()
+            msg = ACTION_SHUFFLE
+        } else {
+            mService?.onShuffle(newShuffle)
+        }
     }
 
     fun repeat() {
-        mService?.onRepeat(songPlayerViewModel.isRepeatData.value.orFalse())
-        songPlayerViewModel.repeat()
+        val newMode = songPlayerViewModel.nextRepeatMode()
+        val repeatMode = when (newMode) {
+            1 -> Player.REPEAT_MODE_ALL
+            2 -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        if (mService == null) {
+            pendingRepeatMode = repeatMode
+            bindPlayerService()
+            msg = ACTION_REPEAT
+        } else {
+            mService?.onRepeatMode(repeatMode)
+        }
     }
 
     override fun updateSongData(mediaItem: MediaItem) {
@@ -158,5 +191,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         private const val ACTION_PLAY_SONG_IN_LIST = 1
         private const val ACTION_PAUSE = 2
         private const val ACTION_STOP = 3
+        private const val ACTION_SHUFFLE = 4
+        private const val ACTION_REPEAT = 5
     }
 }
