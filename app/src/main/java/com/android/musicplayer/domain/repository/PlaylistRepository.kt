@@ -25,4 +25,5 @@ interface PlaylistRepository {
     suspend fun getPlaylistSongCount(playlistId: Long): Int
     suspend fun getPlaylistByName(name: String): Playlist?
     suspend fun getOrCreatePlaylist(name: String): Long
+    suspend fun isSongInPlaylist(playlistId: Long, songId: String): Boolean
 }

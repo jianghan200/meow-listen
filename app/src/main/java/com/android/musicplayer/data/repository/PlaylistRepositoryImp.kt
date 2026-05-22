@@ -122,4 +122,8 @@ class PlaylistRepositoryImp(private val appDatabase: AppDatabase) : PlaylistRepo
             appDatabase.playlistDao.insert(playlist)
         }
     }
+
+    override suspend fun isSongInPlaylist(playlistId: Long, songId: String): Boolean = withContext(Dispatchers.IO) {
+        appDatabase.playlistDao.isSongInPlaylist(playlistId, songId)
+    }
 }

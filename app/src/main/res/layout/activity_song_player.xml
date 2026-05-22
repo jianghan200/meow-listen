@@ -178,12 +178,12 @@
                 tools:ignore="ContentDescription" />
 
             <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/song_player_repeat_image_view"
+                android:id="@+id/song_player_favorite_image_view"
                 android:layout_width="@dimen/song_player_control_button_size"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:padding="8dp"
                 app:tint="@android:color/white"
-                app:srcCompat="@drawable/ic_repeat_one_black_vector"
+                app:srcCompat="@drawable/ic_heart_outline_24"
                 tools:ignore="ContentDescription" />
         </LinearLayout>
 

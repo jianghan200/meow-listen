@@ -26,6 +26,48 @@ class SongPlayerViewModel : ViewModel() {
     private val _repeatModeData = MutableLiveData(0)
     val repeatModeData: LiveData<Int> = _repeatModeData
 
+    // Combined play mode: 0 = sequential, 1 = repeat all, 2 = repeat one, 3 = shuffle
+    private val _playModeData = MutableLiveData(0)
+    val playModeData: LiveData<Int> = _playModeData
+
+    fun nextPlayMode(): Int {
+        val current = _playModeData.value ?: 0
+        // Cycle: 1 (repeat all) -> 2 (repeat one) -> 3 (shuffle) -> 1
+        val next = when (current) {
+            1 -> 2  // repeat all -> repeat one
+            2 -> 3  // repeat one -> shuffle
+            3 -> 1  // shuffle -> repeat all
+            else -> 1 // default -> repeat all
+        }
+        _playModeData.value = next
+        // Keep shuffle/repeat LiveData in sync
+        when (next) {
+            3 -> { // shuffle
+                _isShuffleData.value = true
+                _repeatModeData.value = 0
+            }
+            else -> { // modes 1,2
+                _isShuffleData.value = false
+                _repeatModeData.value = next
+            }
+        }
+        return next
+    }
+
+    fun setPlayMode(mode: Int) {
+        _playModeData.value = mode
+        when (mode) {
+            3 -> {
+                _isShuffleData.value = true
+                _repeatModeData.value = 0
+            }
+            else -> {
+                _isShuffleData.value = false
+                _repeatModeData.value = mode
+            }
+        }
+    }
+
     fun updateMediaItem(mediaItem: MediaItem?){
         _mediaItemData.value = mediaItem
     }

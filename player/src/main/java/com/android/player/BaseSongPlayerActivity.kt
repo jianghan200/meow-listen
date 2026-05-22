@@ -156,6 +156,25 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         }
     }
 
+    fun togglePlayMode() {
+        val newMode = songPlayerViewModel.nextPlayMode()
+        val isShuffle = newMode == 3
+        val repeatMode = when (newMode) {
+            1 -> Player.REPEAT_MODE_ALL
+            2 -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        if (mService == null) {
+            pendingShuffle = isShuffle
+            pendingRepeatMode = repeatMode
+            bindPlayerService()
+            msg = if (isShuffle) ACTION_SHUFFLE else ACTION_REPEAT
+        } else {
+            mService?.onShuffle(isShuffle)
+            mService?.onRepeatMode(repeatMode)
+        }
+    }
+
     override fun updateSongData(mediaItem: MediaItem) {
         songPlayerViewModel.updateMediaItem(mediaItem)
     }

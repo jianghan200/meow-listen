@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.widget.SeekBar
 import kotlin.math.abs
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
 import coil.request.CachePolicy
@@ -19,8 +20,9 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.model.Song.Companion.createMediaItem
 import com.android.musicplayer.databinding.ActivitySongPlayerBinding
-import com.android.musicplayer.presentation.settings.SettingsActivity
+import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.NaturalNameComparator
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import androidx.activity.OnBackPressedCallback
@@ -29,6 +31,8 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
 import androidx.media3.common.MediaItem
 import com.google.gson.Gson
+import org.koin.android.ext.android.inject
+import kotlinx.coroutines.launch
 import java.io.File
 
 class SongPlayerActivity : BaseSongPlayerActivity() {
@@ -42,6 +46,9 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     private var queueName: String? = null
     private var downRawX = 0f
     private var downRawY = 0f
+    private val playlistRepository: PlaylistRepository by inject()
+    private var isFavorite = false
+    private var favoritePlaylistId: Long = -1L
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
@@ -152,19 +159,20 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             })
 
             repeatModeData.observe(this@SongPlayerActivity, { mode ->
-                binding.songPlayerRepeatImageView.setImageResource(
-                    when (mode) {
-                        1 -> R.drawable.ic_repeat_color_primary_vector
-                        2 -> R.drawable.ic_repeat_one_color_primary_vector
-                        else -> R.drawable.ic_repeat_one_black_vector
-                    }
-                )
+                // Kept for compatibility, but UI now uses playModeData
             })
 
             isShuffleData.observe(this@SongPlayerActivity, {
+                // Kept for compatibility, but UI now uses playModeData
+            })
+
+            playModeData.observe(this@SongPlayerActivity, { mode ->
                 binding.songPlayerShuffleImageView.setImageResource(
-                    if (it) R.drawable.ic_shuffle_color_primary_vector
-                    else R.drawable.ic_shuffle_black_vector
+                    when (mode) {
+                        2 -> R.drawable.ic_repeat_one_color_primary_vector
+                        3 -> R.drawable.ic_shuffle_color_primary_vector
+                        else -> R.drawable.ic_repeat_color_primary_vector
+                    }
                 )
             })
 
@@ -241,11 +249,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
 
         binding.songPlayerShuffleImageView.setOnClickListener {
-            shuffle()
+            togglePlayMode()
         }
 
-        binding.songPlayerRepeatImageView.setOnClickListener {
-            repeat()
+        binding.songPlayerFavoriteImageView.setOnClickListener {
+            toggleFavorite()
         }
     }
 
@@ -291,7 +299,10 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun updateQueueSongs() {
         if (!::queueAdapter.isInitialized) return
-        val songs = mSongList?.toList() ?: emptyList()
+        val songs = (mSongList?.toList() ?: emptyList()).sortedWith { left, right ->
+            NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
+        }
+        mSongList = songs.toMutableList()
         queueAdapter.submitSongs(songs)
         binding.songPlayerQueueCountTextView.text = getString(R.string.songs_count, songs.size)
         scrollQueueToCurrent(animated = false)
@@ -340,6 +351,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     private fun loadInitialData(aSong: Song) {
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
+
+        checkFavoriteStatus()
 
         // 先显示占位符
         binding.songPlayerImageView.setImageResource(R.drawable.ic_meow_moon)
@@ -421,11 +434,60 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
-            R.id.action_song_player_settings -> {
-                startActivity(Intent(this, SettingsActivity::class.java))
+            R.id.action_song_player_info -> {
+                showSongDetail()
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun toggleFavorite() {
+        val song = mSong ?: return
+        lifecycleScope.launch {
+            try {
+                if (favoritePlaylistId == -1L) {
+                    favoritePlaylistId = playlistRepository.getOrCreatePlaylist("喜欢")
+                }
+                if (isFavorite) {
+                    playlistRepository.removeSongFromPlaylist(favoritePlaylistId, song.id)
+                    isFavorite = false
+                    android.widget.Toast.makeText(this@SongPlayerActivity, R.string.unliked, android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    // Ensure song exists in database (foreign key requirement)
+                    playlistRepository.saveSongData(song)
+                    playlistRepository.addSongToPlaylist(favoritePlaylistId, song.id)
+                    isFavorite = true
+                    android.widget.Toast.makeText(this@SongPlayerActivity, R.string.liked, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                updateFavoriteIcon()
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(this@SongPlayerActivity, e.message ?: "Error", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun updateFavoriteIcon() {
+        binding.songPlayerFavoriteImageView.setImageResource(
+            if (isFavorite) R.drawable.ic_heart_24 else R.drawable.ic_heart_outline_24
+        )
+    }
+
+    private fun checkFavoriteStatus() {
+        val song = mSong ?: return
+        lifecycleScope.launch {
+            try {
+                if (favoritePlaylistId == -1L) {
+                    favoritePlaylistId = playlistRepository.getOrCreatePlaylist("喜欢")
+                }
+                isFavorite = playlistRepository.isSongInPlaylist(favoritePlaylistId, song.id)
+                updateFavoriteIcon()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun showSongDetail() {
+        val song = mSong ?: return
+        SongPlayerDetailBottomSheet.show(supportFragmentManager, song, songPlayerViewModel)
     }
 }

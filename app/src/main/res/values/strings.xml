@@ -133,4 +133,18 @@
     <string name="settings_learning_focus_summary">无广告干扰，只播放本地音频</string>
     <string name="settings_parent_console">家长设置</string>
     <string name="settings_parent_console_summary">管理音乐源、扫描曲库和播放环境，给孩子保留简单入口。</string>
+
+    <!-- Song player -->
+    <string name="like">喜欢</string>
+    <string name="song_detail">歌曲详情</string>
+    <string name="liked">已添加到喜欢</string>
+    <string name="unliked">已从喜欢中移除</string>
+    <string name="detail_title">标题</string>
+    <string name="detail_artist">艺术家</string>
+    <string name="detail_album">专辑</string>
+    <string name="detail_genre">流派</string>
+    <string name="detail_duration">时长</string>
+    <string name="detail_file_name">文件名</string>
+    <string name="detail_file_path">文件路径</string>
+    <string name="detail_file_size">文件大小</string>
 </resources>

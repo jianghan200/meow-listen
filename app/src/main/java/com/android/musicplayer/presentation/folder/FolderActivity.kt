@@ -12,6 +12,7 @@ import com.android.musicplayer.presentation.playlist.PlaylistAdapter
 import com.android.player.BaseSongPlayerActivity
 import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.utils.NaturalNameComparator
 import com.android.musicplayer.utils.PlaylistPickerHelper
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -154,8 +155,13 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     genre = null
                 )
             }
+            ?.sortedWith { left, right ->
+                NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
+            }
             ?: emptyList()
-        songsAdapter?.songs = audioFiles
+        songsAdapter?.songs = audioFiles.map { song ->
+            song.copy(title = song.pathFileNameWithoutExtension())
+        }
         // Show empty state if no songs
         binding.contentFolder.songsEmptyText.visibility = if (audioFiles.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         binding.contentFolder.songsRecyclerView.visibility = if (audioFiles.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
@@ -165,6 +171,9 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             // Only show directories not starting with '.'
             ?.filter { it.isDirectory && !it.name.startsWith(".") }
             ?.map { it.path to it.name }
+            ?.sortedWith { left, right ->
+                NaturalNameComparator.compare(left.second, right.second)
+            }
             ?: emptyList()
         foldersAdapter?.folders = subfolders
         // Hide folders section entirely if no subfolders
@@ -208,13 +217,27 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     override fun playSong(song: Song, songs: ArrayList<Song>) {
+        val sortedSongs = ArrayList(
+            songs.sortedWith { left, right ->
+                NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
+            }
+        )
         SongPlayerActivity.start(
             this,
             song,
-            songs,
+            sortedSongs,
             SongPlayerActivity.QUEUE_SOURCE_FOLDER,
             currentFolderName.ifBlank { getString(R.string.song_player_queue_source_folder) }
         )
+    }
+
+    private fun Song.pathFileNameWithoutExtension(): String {
+        val fileName = try {
+            File(path).name
+        } catch (e: Exception) {
+            path
+        }
+        return fileName.substringBeforeLast('.')
     }
 
     override fun removeSongItem(song: Song) {
@@ -235,7 +258,10 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             R.id.action_add_all_to_playlist -> {
                 val songs = songsAdapter?.songs ?: emptyList()
                 if (songs.isNotEmpty()) {
-                    PlaylistPickerHelper.addSongsToPlaylistByGroup(this, this, playlistRepository, songs, currentFolderName)
+                    val sortedSongs = songs.sortedWith { left, right ->
+                        NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
+                    }
+                    PlaylistPickerHelper.addSongsToPlaylistByGroup(this, this, playlistRepository, sortedSongs, currentFolderName)
                 }
                 true
             }
@@ -373,6 +399,9 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
         }
         collectSongs(folder)
+        songs.sortWith { left, right ->
+            NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
+        }
 
         if (songs.isNotEmpty()) {
             PlaylistPickerHelper.addSongsToPlaylistByGroup(

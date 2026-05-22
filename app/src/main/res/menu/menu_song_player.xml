@@ -3,9 +3,9 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/action_song_player_settings"
-        android:icon="@drawable/ic_settings_24"
-        android:title="@string/settings_title"
+        android:id="@+id/action_song_player_info"
+        android:icon="@drawable/baseline_info_outline_24"
+        android:title="@string/song_detail"
         app:showAsAction="always" />
 
 </menu>

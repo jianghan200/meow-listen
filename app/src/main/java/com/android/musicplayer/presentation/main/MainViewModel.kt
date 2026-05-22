@@ -13,6 +13,7 @@ import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.DeleteSongUseCase
 import com.android.musicplayer.domain.usecase.GetSongsUseCase
+import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,7 +180,12 @@ class MainViewModel(
                 // Sort on background thread
                 val sortedFolders = withContext(Dispatchers.Default) {
                     // Sort: shortcuts first, then regular folders
-                    allFolders.sortedWith(compareBy({ !it.isShortcut }, { it.name }))
+                    allFolders.sortedWith(
+                        compareBy<MusicFolder> { !it.isShortcut }
+                            .thenComparator { left, right ->
+                                NaturalNameComparator.compare(left.name, right.name)
+                            }
+                    )
                 }
                 
                 android.util.Log.d("MainViewModel", "Setting folders.value with ${sortedFolders.size} folders")
