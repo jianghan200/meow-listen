@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.text.TextWatcher
 import android.view.View
 import android.widget.Toast
 import androidx.annotation.NonNull
@@ -18,8 +17,8 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityMainBinding
-import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
+import com.android.musicplayer.presentation.search.SearchActivity
 import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.player.BaseSongPlayerActivity
@@ -196,7 +195,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setSupportActionBar(binding.toolbar)
 
         binding.searchButton.setOnClickListener {
-            showSearchDialog()
+            SearchActivity.start(this)
         }
 
         binding.moreOptionsButton.setOnClickListener {
@@ -664,100 +663,6 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun removeSongItem(song: Song) {
         viewModel.removeSong(song)
-    }
-
-    private fun showSearchDialog() {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_search, null)
-        val searchEditText = dialogView.findViewById<android.widget.EditText>(R.id.search_edit_text)
-        val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.search_results_recycler_view)
-        val closeButton = dialogView.findViewById<android.widget.ImageButton>(R.id.search_close_button)
-        
-        val searchAdapter = SearchResultsAdapter { song ->
-            // Play the selected song
-            val allSongs = viewModel.songs.value ?: emptyList()
-            playSong(song, ArrayList(allSongs))
-        }
-        
-        resultsRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
-        resultsRecyclerView.adapter = searchAdapter
-        
-        // Perform search as user types
-        searchEditText.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: android.text.Editable?) {
-                val query = s?.toString()?.trim() ?: ""
-                if (query.isNotEmpty()) {
-                    val results = viewModel.searchSongs(query)
-                    searchAdapter.songs = results
-                } else {
-                    searchAdapter.songs = emptyList()
-                }
-            }
-        })
-        
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setView(dialogView)
-            .create()
-
-        closeButton.setOnClickListener {
-            dialog.dismiss()
-        }
-
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        searchEditText.requestFocus()
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-    }
-
-    inner class SearchResultsAdapter(
-        private val onSongClick: (Song) -> Unit
-    ) : androidx.recyclerview.widget.RecyclerView.Adapter<SearchResultsAdapter.SearchViewHolder>() {
-
-        var songs: List<Song> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
-
-        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): SearchViewHolder {
-            val binding = HolderSongBinding.inflate(
-                android.view.LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
-            return SearchViewHolder(binding)
-        }
-
-        override fun onBindViewHolder(holder: SearchViewHolder, position: Int) {
-            holder.bind(songs[position])
-        }
-
-        override fun getItemCount(): Int = songs.size
-
-        inner class SearchViewHolder(private val binding: HolderSongBinding) :
-            androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
-
-            fun bind(song: Song) {
-                binding.musicItemNameTextView.text = song.title ?: ""
-                binding.musicItemArtistTextView.text = song.artist ?: ""
-
-                song.albumArt?.let { nonNullImage ->
-                    binding.musicItemAvatarImageView.load(File(nonNullImage)) {
-                        placeholder(R.drawable.ic_launcher_cat_tile)
-                        error(R.drawable.ic_launcher_cat_tile)
-                    }
-                } ?: run {
-                    binding.musicItemAvatarImageView.setImageResource(
-                        R.drawable.ic_launcher_cat_tile
-                    )
-                }
-
-                binding.root.setOnClickListener {
-                    onSongClick(song)
-                }
-            }
-        }
     }
 
     private var pendingAutoScan = false

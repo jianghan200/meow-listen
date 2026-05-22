@@ -84,6 +84,13 @@
             android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
 
         <activity
+            android:name="com.android.musicplayer.presentation.search.SearchActivity"
+            android:exported="false"
+            android:label="@string/search"
+            android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
             android:launchMode="singleTop"
             android:name="com.android.musicplayer.presentation.songplayer.SongPlayerActivity"
             android:exported="true"
