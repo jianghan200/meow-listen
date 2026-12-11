@@ -396,16 +396,17 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         if (currentMediaItem != null) {
             val currentSong = Song(currentMediaItem)
             val allSongs = viewModel.songs.value ?: emptyList()
-            val songList = if (allSongs.any { it.id == currentSong.id }) {
-                allSongs
-            } else {
-                listOf(currentSong)
             // Ensure the current song is always in the queue list.
+            // When songs are switched via next/previous or queue selection,
+            // the new song may not be in allSongs yet.
+            val songList = ArrayList(allSongs)
+            if (songList.none { it.id == currentSong.id }) {
+                songList.add(currentSong)
             }
             SongPlayerActivity.start(
                 this,
                 currentSong,
-                ArrayList(songList),
+                songList,
                 SongPlayerActivity.QUEUE_SOURCE_ALL,
                 getString(R.string.song_player_queue_source_all)
             )
