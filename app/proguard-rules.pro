@@ -1,21 +1,70 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Project-specific R8/ProGuard rules for the release (obfuscated, minified) build.
+# Applied together with proguard-android-optimize.txt from AGP.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep source file / line info so release crash stack traces stay readable,
+# and apply the R8 mapping file when deobfuscating (see mapping/release/mapping.txt).
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# ---------------------------------------------------------------------------
+# Gson
+# ---------------------------------------------------------------------------
+# Song is (de)serialized with Gson by class name + field names, so its
+# constructors/fields must survive shrinking and obfuscation.
+-keep class com.android.musicplayer.data.model.Song { *; }
+-keepclassmembers class com.android.musicplayer.data.model.Song {
+    <fields>;
+}
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }
+-keepattributes Signature,*Annotation*,EnclosingMethod,InnerClasses
+-dontwarn com.google.gson.**
+-dontwarn sun.misc.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# ---------------------------------------------------------------------------
+# Room
+# ---------------------------------------------------------------------------
+# Room instantiates <Database>_Impl reflectively; keep database classes and
+# entity constructors used by generated code.
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keepclassmembers @androidx.room.Entity class * { <init>(); }
+-dontwarn androidx.room.paging.**
+
+# ---------------------------------------------------------------------------
+# Koin
+# ---------------------------------------------------------------------------
+# Koin resolves definitions by KClass; keep its internals stable.
+-keep class org.koin.** { *; }
+-dontwarn org.koin.**
+
+# ---------------------------------------------------------------------------
+# Parcelable / @Parcelize
+# ---------------------------------------------------------------------------
+# The framework reads Parcelable.Creator reflectively.
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final android.os.Parcelable$Creator *;
+}
+
+# ---------------------------------------------------------------------------
+# AndroidX Media3 / ExoPlayer
+# ---------------------------------------------------------------------------
+-dontwarn androidx.media3.**
+
+# ---------------------------------------------------------------------------
+# Coil / OkHttp / Okio
+# ---------------------------------------------------------------------------
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+
+# ---------------------------------------------------------------------------
+# Entry points referenced from the manifest (kept defensively for R8 full mode)
+# ---------------------------------------------------------------------------
+-keep class com.android.musicplayer.MainApplication { *; }
+-keep class com.android.player.service.SongPlayerService { *; }
+-keep class com.android.musicplayer.playback.ListeningProgressReceiver { *; }
+
+# The app targets API 23+ but still references some deprecated/optional classes.
+-dontwarn android.support.**
+-dontwarn androidx.**
