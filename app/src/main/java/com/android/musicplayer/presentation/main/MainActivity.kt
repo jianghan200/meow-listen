@@ -400,6 +400,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 allSongs
             } else {
                 listOf(currentSong)
+            // Ensure the current song is always in the queue list.
             }
             SongPlayerActivity.start(
                 this,
