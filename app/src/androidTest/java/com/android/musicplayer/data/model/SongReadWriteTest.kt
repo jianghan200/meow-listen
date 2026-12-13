@@ -25,7 +25,7 @@ class SongReadWriteTest {
 
     @Before
     fun createDb() {
-        val context = InstrumentationRegistry.getInstrumentation().context
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         db = Room.inMemoryDatabaseBuilder(
             context, AppDatabase::class.java).build()
         songDao = db.songDao
@@ -39,10 +39,8 @@ class SongReadWriteTest {
 
     @Test
     @Throws(Exception::class)
-    fun writeSongAndReadInList() {
-        val song = Song(3).apply {
-            title = "Boom"
-        }
+    fun writeSongAndReadInList() = kotlinx.coroutines.runBlocking {
+        val song = Song("3", "Boom", "Test", "/music/boom.mp3", null)
         songDao.insert(song)
         val byName = songDao.loadOneBySongTitle("Boom")
         assertThat(byName, equalTo(song))

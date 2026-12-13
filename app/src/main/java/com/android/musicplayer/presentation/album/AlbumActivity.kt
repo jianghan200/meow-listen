@@ -3,6 +3,7 @@ package com.android.musicplayer.presentation.album
 import android.content.Intent
 import android.os.Bundle
 import androidx.lifecycle.Observer
+import com.android.musicplayer.presentation.bindCollection
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Album
 import com.android.musicplayer.data.model.Song
@@ -45,7 +46,7 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
 
         album?.let {
-            supportActionBar?.title = it.name
+            supportActionBar?.title = if (it.name == "Unknown Album") getString(R.string.unknown_album) else it.name
             viewModel.loadSongsByAlbum(it.name)
         } ?: run {
             finish()
@@ -59,6 +60,7 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.songs.observe(this, Observer { songs ->
             adapter?.songs = songs
+            binding.contentAlbum.collection.bindCollection(songs, ::playSong)
         })
     }
 
@@ -77,7 +79,7 @@ class AlbumActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             song,
             songs,
             SongPlayerActivity.QUEUE_SOURCE_ALBUM,
-            album?.name
+            supportActionBar?.title?.toString()
         )
     }
 

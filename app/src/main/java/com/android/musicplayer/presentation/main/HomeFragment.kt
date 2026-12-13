@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
 import android.content.ContentResolver
 import android.content.Intent
 import android.os.Bundle
@@ -45,14 +46,11 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding?.homeHeroCard?.clipToOutline = true
 
         binding?.homeMostListenedEmpty?.apply {
             emptyStateTitle.setText(R.string.empty_home_most_title)
             emptyStateDesc.setText(R.string.empty_home_most_desc)
-        }
-        binding?.homeRecentlyPlayedEmpty?.apply {
-            emptyStateTitle.setText(R.string.empty_home_recent_title)
-            emptyStateDesc.setText(R.string.empty_home_recent_desc)
         }
 
         mostListenedAdapter = HomeSongsAdapter()
@@ -69,7 +67,14 @@ class HomeFragment : Fragment() {
             isNestedScrollingEnabled = false
         }
 
-        binding?.homeHeroPlay?.setOnClickListener { playHeroEntry() }
+        val host = activity as? MainActivity
+        binding?.homeHeroPlay?.setOnClickListener {
+            if (host?.viewModel?.songs?.value.isNullOrEmpty() &&
+                host?.viewModel?.recentlyPlayedSongs?.value.isNullOrEmpty()
+            ) host?.openFolderPickerForAutoScan() else playHeroEntry()
+        }
+        binding?.homeShuffle?.setOnClickListener { host?.shuffleAllSongs() }
+        host?.viewModel?.songs?.observe(viewLifecycleOwner) { updateHeroButton() }
 
         binding?.homeTotalListeningCard?.setOnClickListener {
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
@@ -78,7 +83,6 @@ class HomeFragment : Fragment() {
         binding?.homeTopFolderCard?.setOnClickListener { openTopFolder() }
 
         binding?.homeMostListenedMore?.setOnClickListener {
-            // 「最多收听」的落地页是听歌记录，标签已与落地页对齐
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
 
@@ -86,6 +90,14 @@ class HomeFragment : Fragment() {
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
 
+        binding?.apply {
+            homeCat.startAnimation(android.view.animation.AnimationUtils.loadAnimation(requireContext(), R.anim.cover_enter))
+            homeCat.setOnClickListener {
+                it.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                it.startAnimation(android.view.animation.AnimationUtils.loadAnimation(requireContext(), R.anim.cat_beat))
+                homeNote.startAnimation(android.view.animation.AnimationUtils.loadAnimation(requireContext(), R.anim.note_rise))
+            }
+        }
         loadData()
     }
 
@@ -101,7 +113,9 @@ class HomeFragment : Fragment() {
     }
 
     fun updateRecentlyPlayed(songs: List<Song>) {
-        binding?.homeRecentlyPlayedEmpty?.root?.isVisible = songs.isEmpty()
+        binding?.homeRecentHeader?.isVisible = songs.isNotEmpty()
+        binding?.homeRecentlyPlayedRecyclerView?.isVisible = songs.isNotEmpty()
+        updateHeroButton()
         recentlyPlayedAdapter?.submitList(songs)
     }
 
@@ -109,7 +123,7 @@ class HomeFragment : Fragment() {
         val level = ListeningTimeFormatter.levelFor(totalMillis)
         binding?.homeLevelChip?.text = getString(R.string.home_growth_level, level)
         binding?.homeTotalTime?.text = ListeningTimeFormatter.format(totalMillis)
-        binding?.homeTopFolder?.text = topFolderName ?: getString(R.string.home_folder_placeholder)
+        binding?.homeTopFolder?.text = topFolderName ?: getString(R.string.pick_home_folder)
     }
 
     private fun loadData() {
@@ -123,16 +137,18 @@ class HomeFragment : Fragment() {
         updateHeroButton()
     }
 
-    /** Hero 主按钮：有听歌记录就先「继续听」，否则随机「随便听听」，一首歌都没有就不显示。 */
     private fun updateHeroButton() {
         val mainActivity = activity as? MainActivity ?: return
         val button = binding?.homeHeroPlay ?: return
         val hasRecent = !mainActivity.viewModel.recentlyPlayedSongs.value.isNullOrEmpty()
         val hasSongs = !mainActivity.viewModel.songs.value.isNullOrEmpty()
-        button.isVisible = hasRecent || hasSongs
-        button.setText(
-            if (hasRecent) R.string.home_hero_cta_continue else R.string.home_hero_cta_shuffle
-        )
+        binding?.homeShuffle?.isVisible = hasRecent && hasSongs
+        button.setIconResource(if (hasRecent || hasSongs) R.drawable.baseline_play_arrow_24 else R.drawable.ic_add_white_vector)
+        button.setText(when {
+            hasRecent -> R.string.home_hero_cta_continue
+            hasSongs -> R.string.home_hero_cta_shuffle
+            else -> R.string.home_add
+        })
     }
 
     private fun playHeroEntry() {
@@ -221,6 +237,7 @@ class HomeFragment : Fragment() {
                 parent,
                 false
             )
+            (itemBinding.root.layoutParams as RecyclerView.LayoutParams).setMargins(0, 0, 0, 0)
             return SongViewHolder(itemBinding)
         }
 
@@ -240,13 +257,13 @@ class HomeFragment : Fragment() {
                 itemBinding.musicItemNameTextView.text = song.title ?: ""
                 itemBinding.musicItemArtistTextView.text = song.artist ?: ""
 
-                itemBinding.musicItemAvatarImageView.setImageResource(R.drawable.ic_meow_cat)
+                val cover = itemBinding.musicItemAvatarImageView.bindCover(song.title)
 
                 if (!song.albumArt.isNullOrEmpty()) {
                     val nonNullAlbumArt: String = song.albumArt ?: ""
                     itemBinding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
-                        placeholder(R.drawable.ic_meow_cat)
-                        error(R.drawable.ic_meow_cat)
+                        placeholder(cover)
+                        error(cover)
                     }
                 } else {
                     val contentResolver: ContentResolver? = itemView.context.contentResolver
@@ -254,8 +271,8 @@ class HomeFragment : Fragment() {
                         // 用 ViewHolder 记住的 id 比对，避免 RecyclerView 复用导致封面串行
                         if (boundSongId == loadedSong.id && !albumArtPath.isNullOrEmpty()) {
                             itemBinding.musicItemAvatarImageView.load(File(albumArtPath)) {
-                                placeholder(R.drawable.ic_meow_cat)
-                                error(R.drawable.ic_meow_cat)
+                                placeholder(cover)
+                                error(cover)
                             }
                         }
                     }

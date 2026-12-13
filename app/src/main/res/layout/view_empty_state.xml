@@ -16,11 +16,11 @@
 
     <ImageView
         android:id="@+id/empty_state_icon"
-        android:layout_width="96dp"
-        android:layout_height="96dp"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
-        android:src="@drawable/ic_meow_headphones" />
+        android:src="@drawable/meow_song_placeholder" />
 
     <TextView
         android:id="@+id/empty_state_title"

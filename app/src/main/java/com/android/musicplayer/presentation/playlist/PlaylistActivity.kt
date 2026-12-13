@@ -2,6 +2,7 @@ package com.android.musicplayer.presentation.playlist
 
 import android.Manifest
 import android.content.Intent
+import com.android.musicplayer.presentation.bindCollection
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -48,6 +49,10 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             moreButtonClickListener = { song -> removeSongItem(song) }
         }
         binding.contentMain.playlistRecyclerView.adapter = adapter
+        binding.contentMain.playlistEmpty.apply {
+            emptyStateTitle.setText(R.string.playlist_empty_title)
+            emptyStateDesc.setText(R.string.playlist_empty_message)
+        }
 
         binding.fab.setOnClickListener { view ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -63,6 +68,8 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.playlistData.observe(this, {
             adapter?.songs = it
+            binding.contentMain.collection.bindCollection(it.orEmpty(), ::playSong)
+            binding.contentMain.playlistEmpty.root.visibility = if (it.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         })
     }
 

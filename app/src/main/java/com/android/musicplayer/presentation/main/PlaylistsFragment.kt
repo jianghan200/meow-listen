@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
@@ -66,7 +67,7 @@ class PlaylistsFragment : BaseTabFragment() {
                     requireContext().getString(R.string.empty_playlist_subtitle)
                 }
 
-                binding.playlistIcon.setImageResource(R.drawable.ic_meow_cat)
+                binding.playlistIcon.bindCover(playlist.name)
 
                 binding.root.setOnClickListener {
                     PlaylistDetailActivity.start(requireContext(), playlist)

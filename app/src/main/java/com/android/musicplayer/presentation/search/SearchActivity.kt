@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.search
 
+import com.android.musicplayer.presentation.bindCover
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -185,13 +186,12 @@ class SearchActivity : BaseSongPlayerActivity() {
                 binding.musicItemArtistTextView.text = song.artist.orEmpty()
                 binding.songMore.visibility = View.GONE
 
+                val cover = binding.musicItemAvatarImageView.bindCover(song.title)
                 if (!song.albumArt.isNullOrEmpty()) {
                     binding.musicItemAvatarImageView.load(File(song.albumArt ?: "")) {
-                        placeholder(R.drawable.ic_launcher_cat_tile)
-                        error(R.drawable.ic_launcher_cat_tile)
+                        placeholder(cover)
+                        error(cover)
                     }
-                } else {
-                    binding.musicItemAvatarImageView.setImageResource(R.drawable.ic_launcher_cat_tile)
                 }
 
                 binding.root.setOnClickListener {

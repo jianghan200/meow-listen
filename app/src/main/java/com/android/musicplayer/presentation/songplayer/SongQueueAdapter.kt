@@ -63,7 +63,7 @@ class SongQueueAdapter(
             val isPlayed = currentIndex != -1 && position < currentIndex
 
             val titleColorRes = when {
-                isCurrent -> R.color.colorPrimary
+                isCurrent -> R.color.colorTextAccent
                 isPlayed -> R.color.song_player_queue_item_past_text
                 else -> R.color.colorTextPrimary
             }
@@ -83,7 +83,7 @@ class SongQueueAdapter(
             binding.songQueueItemTitleTextView.text =
                 song.title ?: context.getString(R.string.unknown_song)
 
-            val subtitleParts = listOfNotNull(song.artist, song.album).filter { it.isNotBlank() }
+            val subtitleParts = listOfNotNull(song.artist, song.album).filter { it.isNotBlank() }.distinct()
             binding.songQueueItemSubtitleTextView.text = if (subtitleParts.isNotEmpty()) {
                 subtitleParts.joinToString(" • ")
             } else {
@@ -103,7 +103,7 @@ class SongQueueAdapter(
             )
             binding.songQueueItemCurrentIndicator.alpha = if (isCurrent) 1f else 0f
 
-            binding.root.alpha = if (isPlayed) 0.6f else 1f
+            binding.root.isSelected = isCurrent
 
             binding.root.setOnClickListener {
                 onSongClick(song)

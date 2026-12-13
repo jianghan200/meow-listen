@@ -1,11 +1,11 @@
 <resources>
     <!-- ==================== 圆角（design.md 档位，18dp 不再使用） ==================== -->
-    <dimen name="radius_hero">20dp</dimen>
-    <dimen name="radius_card">20dp</dimen>
+    <dimen name="radius_hero">28dp</dimen>
+    <dimen name="radius_card">22dp</dimen>
     <dimen name="radius_card_list">16dp</dimen>
     <dimen name="radius_thumb">14dp</dimen>
-    <dimen name="radius_button">14dp</dimen>
-    <dimen name="radius_dialog">20dp</dimen>
+    <dimen name="radius_button">24dp</dimen>
+    <dimen name="radius_dialog">26dp</dimen>
     <dimen name="radius_sheet">28dp</dimen>
     <dimen name="radius_icon_box">14dp</dimen>
     <dimen name="radius_chip">999dp</dimen>
@@ -21,7 +21,7 @@
     <dimen name="fab_margin">16dp</dimen>
 
     <!-- 页面左右安全边距 -->
-    <dimen name="screen_gutter">20dp</dimen>
+    <dimen name="screen_gutter">18dp</dimen>
 
     <!-- 列表项 -->
     <dimen name="row_min_height">72dp</dimen>
@@ -56,25 +56,25 @@
     <dimen name="button">14sp</dimen>
 
     <!-- Song player -->
-    <dimen name="song_player_horizontal_padding">24dp</dimen>
+    <dimen name="song_player_horizontal_padding">18dp</dimen>
     <dimen name="song_player_content_vertical_padding">24dp</dimen>
     <dimen name="song_player_content_bottom_padding">0dp</dimen>
-    <dimen name="song_player_artwork_top_margin">24dp</dimen>
+    <dimen name="song_player_artwork_top_margin">12dp</dimen>
     <dimen name="song_player_artwork_corner_radius">20dp</dimen>
-    <dimen name="song_player_title_margin_top">24dp</dimen>
-    <dimen name="song_player_seekbar_margin_top">20dp</dimen>
+    <dimen name="song_player_title_margin_top">16dp</dimen>
+    <dimen name="song_player_seekbar_margin_top">12dp</dimen>
     <dimen name="song_player_controls_margin_top">0dp</dimen>
     <dimen name="song_player_control_button_size">48dp</dimen>
     <dimen name="song_player_control_button_padding">8dp</dimen>
-    <dimen name="song_player_toggle_size">48dp</dimen>
-    <dimen name="song_player_control_spacing">12dp</dimen>
-    <dimen name="song_player_control_spacing_large">24dp</dimen>
+    <dimen name="song_player_toggle_size">68dp</dimen>
+    <dimen name="song_player_control_spacing">4dp</dimen>
+    <dimen name="song_player_control_spacing_large">10dp</dimen>
     <dimen name="song_player_queue_corner_radius">28dp</dimen>
-    <dimen name="song_player_queue_peek_height">96dp</dimen>
+    <dimen name="song_player_queue_peek_height">78dp</dimen>
     <dimen name="song_player_queue_header_padding">0dp</dimen>
     <dimen name="song_player_queue_bottom_padding">12dp</dimen>
     <dimen name="song_player_queue_header_margin_top">16dp</dimen>
-    <dimen name="song_player_queue_list_margin_top">12dp</dimen>
+    <dimen name="song_player_queue_list_margin_top">24dp</dimen>
     <dimen name="song_player_queue_list_padding_bottom">48dp</dimen>
     <dimen name="song_player_label_text">12sp</dimen>
     <dimen name="song_player_badge_text">12sp</dimen>

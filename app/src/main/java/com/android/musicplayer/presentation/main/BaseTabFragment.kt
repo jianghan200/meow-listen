@@ -53,6 +53,13 @@ abstract class BaseTabFragment : Fragment() {
         val (titleRes, descRes) = emptyStateText()
         emptyView.findViewById<TextView>(R.id.empty_state_title).setText(titleRes)
         emptyView.findViewById<TextView>(R.id.empty_state_desc).setText(descRes)
+        if (this is SongsFragment) {
+            emptyView.findViewById<TextView>(R.id.empty_state_action).apply {
+                isVisible = true
+                setText(R.string.main_add_folder)
+                setOnClickListener { (activity as? MainActivity)?.openFolderPickerForAutoScan() }
+            }
+        }
         root.addView(
             emptyView,
             FrameLayout.LayoutParams(

@@ -10,14 +10,34 @@
         android:id="@+id/library_tabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/transparent"
-        app:tabIndicatorColor="@color/nav_selected"
-        app:tabIndicatorFullWidth="false"
-        app:tabIndicatorHeight="3dp"
+        android:layout_marginStart="@dimen/screen_gutter"
+        android:layout_marginEnd="@dimen/screen_gutter"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_meow_card"
+        app:tabPaddingStart="0dp"
+        app:tabPaddingEnd="0dp"
+        app:tabIndicator="@drawable/bg_tab"
+        app:tabIndicatorGravity="center"
+        app:tabIndicatorColor="@color/nav_indicator"
+        app:tabIndicatorFullWidth="true"
+        app:tabIndicatorHeight="40dp"
         app:tabMode="fixed"
         app:tabRippleColor="@android:color/transparent"
         app:tabSelectedTextColor="@color/nav_selected"
         app:tabTextColor="@color/nav_unselected" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/create_playlist"
+        style="@style/MeowButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginEnd="@dimen/screen_gutter"
+        android:text="@string/main_create_playlist"
+        android:visibility="gone"
+        app:icon="@drawable/ic_add_white_vector"
+        app:iconSize="18dp" />
 
     <FrameLayout
         android:id="@+id/library_container"

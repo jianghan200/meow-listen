@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -78,7 +79,9 @@ class ArtistsFragment : BaseTabFragment() {
 
             fun bind(artist: Artist) {
                 boundArtistName = artist.name
-                binding.artistName.text = artist.name
+                binding.artistName.text = if (artist.name == "Unknown Artist") {
+                    itemView.context.getString(R.string.unknown_artist)
+                } else artist.name
 
                 val subtitle = when {
                     artist.albumCount > 0 && artist.songCount > 0 -> {
@@ -105,13 +108,13 @@ class ArtistsFragment : BaseTabFragment() {
                 binding.artistSubtitle.text = subtitle
 
                 // 先显示缺省猫咪封面
-                binding.artistIcon.setImageResource(R.drawable.ic_meow_cat)
+                val cover = binding.artistIcon.bindCover(artist.name)
 
                 // 如果有已存在的封面，直接显示
                 if (!artist.albumArt.isNullOrEmpty()) {
                     binding.artistIcon.load(File(artist.albumArt)) {
-                        placeholder(R.drawable.ic_meow_cat)
-                        error(R.drawable.ic_meow_cat)
+                        placeholder(cover)
+                        error(cover)
                     }
                 } else {
                     // 异步加载艺术家封面：获取该艺术家的第一首歌曲并加载其封面
@@ -125,8 +128,8 @@ class ArtistsFragment : BaseTabFragment() {
                             // 用 ViewHolder 记住的艺术家名比对，避免 RecyclerView 复用导致封面串行
                             if (boundArtistName == artist.name && !albumArtPath.isNullOrEmpty()) {
                                 binding.artistIcon.load(File(albumArtPath)) {
-                                    placeholder(R.drawable.ic_meow_cat)
-                                    error(R.drawable.ic_meow_cat)
+                                    placeholder(cover)
+                                    error(cover)
                                 }
                             }
                         }

@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -41,6 +42,7 @@ class GrowthFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding?.growthScene?.clipToOutline = true
         binding?.growthFolderStatsEmpty?.apply {
             emptyStateTitle.setText(R.string.empty_growth_title)
             emptyStateDesc.setText(R.string.empty_growth_desc)
@@ -84,9 +86,13 @@ class GrowthFragment : Fragment() {
                 R.string.growth_total,
                 ListeningTimeFormatter.format(totalMillis)
             )
-            binding?.growthNextLevelText?.text = getString(
+            val remaining = ListeningTimeFormatter.millisUntilNextLevel(totalMillis)
+            val levelDuration = 60L * 60_000L
+            val progress = if (level >= 99) 1000 else ((levelDuration - remaining) * 1000 / levelDuration).toInt()
+            binding?.growthProgress?.setProgress(progress, true)
+            binding?.growthNextLevelText?.text = if (level >= 99) getString(R.string.growth_max) else getString(
                 R.string.growth_next_level,
-                ListeningTimeFormatter.format(ListeningTimeFormatter.millisUntilNextLevel(totalMillis))
+                ListeningTimeFormatter.format(((remaining + 59_999L) / 60_000L) * 60_000L)
             )
             binding?.growthFolderStatsEmpty?.root?.isVisible = folders.isEmpty()
             adapter?.submitList(folders)
@@ -121,6 +127,7 @@ class GrowthFragment : Fragment() {
         ) : RecyclerView.ViewHolder(binding.root) {
 
             fun bind(item: FolderListeningStat) {
+                binding.folderStatIcon.bindCover(item.folderName, folder = true)
                 binding.folderStatName.text = item.folderName
                     ?: itemView.context.getString(R.string.home_folder_placeholder)
                 binding.folderStatCount.text = itemView.context.getString(

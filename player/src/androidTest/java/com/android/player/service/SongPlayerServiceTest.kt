@@ -57,7 +57,9 @@ class SongPlayerServiceTest {
     @Test
     @Throws(Exception::class)
     fun testOnDestroy() {
-        service.onDestroy()
-        assert(service.mCallback == null) // Verify that the service is destroyed.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.onDestroy()
+            org.junit.Assert.assertNull(service.mCallback)
+        }
     }
 }

@@ -1,9 +1,10 @@
 package com.android.musicplayer.presentation.playlist
 
 import android.content.Intent
+import com.android.musicplayer.presentation.bindCollection
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import com.android.musicplayer.presentation.bindCover
 import coil.load
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Playlist
@@ -55,9 +56,11 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             onSongLongClick = { song -> showSongActions(song) }
             moreButtonClickListener = { song -> showSongActions(song) }
         }
-        // content_main 默认是两列网格，歌曲列表需要单列线性布局
-        binding.contentMain.playlistRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.contentMain.playlistRecyclerView.adapter = adapter
+        binding.contentMain.playlistEmpty.apply {
+            emptyStateTitle.setText(R.string.playlist_empty_title)
+            emptyStateDesc.setText(R.string.playlist_empty_message)
+        }
         loadPlaylistSongs(openedPlaylist.id)
 
         binding.fab.setOnClickListener {
@@ -70,6 +73,8 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
         lifecycleScope.launch {
             val songs = playlistRepository.getSongsForPlaylist(playlistId)
             adapter?.songs = songs
+            binding.contentMain.collection.bindCollection(songs.orEmpty(), ::playSong)
+            binding.contentMain.playlistEmpty.root.visibility = if (songs.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         }
     }
 
@@ -102,7 +107,12 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_subtitle)
                 .text = getString(com.android.musicplayer.R.string.playlist_add_songs_subtitle)
             
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity)
+                .setView(dialogView)
+                .create()
+
             val searchAdapter = AddSongAdapter { song ->
+                dialog.dismiss()
                 // Add song to playlist
                 playlist?.let { playlist ->
                     lifecycleScope.launch {
@@ -140,10 +150,6 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 }
             })
             
-            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity)
-                .setView(dialogView)
-                .create()
-
             closeButton.setOnClickListener {
                 dialog.dismiss()
             }
@@ -171,6 +177,7 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 parent,
                 false
             )
+            (binding.root.layoutParams as androidx.recyclerview.widget.RecyclerView.LayoutParams).setMargins(0, 0, 0, 0)
             return SongViewHolder(binding)
         }
         
@@ -187,17 +194,19 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 binding.musicItemNameTextView.text = song.title ?: ""
                 binding.musicItemArtistTextView.text = song.artist ?: ""
                 
-                song.albumArt?.let { nonNullImage ->
-                    binding.musicItemAvatarImageView.load(java.io.File(nonNullImage)) {
-                        placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
+                val cover = binding.musicItemAvatarImageView.bindCover(song.title)
+                song.albumArt?.let { path ->
+                    binding.musicItemAvatarImageView.load(File(path)) {
+                        placeholder(cover)
+                        error(cover)
                     }
-                } ?: run {
-                    binding.musicItemAvatarImageView.setImageResource(
-                        com.android.musicplayer.R.drawable.placeholder
-                    )
                 }
-                
+                binding.songMore.apply {
+                    setImageResource(R.drawable.ic_add_white_vector)
+                    contentDescription = context.getString(R.string.playlist_add_songs_title)
+                    setOnClickListener { onSongClick(song) }
+                }
+
                 binding.root.setOnClickListener {
                     onSongClick(song)
                 }

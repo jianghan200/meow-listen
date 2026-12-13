@@ -3,13 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/mini_player_container"
     android:layout_width="match_parent"
-    android:layout_height="72dp"
+    android:minHeight="76dp"
+    android:layout_height="wrap_content"
     android:background="@drawable/bg_mini_player_meow"
     android:paddingStart="12dp"
     android:paddingTop="8dp"
     android:paddingEnd="12dp"
     android:paddingBottom="8dp"
-    android:elevation="8dp"
+    android:elevation="2dp"
     android:visibility="gone"
     android:clickable="true"
     android:focusable="true">
@@ -30,8 +31,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
-            android:contentDescription="Album Art"
-            android:src="@drawable/ic_launcher_cat_tile" />
+            android:contentDescription="@string/main_mini_art"
+            android:src="@drawable/ic_meow_moon"
+            android:background="@color/player_gradient_center" />
     </androidx.cardview.widget.CardView>
 
     <!-- Song Info Container -->
@@ -85,22 +87,24 @@
 
         <ImageButton
             android:id="@+id/mini_player_play_pause"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:stateListAnimator="@animator/meow_press"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_play_arrow_24"
             app:tint="@color/iconColor"
-            android:contentDescription="Play/Pause"
+            android:contentDescription="@string/control_toggle"
             android:padding="8dp" />
 
         <ImageButton
             android:id="@+id/mini_player_next"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:stateListAnimator="@animator/meow_press"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/baseline_skip_next_24"
             app:tint="@color/iconColor"
-            android:contentDescription="Next"
+            android:contentDescription="@string/control_next"
             android:padding="8dp" />
     </LinearLayout>
 
@@ -109,7 +113,8 @@
         android:id="@+id/mini_player_progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="0dp"
-        android:layout_height="2dp"
+        android:layout_height="3dp"
+        android:progressDrawable="@drawable/listening_progress"
         android:progressTint="@color/progressBarColor"
         android:progressBackgroundTint="@color/progressBarBackground"
         android:max="100"

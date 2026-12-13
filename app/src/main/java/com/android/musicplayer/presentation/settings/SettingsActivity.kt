@@ -134,6 +134,19 @@ class SettingsActivity : AppCompatActivity() {
     // =====================================================================
 
     private fun bindRows() {
+        listOf(
+            binding.rowFolders.rowIcon to R.color.peach,
+            binding.rowSync.rowIcon to R.color.mint,
+            binding.rowSleep.rowIcon to R.color.lilac,
+            binding.rowListening.rowIcon to R.color.sky,
+            binding.rowParentalLock.rowIcon to R.color.surface_tint_cream,
+            binding.rowNoisyPause.rowIcon to R.color.peach,
+            binding.rowResumePosition.rowIcon to R.color.mint,
+            binding.rowPrune.rowIcon to R.color.destructive_container,
+            binding.rowAbout.rowIcon to R.color.sky
+        ).forEach { (icon, color) ->
+            icon.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(color))
+        }
         binding.rowFolders.rowIcon.setImageResource(R.drawable.ic_settings_library)
         binding.rowFolders.rowTitle.setText(R.string.settings_folders)
         binding.rowFolders.root.setOnClickListener {

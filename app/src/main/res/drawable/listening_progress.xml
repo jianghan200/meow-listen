@@ -1,0 +1,13 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape><corners android:radius="8dp"/><solid android:color="@color/progressBarBackground"/></shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%">
+            <shape>
+                <corners android:radius="8dp"/>
+                <gradient android:startColor="@color/colorPrimary" android:endColor="@color/colorAccent"/>
+            </shape>
+        </scale>
+    </item>
+</layer-list>

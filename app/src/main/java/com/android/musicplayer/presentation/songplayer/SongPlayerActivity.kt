@@ -44,6 +44,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     private var queueBottomSheetBehavior: BottomSheetBehavior<MaterialCardView>? = null
     private var queueSource: String = QUEUE_SOURCE_ALL
     private var queueName: String? = null
+    private var displayedSongId: String? = null
     private var downRawX = 0f
     private var downRawY = 0f
     private val playlistRepository: PlaylistRepository by inject()
@@ -152,10 +153,10 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             })
 
             songPositionTextData.observe(this@SongPlayerActivity,
-                { t -> binding.songPlayerPassedTimeTextView.text = t })
+                { t -> if (!binding.songPlayerProgressSeekBar.isPressed) binding.songPlayerPassedTimeTextView.text = t })
 
             songPositionData.observe(this@SongPlayerActivity, {
-                binding.songPlayerProgressSeekBar.progress = it.toInt()
+                if (!binding.songPlayerProgressSeekBar.isPressed) binding.songPlayerProgressSeekBar.progress = it.toInt()
             })
 
             repeatModeData.observe(this@SongPlayerActivity, { mode ->
@@ -177,7 +178,10 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             })
 
             isPlayingData.observe(this@SongPlayerActivity, {
-                binding.songPlayerToggleImageView.setImageResource(if (it) R.drawable.ic_pause_vector else R.drawable.ic_play_vector)
+                binding.songPlayerToggleImageView.setImageResource(
+                    if (it) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_24
+                )
+                binding.stars.setPlaying(it)
             })
 
             mediaItemData.observe(this@SongPlayerActivity, {
@@ -185,45 +189,46 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             })
         }
 
+        val threshold = 56 * resources.displayMetrics.density
+        val artwork = binding.songPlayerArtworkCard
         binding.songPlayerContainer.setOnTouchListener { _, event ->
-            when (event.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
+            if (queueBottomSheetBehavior?.state != BottomSheetBehavior.STATE_COLLAPSED) {
+                return@setOnTouchListener false
+            }
+            val dx = event.rawX - downRawX
+            val dy = event.rawY - downRawY
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    artwork.animate().cancel()
                     downRawX = event.rawX
                     downRawY = event.rawY
-                    true
                 }
-                android.view.MotionEvent.ACTION_UP -> {
-                    // Skip gestures if queue sheet is not fully collapsed
-                    if (queueBottomSheetBehavior?.state != BottomSheetBehavior.STATE_COLLAPSED) {
-                        return@setOnTouchListener false
-                    }
-
-                    val diffX = event.rawX - downRawX
-                    val diffY = event.rawY - downRawY
-
-                    // Swipe down to shrink to mini player
-                    if (abs(diffY) > 80 && diffY > 0 && abs(diffY) > abs(diffX) * 1.5f) {
-                        finishWithSlideDown()
-                        return@setOnTouchListener true
-                    }
-
-                    // Left/right swipes
-                    if (abs(diffX) > 80 && abs(diffX) > abs(diffY) * 1.5f) {
-                        if ((mSongList?.size ?: 0) > 1) {
-                            if (diffX > 0) previous() else next()
+                MotionEvent.ACTION_MOVE -> {
+                    artwork.translationX = dx * 0.28f
+                    artwork.translationY = dy.coerceAtLeast(0f) * 0.32f
+                    artwork.rotation = dx / artwork.width.coerceAtLeast(1) * 6
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    artwork.animate().translationX(0f).translationY(0f).rotation(0f)
+                        .setDuration(260).setInterpolator(android.view.animation.OvershootInterpolator(0.65f)).start()
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        if (dy > threshold && dy > abs(dx) * 1.5f) {
+                            finishWithSlideDown()
+                        } else if (abs(dx) > threshold && abs(dx) > abs(dy) * 1.5f && (mSongList?.size ?: 0) > 1) {
+                            if (dx > 0) previous() else next()
                         }
-                        return@setOnTouchListener true
                     }
-                    false
                 }
-                else -> false
             }
+            true
         }
 
         binding.songPlayerProgressSeekBar.setOnSeekBarChangeListener(object :
             SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(p0: SeekBar?, p1: Int, p2: Boolean) {
-                if (p2) seekTo(p1.toLong())
+                if (p2 && p0?.isPressed == true) {
+                    binding.songPlayerPassedTimeTextView.text = android.text.format.DateUtils.formatElapsedTime(p1 / 1000L)
+                } else if (p2) seekTo(p1.toLong())
             }
 
             override fun onStartTrackingTouch(p0: SeekBar?) {
@@ -231,7 +236,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             }
 
             override fun onStopTrackingTouch(p0: SeekBar?) {
-                //Nothing to do here
+                p0?.let { seekTo(it.progress.toLong()) }
             }
 
         })
@@ -257,6 +262,16 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        binding.stars.setPlaying(songPlayerViewModel.isPlayingData.value == true)
+    }
+
+    override fun onStop() {
+        binding.stars.setPlaying(false)
+        super.onStop()
+    }
+
     private fun setupQueueUi() {
         queueAdapter = SongQueueAdapter { song ->
             setData(song)
@@ -270,6 +285,21 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
 
         queueBottomSheetBehavior = BottomSheetBehavior.from(binding.songPlayerQueueBottomSheet).apply {
+            addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+                override fun onSlide(bottomSheet: View, slideOffset: Float) {
+                    val progress = slideOffset.coerceIn(0f, 1f)
+                    binding.songPlayerContent.apply {
+                        scaleX = 1f - 0.06f * progress
+                        scaleY = scaleX
+                        alpha = 1f - 0.72f * progress
+                    }
+                }
+
+                override fun onStateChanged(bottomSheet: View, newState: Int) {
+                    binding.stars.setPlaying(newState != BottomSheetBehavior.STATE_EXPANDED &&
+                        songPlayerViewModel.isPlayingData.value == true)
+                }
+            })
             isFitToContents = true
             skipCollapsed = false
             state = BottomSheetBehavior.STATE_COLLAPSED
@@ -349,6 +379,12 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     }
 
     private fun loadInitialData(aSong: Song) {
+        mSong = mSongList?.firstOrNull { it.id == aSong.id } ?: aSong
+        if (displayedSongId != aSong.id) {
+            displayedSongId = aSong.id
+            binding.songPlayerImageView.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, R.anim.cover_enter))
+            binding.songPlayerTitleTextView.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, R.anim.tab_enter))
+        }
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
 
@@ -360,7 +396,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         // 如果有已存在的封面，直接显示
         if (!aSong.albumArt.isNullOrEmpty()) {
             val nonNullAlbumArt: String = aSong.albumArt ?: ""
-                binding.songPlayerImageView.load(File(nonNullAlbumArt)) {
+            binding.songPlayerImageView.load(File(nonNullAlbumArt)) {
+                crossfade(true)
                 placeholder(R.drawable.ic_meow_moon)
                 CachePolicy.ENABLED
                 error(R.drawable.ic_meow_moon)
@@ -370,9 +407,10 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             val contentResolver: ContentResolver? = contentResolver
             AlbumArtLoader.loadAlbumArtAsync(aSong, contentResolver) { song, albumArtPath ->
                 // 确保还是当前播放的歌曲（防止切换歌曲后异步回调）
-                if (song.id == aSong.id) {
+                if (song.id == displayedSongId && !isDestroyed) {
                     if (!albumArtPath.isNullOrEmpty()) {
                         binding.songPlayerImageView.load(File(albumArtPath)) {
+                            crossfade(true)
                             placeholder(R.drawable.ic_meow_moon)
                             CachePolicy.ENABLED
                             error(R.drawable.ic_meow_moon)
@@ -387,7 +425,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun finishWithSlideDown() {
         finish()
-        overridePendingTransition(R.anim.slide_up, R.anim.slide_down)
+        overridePendingTransition(R.anim.no_animation, R.anim.slide_down)
     }
 
     companion object {
@@ -468,6 +506,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     }
 
     private fun updateFavoriteIcon() {
+        binding.songPlayerFavoriteImageView.setColorFilter(getColor(if (isFavorite) R.color.meowPink else R.color.text_on_media))
         binding.songPlayerFavoriteImageView.setImageResource(
             if (isFavorite) R.drawable.ic_heart_24 else R.drawable.ic_heart_outline_24
         )
@@ -480,7 +519,9 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 if (favoritePlaylistId == -1L) {
                     favoritePlaylistId = playlistRepository.getOrCreatePlaylist("喜欢")
                 }
-                isFavorite = playlistRepository.isSongInPlaylist(favoritePlaylistId, song.id)
+                val selected = playlistRepository.isSongInPlaylist(favoritePlaylistId, song.id)
+                if (mSong?.id != song.id) return@launch
+                isFavorite = selected
                 updateFavoriteIcon()
             } catch (_: Exception) {}
         }

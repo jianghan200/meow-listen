@@ -18,7 +18,6 @@
 .idea/modules.xml
 
 # AndroidStudio Patch
-!/gradle/wrapper/gradle-wrapper.jar
 gen-external-apklibs
 output.json
 
@@ -61,6 +60,7 @@ out/
 
 # Package Files
 *.jar
+!/gradle/wrapper/gradle-wrapper.jar
 *.nar
 *.zip
 *.tar.gz

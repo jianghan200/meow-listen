@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -83,14 +84,14 @@ class SongsFragment : BaseTabFragment() {
                 binding.musicItemArtistTextView.text = song.artist ?: ""
 
                 // 先显示占位符
-                binding.musicItemAvatarImageView.setImageResource(R.drawable.ic_meow_cat)
+                val cover = binding.musicItemAvatarImageView.bindCover(song.title)
 
                 // 如果有已存在的封面，直接显示
                 if (!song.albumArt.isNullOrEmpty()) {
                     val nonNullAlbumArt: String = song.albumArt ?: ""
                     binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
-                        placeholder(R.drawable.ic_meow_cat)
-                        error(R.drawable.ic_meow_cat)
+                        placeholder(cover)
+                        error(cover)
                     }
                 } else {
                     // 异步加载专辑封面（只加载可见项）
@@ -99,8 +100,8 @@ class SongsFragment : BaseTabFragment() {
                         // 用 ViewHolder 记住的 id 比对，避免 RecyclerView 复用导致封面串行
                         if (boundSongId == loadedSong.id && !albumArtPath.isNullOrEmpty()) {
                             binding.musicItemAvatarImageView.load(File(albumArtPath)) {
-                                placeholder(R.drawable.ic_meow_cat)
-                                error(R.drawable.ic_meow_cat)
+                                placeholder(cover)
+                                error(cover)
                             }
                         }
                     }

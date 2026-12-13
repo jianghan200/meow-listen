@@ -401,7 +401,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
             fun bind(folder: Pair<String, String>) {
                 binding.folderName.text = folder.second
-                binding.folderPath.text = folder.first
+                binding.folderPath.visibility = android.view.View.GONE
                 binding.folderIcon.setImageResource(R.drawable.ic_meow_folder_cat)
 
                 binding.root.setOnClickListener {
