@@ -9,6 +9,7 @@ import com.android.musicplayer.data.source.local.dao.FolderListeningStat
 import com.android.musicplayer.data.source.local.dao.HourlyListeningStat
 import com.android.musicplayer.data.source.local.dao.ListeningHistoryItem
 import com.android.musicplayer.data.source.local.dao.SongListeningStat
+import androidx.room.withTransaction
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,36 +19,42 @@ class ListeningStatsRepositoryImp(
     private val appDatabase: AppDatabase
 ) : ListeningStatsRepository {
 
+    /**
+     * 进度广播每 200ms 一次、且来自多线程，读-改-写必须在同一个事务里，
+     * 否则并发会互相覆盖导致累计时长偏少。
+     */
     override suspend fun addListeningTime(song: Song, listenedMillis: Long, sessionId: String?) = withContext(Dispatchers.IO) {
         if (listenedMillis <= 0L) return@withContext
 
         val folder = File(song.path).parentFile
         val now = System.currentTimeMillis()
-        val current = appDatabase.listeningStatDao.loadBySongId(song.id)
-        val stat = ListeningStat(
-            songId = song.id,
-            title = song.title,
-            artist = song.artist,
-            path = song.path,
-            folderPath = folder?.absolutePath,
-            folderName = folder?.name,
-            listenedMillis = (current?.listenedMillis ?: 0L) + listenedMillis,
-            lastListenedAt = now
-        )
-        appDatabase.listeningStatDao.insert(stat)
-        appDatabase.listeningStatDao.insertSession(
-            ListeningSession(
-                sessionId = sessionId ?: "${song.id}-$now",
+        appDatabase.withTransaction {
+            val current = appDatabase.listeningStatDao.loadBySongId(song.id)
+            val stat = ListeningStat(
                 songId = song.id,
                 title = song.title,
                 artist = song.artist,
                 path = song.path,
                 folderPath = folder?.absolutePath,
                 folderName = folder?.name,
-                listenedMillis = listenedMillis,
-                listenedAt = now
+                listenedMillis = (current?.listenedMillis ?: 0L) + listenedMillis,
+                lastListenedAt = now
             )
-        )
+            appDatabase.listeningStatDao.insert(stat)
+            appDatabase.listeningStatDao.insertSession(
+                ListeningSession(
+                    sessionId = sessionId ?: "${song.id}-$now",
+                    songId = song.id,
+                    title = song.title,
+                    artist = song.artist,
+                    path = song.path,
+                    folderPath = folder?.absolutePath,
+                    folderName = folder?.name,
+                    listenedMillis = listenedMillis,
+                    listenedAt = now
+                )
+            )
+        }
     }
 
     override suspend fun getSongStats(): List<ListeningStat> = withContext(Dispatchers.IO) {

@@ -11,35 +11,35 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="112dp">
+        android:paddingStart="@dimen/screen_gutter"
+        android:paddingTop="@dimen/space_4"
+        android:paddingEnd="@dimen/screen_gutter"
+        android:paddingBottom="@dimen/space_6">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/growth_title"
             android:textColor="@color/colorTextPrimary"
-            android:textSize="24sp"
+            android:textSize="@dimen/text_page_title"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="@dimen/space_1"
             android:text="@string/growth_subtitle"
             android:textColor="@color/colorTextSecondary"
-            android:textSize="14sp" />
+            android:textSize="@dimen/text_body" />
 
         <ImageView
             android:id="@+id/growth_tree_image"
             android:layout_width="match_parent"
             android:layout_height="246dp"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_4"
             android:background="@drawable/bg_meow_card"
             android:contentDescription="@null"
-            android:padding="12dp"
+            android:padding="@dimen/space_3"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_growth_tree" />
 
@@ -47,12 +47,12 @@
             android:id="@+id/growth_level_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_4"
             android:background="@drawable/bg_meow_card_yellow"
             android:gravity="center"
-            android:padding="18dp"
+            android:padding="@dimen/space_4"
             android:textColor="@color/colorTextPrimary"
-            android:textSize="18sp"
+            android:textSize="@dimen/text_section_title"
             android:textStyle="bold"
             tools:text="Lv.3 小小音乐家" />
 
@@ -60,36 +60,46 @@
             android:id="@+id/growth_total_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_3"
             android:background="@drawable/bg_meow_stat_card"
-            android:padding="16dp"
+            android:padding="@dimen/space_4"
             android:textColor="@color/colorTextPrimary"
-            android:textSize="16sp"
+            android:textSize="@dimen/text_body"
             tools:text="累计听歌 3小时20分" />
 
         <TextView
             android:id="@+id/growth_next_level_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_2"
             android:textColor="@color/colorTextSecondary"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_body"
             tools:text="距离下一级还差 40分钟" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="@dimen/space_6"
             android:text="@string/home_top_folder"
             android:textColor="@color/colorTextPrimary"
-            android:textSize="18sp"
+            android:textSize="@dimen/text_section_title"
             android:textStyle="bold" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/growth_folder_stats_recycler_view"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:nestedScrollingEnabled="false" />
+            android:layout_marginTop="@dimen/space_2"
+            android:nestedScrollingEnabled="false"
+            tools:itemCount="3"
+            tools:listitem="@layout/item_folder_stat" />
+
+        <include
+            android:id="@+id/growth_folder_stats_empty"
+            layout="@layout/view_empty_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

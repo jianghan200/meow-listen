@@ -43,7 +43,10 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setSupportActionBar(binding.toolbar)
         StatusBarUtils.setupStatusBar(this, binding.appBar)
 
-        adapter = PlaylistAdapter(this)
+        adapter = PlaylistAdapter(this).apply {
+            onSongLongClick = { song -> removeSongItem(song) }
+            moreButtonClickListener = { song -> removeSongItem(song) }
+        }
         binding.contentMain.playlistRecyclerView.adapter = adapter
 
         binding.fab.setOnClickListener { view ->
@@ -153,17 +156,12 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun showRemoveSongItemConfirmDialog(song: Song) {
         // setup the alert builder
         AlertDialog.Builder(this, R.style.AppTheme_Dialog)
-            .setMessage("Are you sure to remove this song?")
-            // add a button
-            .apply {
-                setPositiveButton(R.string.yes) { _, _ ->
-                    removeMusicFromList(song)
-                }
-                setNegativeButton(R.string.no) { _, _ ->
-                    // User cancelled the dialog
-                }
+            .setTitle(R.string.song_delete_confirm_title)
+            .setMessage(getString(R.string.song_delete_confirm_message, song.title.orEmpty()))
+            .setPositiveButton(R.string.dialog_confirm) { _, _ ->
+                removeMusicFromList(song)
             }
-            // create and show the alert dialog
+            .setNegativeButton(R.string.dialog_cancel, null)
             .show()
     }
 

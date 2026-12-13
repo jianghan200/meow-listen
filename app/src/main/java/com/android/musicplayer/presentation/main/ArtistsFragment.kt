@@ -3,7 +3,10 @@ package com.android.musicplayer.presentation.main
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Artist
 import com.android.musicplayer.databinding.ItemArtistBinding
 import com.android.musicplayer.utils.AlbumArtLoader
@@ -17,6 +20,9 @@ class ArtistsFragment : BaseTabFragment() {
 
     private var adapter: ArtistsAdapter? = null
     private val playlistRepository: PlaylistRepository by inject()
+
+    override fun emptyStateText(): Pair<Int, Int> =
+        R.string.empty_artists_title to R.string.empty_artists_desc
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = ArtistsAdapter()
@@ -35,7 +41,7 @@ class ArtistsFragment : BaseTabFragment() {
     }
 
     fun updateArtists(artists: List<Artist>) {
-        adapter?.artists = artists
+        adapter?.submitList(artists)
     }
 
     private fun addArtistToPlaylist(artist: Artist) {
@@ -49,13 +55,7 @@ class ArtistsFragment : BaseTabFragment() {
         }
     }
 
-    inner class ArtistsAdapter : RecyclerView.Adapter<ArtistsAdapter.ArtistViewHolder>() {
-
-        var artists: List<Artist> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    inner class ArtistsAdapter : ListAdapter<Artist, ArtistsAdapter.ArtistViewHolder>(ArtistDiff) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ArtistViewHolder {
             val binding = ItemArtistBinding.inflate(
@@ -67,66 +67,66 @@ class ArtistsFragment : BaseTabFragment() {
         }
 
         override fun onBindViewHolder(holder: ArtistViewHolder, position: Int) {
-            holder.bind(artists[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = artists.size
 
         inner class ArtistViewHolder(private val binding: ItemArtistBinding) :
             RecyclerView.ViewHolder(binding.root) {
 
+            /** 当前这一格绑定的艺术家名，异步封面回调用它判断 ViewHolder 是否已被复用。 */
+            private var boundArtistName: String? = null
+
             fun bind(artist: Artist) {
+                boundArtistName = artist.name
                 binding.artistName.text = artist.name
-                
+
                 val subtitle = when {
                     artist.albumCount > 0 && artist.songCount > 0 -> {
                         requireContext().getString(
-                            com.android.musicplayer.R.string.albums_and_songs,
+                            R.string.albums_and_songs,
                             artist.albumCount,
                             artist.songCount
                         )
                     }
                     artist.albumCount > 0 && artist.songCount == 0 -> {
                         requireContext().getString(
-                            com.android.musicplayer.R.string.albums_no_songs,
+                            R.string.albums_no_songs,
                             artist.albumCount
                         )
                     }
                     artist.albumCount == 0 && artist.songCount > 0 -> {
                         requireContext().getString(
-                            com.android.musicplayer.R.string.no_albums_songs,
+                            R.string.no_albums_songs,
                             artist.songCount
                         )
                     }
-                    else -> requireContext().getString(com.android.musicplayer.R.string.no_albums)
+                    else -> requireContext().getString(R.string.no_albums)
                 }
                 binding.artistSubtitle.text = subtitle
 
-                // 先显示占位符
-                binding.artistIcon.setImageResource(
-                    com.android.musicplayer.R.drawable.placeholder
-                )
+                // 先显示缺省猫咪封面
+                binding.artistIcon.setImageResource(R.drawable.ic_meow_cat)
 
                 // 如果有已存在的封面，直接显示
                 if (!artist.albumArt.isNullOrEmpty()) {
                     binding.artistIcon.load(File(artist.albumArt)) {
-                        placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
+                        placeholder(R.drawable.ic_meow_cat)
+                        error(R.drawable.ic_meow_cat)
                     }
                 } else {
                     // 异步加载艺术家封面：获取该艺术家的第一首歌曲并加载其封面
                     val mainActivity = activity as? MainActivity
                     val firstSong = mainActivity?.viewModel?.songs?.value
                         ?.firstOrNull { it.artist == artist.name }
-                    
+
                     if (firstSong != null) {
                         val contentResolver: ContentResolver? = binding.root.context.contentResolver
-                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
-                            // 确保还是当前绑定的艺术家（防止 RecyclerView 复用导致的问题）
-                            if (song.artist == artist.name && !albumArtPath.isNullOrEmpty()) {
+                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { _, albumArtPath ->
+                            // 用 ViewHolder 记住的艺术家名比对，避免 RecyclerView 复用导致封面串行
+                            if (boundArtistName == artist.name && !albumArtPath.isNullOrEmpty()) {
                                 binding.artistIcon.load(File(albumArtPath)) {
-                                    placeholder(com.android.musicplayer.R.drawable.placeholder)
-                                    error(com.android.musicplayer.R.drawable.placeholder)
+                                    placeholder(R.drawable.ic_meow_cat)
+                                    error(R.drawable.ic_meow_cat)
                                 }
                             }
                         }
@@ -151,5 +151,12 @@ class ArtistsFragment : BaseTabFragment() {
             }
         }
     }
-}
 
+    private object ArtistDiff : DiffUtil.ItemCallback<Artist>() {
+        override fun areItemsTheSame(oldItem: Artist, newItem: Artist): Boolean =
+            oldItem.name == newItem.name
+
+        override fun areContentsTheSame(oldItem: Artist, newItem: Artist): Boolean =
+            oldItem == newItem
+    }
+}

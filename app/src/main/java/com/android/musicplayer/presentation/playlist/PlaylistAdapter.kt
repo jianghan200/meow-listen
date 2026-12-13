@@ -95,8 +95,9 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
             }
 
             binding.root.setOnLongClickListener {
-                onSongLongClick?.invoke(song) ?: mListener.removeSongItem(song)
-                true
+                val longClick = onSongLongClick
+                longClick?.invoke(song)
+                longClick != null
             }
 
             binding.root.setOnClickListener {
@@ -104,7 +105,7 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
             }
 
             binding.songMore.setOnClickListener {
-                moreButtonClickListener?.invoke(song) ?: onSongLongClick?.invoke(song) ?: mListener.removeSongItem(song)
+                moreButtonClickListener?.invoke(song)
             }
         }
     }

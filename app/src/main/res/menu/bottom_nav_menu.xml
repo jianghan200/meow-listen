@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_home_item"
+        android:icon="@drawable/ic_nav_home"
+        android:title="@string/nav_home" />
+    <item
+        android:id="@+id/nav_folders_item"
+        android:icon="@drawable/ic_nav_folder"
+        android:title="@string/nav_folders" />
+    <item
+        android:id="@+id/nav_library_item"
+        android:icon="@drawable/ic_nav_library"
+        android:title="@string/nav_library" />
+    <item
+        android:id="@+id/nav_growth_item"
+        android:icon="@drawable/ic_nav_growth"
+        android:title="@string/nav_growth" />
+</menu>

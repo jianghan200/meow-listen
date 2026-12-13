@@ -3,7 +3,10 @@ package com.android.musicplayer.presentation.main
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Album
 import com.android.musicplayer.databinding.ItemAlbumBinding
 import com.android.musicplayer.utils.AlbumArtLoader
@@ -17,6 +20,9 @@ class AlbumsFragment : BaseTabFragment() {
 
     private var adapter: AlbumsAdapter? = null
     private val playlistRepository: PlaylistRepository by inject()
+
+    override fun emptyStateText(): Pair<Int, Int> =
+        R.string.empty_albums_title to R.string.empty_albums_desc
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = AlbumsAdapter()
@@ -35,7 +41,7 @@ class AlbumsFragment : BaseTabFragment() {
     }
 
     fun updateAlbums(albums: List<Album>) {
-        adapter?.albums = albums
+        adapter?.submitList(albums)
     }
 
     private fun addAlbumToPlaylist(album: Album) {
@@ -49,13 +55,7 @@ class AlbumsFragment : BaseTabFragment() {
         }
     }
 
-    inner class AlbumsAdapter : RecyclerView.Adapter<AlbumsAdapter.AlbumViewHolder>() {
-
-        var albums: List<Album> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    inner class AlbumsAdapter : ListAdapter<Album, AlbumsAdapter.AlbumViewHolder>(AlbumDiff) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AlbumViewHolder {
             val binding = ItemAlbumBinding.inflate(
@@ -67,50 +67,47 @@ class AlbumsFragment : BaseTabFragment() {
         }
 
         override fun onBindViewHolder(holder: AlbumViewHolder, position: Int) {
-            holder.bind(albums[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = albums.size
 
         inner class AlbumViewHolder(private val binding: ItemAlbumBinding) :
             RecyclerView.ViewHolder(binding.root) {
 
+            /** 当前这一格绑定的专辑名，异步封面回调用它判断 ViewHolder 是否已被复用。 */
+            private var boundAlbumName: String? = null
+
             fun bind(album: Album) {
+                boundAlbumName = album.name
                 binding.albumName.text = album.name
                 binding.albumSubtitle.text = if (album.songCount > 0) {
-                    requireContext().getString(
-                        com.android.musicplayer.R.string.songs_count,
-                        album.songCount
-                    )
+                    requireContext().getString(R.string.songs_count, album.songCount)
                 } else {
-                    requireContext().getString(com.android.musicplayer.R.string.no_songs)
+                    requireContext().getString(R.string.no_songs)
                 }
 
-                // 先显示占位符
-                binding.albumArt.setImageResource(
-                    com.android.musicplayer.R.drawable.placeholder
-                )
+                // 先显示缺省猫咪封面
+                binding.albumArt.setImageResource(R.drawable.ic_meow_cat)
 
                 // 如果有已存在的封面，直接显示
                 if (!album.albumArt.isNullOrEmpty()) {
                     binding.albumArt.load(File(album.albumArt)) {
-                        placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
+                        placeholder(R.drawable.ic_meow_cat)
+                        error(R.drawable.ic_meow_cat)
                     }
                 } else {
                     // 异步加载专辑封面：获取该专辑的第一首歌曲并加载其封面
                     val mainActivity = activity as? MainActivity
                     val firstSong = mainActivity?.viewModel?.songs?.value
                         ?.firstOrNull { it.album == album.name }
-                    
+
                     if (firstSong != null) {
                         val contentResolver: ContentResolver? = binding.root.context.contentResolver
-                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { song, albumArtPath ->
-                            // 确保还是当前绑定的专辑（防止 RecyclerView 复用导致的问题）
-                            if (song.album == album.name && !albumArtPath.isNullOrEmpty()) {
+                        AlbumArtLoader.loadAlbumArtAsync(firstSong, contentResolver) { _, albumArtPath ->
+                            // 用 ViewHolder 记住的专辑名比对，避免 RecyclerView 复用导致封面串行
+                            if (boundAlbumName == album.name && !albumArtPath.isNullOrEmpty()) {
                                 binding.albumArt.load(File(albumArtPath)) {
-                                    placeholder(com.android.musicplayer.R.drawable.placeholder)
-                                    error(com.android.musicplayer.R.drawable.placeholder)
+                                    placeholder(R.drawable.ic_meow_cat)
+                                    error(R.drawable.ic_meow_cat)
                                 }
                             }
                         }
@@ -135,5 +132,12 @@ class AlbumsFragment : BaseTabFragment() {
             }
         }
     }
-}
 
+    private object AlbumDiff : DiffUtil.ItemCallback<Album>() {
+        override fun areItemsTheSame(oldItem: Album, newItem: Album): Boolean =
+            oldItem.name == newItem.name
+
+        override fun areContentsTheSame(oldItem: Album, newItem: Album): Boolean =
+            oldItem == newItem
+    }
+}

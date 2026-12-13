@@ -22,7 +22,6 @@ import com.android.musicplayer.presentation.search.SearchActivity
 import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.player.BaseSongPlayerActivity
-import com.google.android.material.tabs.TabLayoutMediator
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.android.ext.android.inject
 import com.android.musicplayer.domain.repository.FolderRepository
@@ -51,13 +50,9 @@ import kotlin.math.abs
 enum class TabPosition(val position: Int) {
     HOME(0),
     FOLDERS(1),
-    GROWTH(2),
-    PLAYLISTS(3),
-    SONGS(4),
-    ALBUMS(5),
-    ARTISTS(6),
-    GENRES(7);
-    
+    LIBRARY(2),
+    GROWTH(3);
+
     companion object {
         fun fromPosition(position: Int): TabPosition? {
             return values().find { it.position == position }
@@ -90,13 +85,15 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         setupStatusBar()
         setupToolbar()
-        setupViewPager()
+        setupNavigation()
         setupFAB()
         setupMiniPlayer()
         setupObservers()
-        
+
         // Load data immediately in onCreate to ensure fragments can access cached data
         viewModel.loadData()
+        com.android.musicplayer.playback.SleepTimerController.sync(this)
+        ensureNotificationPermission()
     }
 
     private fun setupStatusBar() {
@@ -124,6 +121,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
         controller?.isAppearanceLightStatusBars = !isDarkMode
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bars.bottom)
+            insets
+        }
     }
 
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
@@ -170,10 +173,9 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun onResume() {
         super.onResume()
-        // Refresh folders data when returning from FolderActivity
-        // This ensures shortcuts added in FolderActivity are visible immediately
-        // Always refresh to ensure data is up-to-date (lightweight operation on background thread)
         viewModel.loadFolders()
+        // 定时关闭可能在别处被设置过，回到前台时重新对表
+        com.android.musicplayer.playback.SleepTimerController.sync(this)
     }
 
     override fun onStop() {
@@ -204,147 +206,146 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
-    private fun setupViewPager() {
+    /**
+     * Android 13+ 必须运行时申请通知权限，否则前台服务通知（播放/暂停/停止）不会出现。
+     */
+    private val requestNotificationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { /* 拒绝也不阻塞播放，通知栏只是少了控制入口 */ }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun setupNavigation() {
         pagerAdapter = MainPagerAdapter(this)
         binding.viewPager.adapter = pagerAdapter
+        // 4 个页面全部常驻，避免分页懒加载导致"数据推送时 fragment 还不在"的空白页
+        binding.viewPager.offscreenPageLimit = TabPosition.values().size - 1
 
-        TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
-            tab.text = when (TabPosition.fromPosition(position)) {
-                TabPosition.HOME -> getString(R.string.tab_home)
-                TabPosition.FOLDERS -> getString(R.string.tab_folders)
-                TabPosition.GROWTH -> getString(R.string.tab_growth)
-                TabPosition.ALBUMS -> getString(R.string.tab_albums)
-                TabPosition.ARTISTS -> getString(R.string.tab_artists)
-                TabPosition.GENRES -> getString(R.string.tab_genres)
-                TabPosition.PLAYLISTS -> getString(R.string.tab_playlists)
-                TabPosition.SONGS -> getString(R.string.tab_songs)
-                else -> ""
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            val target = when (item.itemId) {
+                R.id.nav_home_item -> TabPosition.HOME
+                R.id.nav_folders_item -> TabPosition.FOLDERS
+                R.id.nav_library_item -> TabPosition.LIBRARY
+                R.id.nav_growth_item -> TabPosition.GROWTH
+                else -> TabPosition.HOME
             }
-        }.attach()
-
-        // Set listeners for fragments
-        setupFragmentListeners()
-        
-        // Post a runnable to update fragments after ViewPager2 has created them
-        binding.viewPager.post {
-            updateAllFragments()
+            binding.viewPager.setCurrentItem(target.position, false)
+            true
         }
-    }
 
-    private fun setupFragmentListeners() {
-        // Listeners will be set when fragments are created
         binding.viewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                val itemId = when (TabPosition.fromPosition(position)) {
+                    TabPosition.HOME -> R.id.nav_home_item
+                    TabPosition.FOLDERS -> R.id.nav_folders_item
+                    TabPosition.LIBRARY -> R.id.nav_library_item
+                    else -> R.id.nav_growth_item
+                }
+                if (binding.bottomNav.selectedItemId != itemId) {
+                    binding.bottomNav.selectedItemId = itemId
+                }
                 updateFragmentListeners()
                 updateFABForTab(position)
-                // Update fragments when page is selected to ensure data is shown
-                // Use post to ensure fragment is fully created, but don't delay too much
-                binding.viewPager.post {
-                    updateAllFragments()
-                    // For folders tab, ensure click listener is set immediately
-                    if (TabPosition.fromPosition(position) == TabPosition.FOLDERS) {
-                        val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
-                        foldersFragment?.onFolderClick = { folder ->
-                            com.android.musicplayer.presentation.folder.FolderActivity.start(
-                                this@MainActivity,
-                                folder.path,
-                                folder.name
-                            )
-                        }
-                    }
-                }
+                binding.viewPager.post { updateAllFragments() }
             }
         })
+
         updateFragmentListeners()
         updateFABForTab(binding.viewPager.currentItem)
+        binding.viewPager.post { updateAllFragments() }
     }
 
+    /** 曲库二级页里的子页面（歌曲/专辑/艺术家/流派/歌单）。 */
+    private fun libraryChild(section: LibraryFragment.Section): Fragment? =
+        (getFragmentAt(TabPosition.LIBRARY.position) as? LibraryFragment)?.childAt(section)
+
     private fun updateFragmentListeners() {
-        val currentPosition = binding.viewPager.currentItem
-        // Set listener for SongsFragment
-        if (TabPosition.fromPosition(currentPosition) == TabPosition.SONGS || true) {
-            val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
-            songsFragment?.setListener(this)
-        }
+        (libraryChild(LibraryFragment.Section.SONGS) as? SongsFragment)?.setListener(this)
 
-        // PlaylistsFragment now manages its own data, no need to set listener
-
-        // Set folder click listener
-        val foldersFragment = getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment
-        foldersFragment?.onFolderClick = { folder ->
-            // Navigate to folder detail to view songs
+        (getFragmentAt(TabPosition.FOLDERS.position) as? FoldersFragment)?.onFolderClick = { folder ->
             com.android.musicplayer.presentation.folder.FolderActivity.start(this, folder.path, folder.name)
         }
     }
 
     private fun setupFAB() {
         binding.fabShuffle.setOnClickListener {
-            val currentPosition = binding.viewPager.currentItem
-            when (TabPosition.fromPosition(currentPosition)) {
-                TabPosition.PLAYLISTS -> {
-                    // Playlists tab - create new playlist
-                    showCreatePlaylistDialog()
-                }
-                TabPosition.FOLDERS -> {
-                    // Folders tab - show add folder dialog with auto-scan
-                    openFolderPickerForAutoScan()
-                }
-                else -> {
-                    // Other tabs - shuffle songs
-                    viewModel.shuffleAllSongs()
-                }
+            when (TabPosition.fromPosition(binding.viewPager.currentItem)) {
+                TabPosition.FOLDERS -> openFolderPickerForAutoScan()
+                TabPosition.HOME -> shuffleAllSongs()
+                else -> Unit
             }
         }
     }
 
+    /** FAB 只保留真正有意义的两个动作，其它页面直接隐藏，避免"同一位置两种行为"。 */
     private fun updateFABForTab(position: Int) {
         when (TabPosition.fromPosition(position)) {
-            TabPosition.PLAYLISTS -> {
-                // Playlists tab - show add icon
-                binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+            TabPosition.HOME -> {
+                binding.fabShuffle.show()
+                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
+                binding.fabShuffle.contentDescription = getString(R.string.main_shuffle_all)
             }
             TabPosition.FOLDERS -> {
-                // Folders tab - show add icon
+                binding.fabShuffle.show()
                 binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
+                binding.fabShuffle.contentDescription = getString(R.string.main_add_folder)
             }
-            TabPosition.HOME, TabPosition.GROWTH -> {
-                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
-            }
-            else -> {
-                // Other tabs - show shuffle icon
-                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
-            }
+            else -> binding.fabShuffle.hide()
         }
+    }
+
+    private fun shuffleAllSongs() {
+        val songs = viewModel.songs.value ?: emptyList()
+        if (songs.isEmpty()) {
+            Toast.makeText(this, R.string.main_no_songs, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val shuffled = ArrayList(songs.shuffled())
+        SongPlayerActivity.start(
+            this,
+            shuffled.first(),
+            shuffled,
+            SongPlayerActivity.QUEUE_SOURCE_ALL,
+            getString(R.string.song_player_queue_source_all)
+        )
     }
 
     private fun showCreatePlaylistDialog() {
         val input = EditText(this)
-        input.hint = "播放列表名称"
+        input.hint = getString(R.string.main_playlist_name_hint)
         input.inputType = InputType.TYPE_CLASS_TEXT
 
         AlertDialog.Builder(this, R.style.AppTheme_Dialog)
-            .setTitle("创建播放列表")
+            .setTitle(R.string.main_create_playlist)
             .setView(input)
-            .setPositiveButton("创建") { _, _ ->
+            .setPositiveButton(R.string.main_create) { _, _ ->
                 val playlistName = input.text.toString().trim()
-                if (playlistName.isNotEmpty()) {
-                    lifecycleScope.launch {
-                        try {
-                            playlistRepository.createPlaylist(playlistName)
-                            // Refresh playlists fragment
-                            val playlistsFragment = getFragmentAt(TabPosition.PLAYLISTS.position) as? PlaylistsFragment
-                            playlistsFragment?.refreshPlaylists()
-                            Toast.makeText(this@MainActivity, "播放列表创建成功", Toast.LENGTH_SHORT).show()
-                        } catch (e: Exception) {
-                            android.util.Log.e("MainActivity", "创建播放列表失败", e)
-                            Toast.makeText(this@MainActivity, "创建播放列表失败: ${e.message}", Toast.LENGTH_SHORT).show()
-                        }
+                if (playlistName.isEmpty()) {
+                    Toast.makeText(this, R.string.main_need_playlist_name, Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch {
+                    try {
+                        playlistRepository.createPlaylist(playlistName)
+                        (libraryChild(LibraryFragment.Section.PLAYLISTS) as? PlaylistsFragment)
+                            ?.refreshPlaylists()
+                        Toast.makeText(this@MainActivity, R.string.main_playlist_created, Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "创建歌单失败", e)
+                        Toast.makeText(this@MainActivity, R.string.main_playlist_create_failed, Toast.LENGTH_SHORT).show()
                     }
-                } else {
-                    Toast.makeText(this, "请输入播放列表名称", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(R.string.main_cancel, null)
             .show()
     }
 
@@ -423,7 +424,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.albums.observe(this, Observer { albums ->
             android.util.Log.d("MainActivity", "Albums updated: ${albums.size} albums")
-            val albumsFragment = getFragmentAt(TabPosition.ALBUMS.position) as? AlbumsFragment
+            val albumsFragment = libraryChild(LibraryFragment.Section.ALBUMS) as? AlbumsFragment
             if (albumsFragment != null) {
                 albumsFragment.updateAlbums(albums)
             } else {
@@ -434,7 +435,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.artists.observe(this, Observer { artists ->
             android.util.Log.d("MainActivity", "Artists updated: ${artists.size} artists")
-            val artistsFragment = getFragmentAt(TabPosition.ARTISTS.position) as? ArtistsFragment
+            val artistsFragment = libraryChild(LibraryFragment.Section.ARTISTS) as? ArtistsFragment
             if (artistsFragment != null) {
                 artistsFragment.updateArtists(artists)
             } else {
@@ -444,7 +445,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.genres.observe(this, Observer { genres ->
             android.util.Log.d("MainActivity", "Genres updated: ${genres.size} genres")
-            val genresFragment = getFragmentAt(TabPosition.GENRES.position) as? GenresFragment
+            val genresFragment = libraryChild(LibraryFragment.Section.GENRES) as? GenresFragment
             if (genresFragment != null) {
                 genresFragment.updateGenres(genres)
             } else {
@@ -515,9 +516,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun updateFragments(songs: List<Song>) {
-        val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
-        songsFragment?.updateSongs(songs)
-        // PlaylistsFragment now manages its own data, no need to update with songs
+        (libraryChild(LibraryFragment.Section.SONGS) as? SongsFragment)?.updateSongs(songs)
     }
 
     private fun getFragmentAt(position: Int): Fragment? {
@@ -573,21 +572,17 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
             }
             
-            val songsFragment = getFragmentAt(TabPosition.SONGS.position) as? SongsFragment
+            val songsFragment = libraryChild(LibraryFragment.Section.SONGS) as? SongsFragment
             songsFragment?.setListener(this)
             songsFragment?.updateSongs(viewModel.songs.value ?: emptyList())
-            
-            val albumsFragment = getFragmentAt(TabPosition.ALBUMS.position) as? AlbumsFragment
-            albumsFragment?.updateAlbums(viewModel.albums.value ?: emptyList())
-            
-            val artistsFragment = getFragmentAt(TabPosition.ARTISTS.position) as? ArtistsFragment
-            artistsFragment?.updateArtists(viewModel.artists.value ?: emptyList())
-            
-            val genresFragment = getFragmentAt(TabPosition.GENRES.position) as? GenresFragment
-            genresFragment?.updateGenres(viewModel.genres.value ?: emptyList())
-            
-            val playlistsFragment = getFragmentAt(TabPosition.PLAYLISTS.position) as? PlaylistsFragment
-            // PlaylistsFragment now manages its own data, no need to set listener or update songs
+
+            (libraryChild(LibraryFragment.Section.ALBUMS) as? AlbumsFragment)
+                ?.updateAlbums(viewModel.albums.value ?: emptyList())
+            (libraryChild(LibraryFragment.Section.ARTISTS) as? ArtistsFragment)
+                ?.updateArtists(viewModel.artists.value ?: emptyList())
+            (libraryChild(LibraryFragment.Section.GENRES) as? GenresFragment)
+                ?.updateGenres(viewModel.genres.value ?: emptyList())
+
             val growthFragment = getFragmentAt(TabPosition.GROWTH.position) as? GrowthFragment
             growthFragment?.refreshStats()
         } catch (e: Exception) {
@@ -737,7 +732,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 if (path.isNotEmpty()) {
                     addFolder(path, autoScan)
                 } else {
-                    Toast.makeText(this, "请输入有效的路径", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.main_path_unavailable, Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton(R.string.no, null)
@@ -747,7 +742,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun addFolder(path: String, autoScan: Boolean = false) {
         val folderFile = File(path)
         if (!folderFile.exists() || !folderFile.isDirectory) {
-            Toast.makeText(this, "文件夹不存在或不是目录", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_folder_invalid, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -759,7 +754,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
                 
                 if (existingFolders.any { it.path == path }) {
-                    Toast.makeText(this@MainActivity, "文件夹已存在", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, R.string.main_folder_exists, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 
@@ -787,17 +782,17 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     // Auto-scan the folder
                     scanFolderAndAddSongs(folder)
                 } else {
-                    Toast.makeText(this@MainActivity, "文件夹添加成功", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, R.string.main_folder_added, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 android.util.Log.e("MainActivity", "添加文件夹失败", e)
-                Toast.makeText(this@MainActivity, "添加文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, R.string.main_folder_add_failed, Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     private fun scanFolderAndAddSongs(folder: MusicFolder) {
-        android.widget.Toast.makeText(this, "正在扫描文件夹: ${folder.name}", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, getString(R.string.main_scan_running, folder.name), android.widget.Toast.LENGTH_SHORT).show()
         
         // Use lifecycleScope to ensure coroutines are properly managed
         lifecycleScope.launch(Dispatchers.IO) {
@@ -811,7 +806,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
                 if (songs.isEmpty()) {
                     withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(this@MainActivity, "文件夹中没有找到歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(this@MainActivity, R.string.main_scan_empty, android.widget.Toast.LENGTH_SHORT).show()
                     }
                     return@launch
                 }
@@ -854,23 +849,23 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                             viewModel.loadData() // Refresh all data including songs (async)
                             // Send broadcast to refresh data
                             sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
-                            android.widget.Toast.makeText(this@MainActivity, "扫描完成，添加了 $addedCount 首歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(this@MainActivity, getString(R.string.main_scan_done, addedCount), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {
                         android.util.Log.e("MainActivity", "更新文件夹计数失败", e)
                         withContext(Dispatchers.Main) {
-                            android.widget.Toast.makeText(this@MainActivity, "更新文件夹计数失败", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(this@MainActivity, R.string.main_folder_add_failed, android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }
                 } else {
                     withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(this@MainActivity, "没有找到新歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(this@MainActivity, R.string.main_scan_empty, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("MainActivity", "扫描文件夹失败: ${folder.path}", e)
                 withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(this@MainActivity, "扫描文件夹失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this@MainActivity, R.string.main_folder_add_failed, android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -910,9 +905,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                openFolderPicker()
+                if (pendingAutoScan) {
+                    openFolderPickerForAutoScan()
+                } else {
+                    openFolderPicker()
+                }
             } else {
-                Toast.makeText(this, "需要存储权限才能添加文件夹", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.main_folder_need_permission, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -928,7 +927,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 pendingAutoScan = false
             } else {
                 // If we can't get the path, try to use the URI directly
-                Toast.makeText(this, "无法获取文件夹路径，请使用手动输入", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.main_path_unavailable, Toast.LENGTH_LONG).show()
                 if (pendingAutoScan) {
                     showAddFolderDialogForAutoScan()
                 } else {
@@ -936,24 +935,22 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
             }
         } catch (e: Exception) {
-            Toast.makeText(this, "选择文件夹失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_folder_add_failed, Toast.LENGTH_SHORT).show()
             pendingAutoScan = false
         }
     }
 
     private fun getPathFromUri(uri: android.net.Uri): String? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // For Android 10+, we need to use DocumentFile
-            val treeUri = uri
-            val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            contentResolver.takePersistableUriPermission(treeUri, takeFlags)
-            
-            // Try to get the path from the URI
-            val path = getPathFromTreeUri(uri)
-            return path
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            getPathFromTreeUri(uri)
         } else {
-            // For older versions, try to get the path directly
-            return getRealPathFromURI(uri)
+            getRealPathFromURI(uri)
         }
     }
 
@@ -973,25 +970,22 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun getPathFromTreeUri(treeUri: android.net.Uri): String? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            var path = treeUri.path
-            if (path != null) {
-                // Handle content://com.android.externalstorage.documents/tree/primary%3AMusic format
-                if (path.startsWith("/tree/")) {
-                    path = path.replace("/tree/", "")
-                    // Replace encoded colons and decode
-                    path = path.replace("%3A", ":")
-                    // For primary storage, prepend /storage/emulated/0
-                    if (path.startsWith("primary:")) {
-                        path = path.replace("primary:", "/storage/emulated/0/")
-                    } else {
-                        // For other storage, try to construct path
-                        path = "/storage/$path"
-                    }
-                }
-                return path
+        return try {
+            val documentId = runCatching {
+                android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+            }.getOrNull() ?: return null
+            val volume = documentId.substringBefore(":", "")
+            val relative = documentId.substringAfter(":", "").trimStart('/')
+            if (volume.isEmpty()) return null
+            val base = if (volume.equals("primary", ignoreCase = true)) {
+                "/storage/emulated/0"
+            } else {
+                "/storage/$volume"
             }
+            if (relative.isEmpty()) base else "$base/$relative"
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "解析文件夹路径失败", e)
+            null
         }
-        return null
     }
 }

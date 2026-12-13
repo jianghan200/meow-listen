@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/space_3"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground"
+    app:cardBackgroundColor="@color/surface_card"
+    app:cardCornerRadius="@dimen/radius_card_list"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/stroke_soft"
+    app:strokeWidth="1dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/row_min_height"
+        android:padding="@dimen/space_3">
+
+        <ImageView
+            android:id="@+id/folder_icon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_avatar_round"
+            android:contentDescription="@null"
+            android:padding="5dp"
+            android:src="@drawable/ic_meow_folder_cat"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/folder_name"
+            style="@style/Text.ListTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_3"
+            android:layout_marginEnd="@dimen/space_2"
+            app:layout_constraintEnd_toStartOf="@id/folder_more"
+            app:layout_constraintStart_toEndOf="@id/folder_icon"
+            app:layout_constraintTop_toTopOf="@id/folder_icon"
+            tools:text="英语儿歌" />
+
+        <TextView
+            android:id="@+id/folder_path"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_3"
+            android:layout_marginEnd="@dimen/space_2"
+            android:ellipsize="middle"
+            android:maxLines="1"
+            android:textColor="@color/colorTextHint"
+            android:textSize="@dimen/text_caption"
+            app:layout_constraintEnd_toStartOf="@id/folder_more"
+            app:layout_constraintStart_toEndOf="@id/folder_icon"
+            app:layout_constraintTop_toBottomOf="@id/folder_name"
+            tools:text="/sdcard/Music/英语儿歌" />
+
+        <TextView
+            android:id="@+id/folder_song_count"
+            style="@style/Text.Caption"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_3"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/colorTextAccent"
+            app:layout_constraintEnd_toStartOf="@id/folder_more"
+            app:layout_constraintStart_toEndOf="@id/folder_icon"
+            app:layout_constraintTop_toBottomOf="@id/folder_path"
+            tools:text="12 首歌曲" />
+
+        <ImageButton
+            android:id="@+id/folder_more"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_folder_action"
+            android:contentDescription="@string/folder_manage_more"
+            android:padding="12dp"
+            android:src="@drawable/ic_meow_more"
+            android:tint="@color/iconColor"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

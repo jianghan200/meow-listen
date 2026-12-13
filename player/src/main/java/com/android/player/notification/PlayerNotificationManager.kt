@@ -34,6 +34,7 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
     private var notificationBuilder: NotificationCompat.Builder? = null
     private var mNotificationManager: NotificationManager? = null
     var mStarted = false //To check if notification manager is started or not!
+    private var mReceiverRegistered = false
     private val mediaItem: MediaItem?
         get() = mService.getCurrentMediaItem()
 
@@ -82,14 +83,7 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
      */
     fun createMediaNotification() {
         // The notification must be updated after setting started to true
-        val filter = IntentFilter().apply {
-            addAction(ACTION_NEXT)
-            addAction(ACTION_PAUSE)
-            addAction(ACTION_PLAY)
-            addAction(ACTION_PREV)
-            addAction(ACTION_STOP)
-        }
-        mService.registerReceiver(this, filter, Context.RECEIVER_NOT_EXPORTED)
+        registerMediaControlsReceiver()
 
         if (!mStarted) {
             mStarted = true
@@ -106,6 +100,41 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
         }
     }
 
+    private fun registerMediaControlsReceiver() {
+        if (mReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(ACTION_NEXT)
+            addAction(ACTION_PAUSE)
+            addAction(ACTION_PLAY)
+            addAction(ACTION_PREV)
+            addAction(ACTION_STOP)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            mService.registerReceiver(this, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            mService.registerReceiver(this, filter)
+        }
+        mReceiverRegistered = true
+    }
+
+    /**
+     * Unregisters the media control receiver. Safe to call more than once; the service calls it
+     * from onDestroy so the receiver is never leaked.
+     */
+    fun release() {
+        if (mReceiverRegistered) {
+            try {
+                mService.unregisterReceiver(this)
+            } catch (ignored: IllegalArgumentException) {
+                // Already unregistered (e.g. the STOP action released us first).
+            }
+            mReceiverRegistered = false
+        }
+        mStarted = false
+        mRemoteViews = null
+        notificationBuilder = null
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_PAUSE -> mService.pause()
@@ -113,10 +142,8 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
             ACTION_NEXT -> mService.skipToNext()
             ACTION_PREV -> mService.skipToPrevious()
             ACTION_STOP -> {
-                mService.run {
-                    unregisterReceiver(this@PlayerNotificationManager)
-                    stop()
-                }
+                release()
+                mService.stop()
             }
         }
     }
@@ -188,13 +215,20 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
             R.id.expanded_notification_skip_back_image_view,
             View.VISIBLE
         )
+        // Song = metadata title, singer = metadata artist. Song.createMediaItem() never fills
+        // albumArtist, so the album fields produced wrong/blank notification text.
+        val metadata = mediaItem?.mediaMetadata
+        val songName = metadata?.title?.toString()?.takeIf { it.isNotBlank() }
+            ?: mService.getString(R.string.notification_default_song_name)
+        val singerName = metadata?.artist?.toString()?.takeIf { it.isNotBlank() }
+            ?: mService.getString(R.string.notification_default_singer_name)
         remoteViews.setTextViewText(
             R.id.expanded_notification_song_name_text_view,
-            mediaItem?.mediaMetadata?.albumTitle
+            songName
         )
         remoteViews.setTextViewText(
             R.id.expanded_notification_singer_name_text_view,
-            mediaItem?.mediaMetadata?.albumArtist
+            singerName
         )
     }
 

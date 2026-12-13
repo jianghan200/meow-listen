@@ -6,8 +6,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.android.musicplayer.R
@@ -18,6 +21,9 @@ import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.ListeningTimeFormatter
+import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.PlaylistRepository
+import org.koin.android.ext.android.inject
 import java.io.File
 
 class HomeFragment : Fragment() {
@@ -25,6 +31,7 @@ class HomeFragment : Fragment() {
     private var binding: FragmentHomeBinding? = null
     private var mostListenedAdapter: HomeSongsAdapter? = null
     private var recentlyPlayedAdapter: HomeSongsAdapter? = null
+    private val playlistRepository: PlaylistRepository by inject()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,6 +45,15 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        binding?.homeMostListenedEmpty?.apply {
+            emptyStateTitle.setText(R.string.empty_home_most_title)
+            emptyStateDesc.setText(R.string.empty_home_most_desc)
+        }
+        binding?.homeRecentlyPlayedEmpty?.apply {
+            emptyStateTitle.setText(R.string.empty_home_recent_title)
+            emptyStateDesc.setText(R.string.empty_home_recent_desc)
+        }
 
         mostListenedAdapter = HomeSongsAdapter()
         binding?.homeMostListenedRecyclerView?.apply {
@@ -53,11 +69,16 @@ class HomeFragment : Fragment() {
             isNestedScrollingEnabled = false
         }
 
+        binding?.homeHeroPlay?.setOnClickListener { playHeroEntry() }
+
         binding?.homeTotalListeningCard?.setOnClickListener {
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
 
+        binding?.homeTopFolderCard?.setOnClickListener { openTopFolder() }
+
         binding?.homeMostListenedMore?.setOnClickListener {
+            // 「最多收听」的落地页是听歌记录，标签已与落地页对齐
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
 
@@ -74,11 +95,14 @@ class HomeFragment : Fragment() {
     }
 
     fun updateMostListened(songs: List<Song>) {
-        mostListenedAdapter?.songs = songs
+        binding?.homeMostListenedEmpty?.root?.isVisible = songs.isEmpty()
+        mostListenedAdapter?.submitList(songs)
+        updateHeroButton()
     }
 
     fun updateRecentlyPlayed(songs: List<Song>) {
-        recentlyPlayedAdapter?.songs = songs
+        binding?.homeRecentlyPlayedEmpty?.root?.isVisible = songs.isEmpty()
+        recentlyPlayedAdapter?.submitList(songs)
     }
 
     fun updateListeningSummary(totalMillis: Long, topFolderName: String?) {
@@ -96,6 +120,55 @@ class HomeFragment : Fragment() {
         )
         updateMostListened(mainActivity.viewModel.mostListenedSongs.value ?: emptyList())
         updateRecentlyPlayed(mainActivity.viewModel.recentlyPlayedSongs.value ?: emptyList())
+        updateHeroButton()
+    }
+
+    /** Hero 主按钮：有听歌记录就先「继续听」，否则随机「随便听听」，一首歌都没有就不显示。 */
+    private fun updateHeroButton() {
+        val mainActivity = activity as? MainActivity ?: return
+        val button = binding?.homeHeroPlay ?: return
+        val hasRecent = !mainActivity.viewModel.recentlyPlayedSongs.value.isNullOrEmpty()
+        val hasSongs = !mainActivity.viewModel.songs.value.isNullOrEmpty()
+        button.isVisible = hasRecent || hasSongs
+        button.setText(
+            if (hasRecent) R.string.home_hero_cta_continue else R.string.home_hero_cta_shuffle
+        )
+    }
+
+    private fun playHeroEntry() {
+        val mainActivity = activity as? MainActivity ?: return
+        val listener = mainActivity as? OnPlaylistAdapterListener ?: return
+        val recent = mainActivity.viewModel.recentlyPlayedSongs.value.orEmpty()
+        val queue = if (recent.isNotEmpty()) {
+            recent
+        } else {
+            mainActivity.viewModel.songs.value.orEmpty().shuffled()
+        }
+        if (queue.isEmpty()) return
+        listener.playSong(queue.first(), ArrayList(queue))
+    }
+
+    /** 「最常听」卡：优先按名字找到文件夹并进入，找不到就切到文件夹页。 */
+    private fun openTopFolder() {
+        val mainActivity = activity as? MainActivity ?: return
+        val folderName = mainActivity.viewModel.topFolderName.value
+        val folders = mainActivity.viewModel.folders.value.orEmpty()
+        val folderPath = folders.firstOrNull { it.name == folderName }?.path
+            ?: mainActivity.viewModel.songs.value.orEmpty()
+                .firstOrNull { it.path.isNotEmpty() && File(it.path).parentFile?.name == folderName }
+                ?.let { File(it.path).parent }
+        if (folderPath != null) {
+            com.android.musicplayer.presentation.folder.FolderActivity.start(
+                requireContext(),
+                folderPath,
+                folderName ?: ""
+            )
+        } else {
+            // 拿不到具体路径：切到「文件夹」页，让用户自己选
+            activity?.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(
+                R.id.bottom_nav
+            )?.selectedItemId = R.id.nav_folders_item
+        }
     }
 
     override fun onDestroyView() {
@@ -103,13 +176,44 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private inner class HomeSongsAdapter : RecyclerView.Adapter<HomeSongsAdapter.SongViewHolder>() {
-
-        var songs: List<Song> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
+    private fun showSongOptionsMenu(song: Song) {
+        val mainActivity = activity as? MainActivity ?: return
+        val viewModel = mainActivity.viewModel
+        val menuItems = arrayOf(
+            getString(if (song.isPinned) R.string.song_more_unpin else R.string.song_more_pin),
+            getString(R.string.song_more_add_to_playlist),
+            getString(R.string.song_more_delete)
+        )
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
+            .setItems(menuItems) { _, which ->
+                when (which) {
+                    0 -> viewModel.togglePinSong(song)
+                    1 -> PlaylistPickerHelper.showPlaylistPicker(
+                        requireContext(),
+                        this,
+                        playlistRepository,
+                        song
+                    )
+                    2 -> confirmDeleteSong(song)
+                }
             }
+            .show()
+    }
+
+    private fun confirmDeleteSong(song: Song) {
+        val listener = activity as? OnPlaylistAdapterListener ?: return
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
+            .setTitle(R.string.song_delete_confirm_title)
+            .setMessage(getString(R.string.song_delete_confirm_message, song.title ?: ""))
+            .setPositiveButton(R.string.song_delete_confirm) { _, _ ->
+                listener.removeSongItem(song)
+            }
+            .setNegativeButton(R.string.song_delete_cancel, null)
+            .show()
+    }
+
+    private inner class HomeSongsAdapter :
+        ListAdapter<Song, HomeSongsAdapter.SongViewHolder>(SongDiff) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SongViewHolder {
             val itemBinding = HolderSongBinding.inflate(
@@ -121,16 +225,18 @@ class HomeFragment : Fragment() {
         }
 
         override fun onBindViewHolder(holder: SongViewHolder, position: Int) {
-            holder.bind(songs[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = songs.size
 
         private inner class SongViewHolder(
             private val itemBinding: HolderSongBinding
         ) : RecyclerView.ViewHolder(itemBinding.root) {
 
+            /** 当前这一格绑定的歌曲 id，异步封面回调用它判断 ViewHolder 是否已被复用。 */
+            private var boundSongId: String? = null
+
             fun bind(song: Song) {
+                boundSongId = song.id
                 itemBinding.musicItemNameTextView.text = song.title ?: ""
                 itemBinding.musicItemArtistTextView.text = song.artist ?: ""
 
@@ -139,15 +245,16 @@ class HomeFragment : Fragment() {
                 if (!song.albumArt.isNullOrEmpty()) {
                     val nonNullAlbumArt: String = song.albumArt ?: ""
                     itemBinding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
-                        placeholder(R.drawable.placeholder)
+                        placeholder(R.drawable.ic_meow_cat)
                         error(R.drawable.ic_meow_cat)
                     }
                 } else {
                     val contentResolver: ContentResolver? = itemView.context.contentResolver
                     AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
-                        if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
+                        // 用 ViewHolder 记住的 id 比对，避免 RecyclerView 复用导致封面串行
+                        if (boundSongId == loadedSong.id && !albumArtPath.isNullOrEmpty()) {
                             itemBinding.musicItemAvatarImageView.load(File(albumArtPath)) {
-                                placeholder(R.drawable.placeholder)
+                                placeholder(R.drawable.ic_meow_cat)
                                 error(R.drawable.ic_meow_cat)
                             }
                         }
@@ -156,10 +263,28 @@ class HomeFragment : Fragment() {
 
                 itemBinding.root.setOnClickListener {
                     val mainActivity = activity as? MainActivity ?: return@setOnClickListener
-                    val listener = mainActivity as? OnPlaylistAdapterListener ?: return@setOnClickListener
-                    listener.playSong(song, ArrayList(songs))
+                    val listener = mainActivity as? OnPlaylistAdapterListener
+                        ?: return@setOnClickListener
+                    listener.playSong(song, ArrayList(currentList))
+                }
+
+                itemBinding.root.setOnLongClickListener {
+                    showSongOptionsMenu(song)
+                    true
+                }
+
+                itemBinding.songMore.setOnClickListener {
+                    showSongOptionsMenu(song)
                 }
             }
         }
+    }
+
+    private object SongDiff : DiffUtil.ItemCallback<Song>() {
+        override fun areItemsTheSame(oldItem: Song, newItem: Song): Boolean =
+            oldItem.id == newItem.id
+
+        override fun areContentsTheSame(oldItem: Song, newItem: Song): Boolean =
+            oldItem == newItem
     }
 }

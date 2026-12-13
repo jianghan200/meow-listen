@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsRowStyle">
+
+    <ImageView
+        android:id="@+id/row_icon"
+        style="@style/SettingsIconStyle" />
+
+    <LinearLayout style="@style/SettingsTextGroupStyle">
+
+        <TextView
+            android:id="@+id/row_title"
+            style="@style/SettingsTitleStyle" />
+
+        <TextView
+            android:id="@+id/row_summary"
+            style="@style/SettingsSummaryStyle" />
+    </LinearLayout>
+
+    <com.google.android.material.switchmaterial.SwitchMaterial
+        android:id="@+id/row_switch"
+        style="@style/SettingsSwitchStyle" />
+</LinearLayout>

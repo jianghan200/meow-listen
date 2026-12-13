@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/backgroundColor"
+    android:orientation="vertical"
     tools:context=".presentation.main.MainActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="@style/AppTheme.AppBarOverlay"
         android:background="@color/appBarBackground"
+        android:theme="@style/AppTheme.AppBarOverlay"
         app:elevation="0dp">
 
         <androidx.appcompat.widget.Toolbar
@@ -25,22 +26,22 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
                     android:background="@drawable/bg_avatar_round"
+                    android:contentDescription="@null"
                     android:padding="2dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_launcher_cat_tile"
-                    android:contentDescription="@null" />
+                    android:src="@drawable/ic_launcher_cat_tile" />
 
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="@dimen/space_2"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -50,80 +51,89 @@
                         android:layout_height="wrap_content"
                         android:text="@string/app_name"
                         android:textColor="@color/colorTextPrimary"
-                        android:textSize="23sp"
+                        android:textSize="@dimen/text_page_title"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="听音乐 · 学英语 · 快乐成长"
+                        android:text="@string/app_slogan"
                         android:textColor="@color/colorTextSecondary"
-                        android:textSize="12sp" />
+                        android:textSize="@dimen/text_caption" />
                 </LinearLayout>
 
                 <ImageButton
                     android:id="@+id/search_button"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:layout_marginEnd="@dimen/space_1"
                     android:background="@drawable/bg_toolbar_action"
-                    android:contentDescription="@string/search"
-                    android:padding="9dp"
+                    android:contentDescription="@string/main_search"
+                    android:padding="12dp"
                     android:scaleType="center"
                     android:src="@drawable/ic_meow_search" />
 
                 <ImageButton
                     android:id="@+id/more_options_button"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
                     android:background="@drawable/bg_toolbar_action"
-                    android:contentDescription="@string/action_settings"
-                    android:padding="9dp"
+                    android:contentDescription="@string/main_open_settings"
+                    android:padding="12dp"
                     android:scaleType="center"
-                    android:src="@drawable/ic_meow_more" />
+                    android:src="@drawable/ic_settings_24"
+                    android:tint="@color/iconColor" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
-
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/tab_layout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@android:color/transparent"
-            app:tabMode="scrollable"
-            app:tabTextColor="@color/tabUnselectedTextColor"
-            app:tabSelectedTextColor="@color/tabSelectedTextColor"
-            app:tabIndicatorColor="@color/tabSelectedTextColor"
-            app:tabIndicatorHeight="3dp"
-            app:tabIndicatorFullWidth="false"
-            app:tabRippleColor="@android:color/transparent" />
-
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/view_pager"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-    <include
-        android:id="@+id/mini_player"
-        layout="@layout/layout_mini_player"
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/view_pager"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fab_shuffle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/fab_margin"
+            android:contentDescription="@string/main_shuffle_all"
+            app:backgroundTint="@color/colorPrimary"
+            app:srcCompat="@drawable/ic_shuffle_white"
+            app:tint="@color/colorTextPrimary" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/mini_player_host"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:elevation="8dp" />
+        android:paddingStart="@dimen/space_2"
+        android:paddingEnd="@dimen/space_2"
+        android:paddingBottom="@dimen/space_1">
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_shuffle"
-        android:layout_width="wrap_content"
+        <include
+            android:id="@+id/mini_player"
+            layout="@layout/layout_mini_player"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </FrameLayout>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_nav"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="@dimen/fab_margin"
-        android:layout_marginTop="120dp"
-        app:backgroundTint="@color/colorPrimary"
-        app:srcCompat="@drawable/ic_shuffle_white"
-        app:tint="@color/iconColor" />
-
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
-
+        android:background="@color/surface_card"
+        app:elevation="0dp"
+        app:itemIconTint="@color/bottom_nav_item"
+        app:itemTextColor="@color/bottom_nav_item"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu"
+        app:itemTextAppearanceActive="@style/BottomNavLabel"
+        app:itemTextAppearanceInactive="@style/BottomNavLabel" />
+</LinearLayout>

@@ -59,12 +59,14 @@
 
     <ImageButton
         android:id="@+id/song_more"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="@dimen/touch_target_min"
+        android:layout_height="@dimen/touch_target_min"
         android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/a11y_song_more"
+        android:padding="12dp"
+        android:scaleType="center"
         android:src="@android:drawable/ic_menu_more"
         android:tint="@color/colorTextSecondary"
-        android:contentDescription="More options"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />

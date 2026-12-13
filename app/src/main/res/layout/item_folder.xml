@@ -20,7 +20,7 @@
         android:scaleType="centerCrop"
         android:background="@drawable/bg_avatar_round"
         android:padding="4dp"
-        android:src="@drawable/ic_meow_folder_cat"
+        android:src="@drawable/ic_meow_cat"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />
@@ -59,13 +59,13 @@
 
     <ImageButton
         android:id="@+id/folder_more"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="@dimen/touch_target_min"
+        android:layout_height="@dimen/touch_target_min"
         android:background="@drawable/bg_folder_action"
-        android:padding="8dp"
+        android:contentDescription="@string/a11y_folder_more"
+        android:padding="12dp"
         android:scaleType="center"
         android:src="@drawable/ic_meow_chevron_down"
-        android:contentDescription="More options"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />

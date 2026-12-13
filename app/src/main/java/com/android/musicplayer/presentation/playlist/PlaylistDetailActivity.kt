@@ -3,7 +3,9 @@ package com.android.musicplayer.presentation.playlist
 import android.content.Intent
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
+import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityPlaylistBinding
@@ -11,8 +13,10 @@ import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
+import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+import java.io.File
 
 class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
@@ -40,16 +44,21 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             intent.getParcelableExtra(EXTRA_PLAYLIST)
         }
 
-        playlist?.let {
-            supportActionBar?.title = it.name
-            loadPlaylistSongs(it.id)
-        } ?: run {
+        val openedPlaylist = playlist
+        if (openedPlaylist == null) {
             finish()
             return
         }
+        supportActionBar?.title = openedPlaylist.name
 
-        adapter = PlaylistAdapter(this)
+        adapter = PlaylistAdapter(this).apply {
+            onSongLongClick = { song -> showSongActions(song) }
+            moreButtonClickListener = { song -> showSongActions(song) }
+        }
+        // content_main 默认是两列网格，歌曲列表需要单列线性布局
+        binding.contentMain.playlistRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.contentMain.playlistRecyclerView.adapter = adapter
+        loadPlaylistSongs(openedPlaylist.id)
 
         binding.fab.setOnClickListener {
             // Show dialog to add songs to playlist
@@ -75,7 +84,11 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             val availableSongs = allSongs.filter { it.id !in playlistSongIds }
             
             if (availableSongs.isEmpty()) {
-                android.widget.Toast.makeText(this@PlaylistDetailActivity, "没有可添加的歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(
+                    this@PlaylistDetailActivity,
+                    com.android.musicplayer.R.string.playlist_no_addable_songs,
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
                 return@launch
             }
             
@@ -84,8 +97,10 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             val searchEditText = dialogView.findViewById<android.widget.EditText>(com.android.musicplayer.R.id.search_edit_text)
             val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(com.android.musicplayer.R.id.search_results_recycler_view)
             val closeButton = dialogView.findViewById<android.widget.ImageButton>(com.android.musicplayer.R.id.search_close_button)
-            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_title).text = "添加歌曲"
-            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_subtitle).text = "选一首加入播放列表"
+            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_title)
+                .text = getString(com.android.musicplayer.R.string.playlist_add_songs_title)
+            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_subtitle)
+                .text = getString(com.android.musicplayer.R.string.playlist_add_songs_subtitle)
             
             val searchAdapter = AddSongAdapter { song ->
                 // Add song to playlist
@@ -93,7 +108,11 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                     lifecycleScope.launch {
                         playlistRepository.addSongToPlaylist(playlist.id, song.id)
                         loadPlaylistSongs(playlist.id)
-                        android.widget.Toast.makeText(this@PlaylistDetailActivity, "已添加歌曲", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(
+                            this@PlaylistDetailActivity,
+                            com.android.musicplayer.R.string.playlist_song_added,
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             }
@@ -205,13 +224,72 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
         )
     }
 
-    override fun removeSongItem(song: Song) {
-        playlist?.let { playlist ->
-            lifecycleScope.launch {
-                playlistRepository.removeSongFromPlaylist(playlist.id, song.id)
-                loadPlaylistSongs(playlist.id)
+    private fun showSongActions(song: Song) {
+        val actions = arrayOf(
+            getString(R.string.playlist_remove_song),
+            getString(R.string.playlist_view_song_info)
+        )
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.playlist_song_actions)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> confirmRemoveSong(song)
+                    1 -> showSongInfo(song)
+                }
             }
+            .show()
+    }
+
+    private fun confirmRemoveSong(song: Song) {
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.playlist_remove_song)
+            .setMessage(getString(R.string.playlist_remove_song_message, song.title.orEmpty()))
+            .setPositiveButton(R.string.dialog_confirm) { _, _ -> removeSongWithUndo(song) }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    private fun showSongInfo(song: Song) {
+        val unknown = getString(R.string.song_info_unknown)
+        androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.song_detail)
+            .setMessage(
+                getString(
+                    R.string.song_info_message,
+                    song.title ?: unknown,
+                    song.artist ?: unknown,
+                    song.album ?: unknown,
+                    File(song.path).name
+                )
+            )
+            .setPositiveButton(R.string.dialog_confirm, null)
+            .show()
+    }
+
+    private fun removeSongWithUndo(song: Song) {
+        val currentPlaylist = playlist ?: return
+        val removedIndex = adapter?.songs?.indexOfFirst { it.id == song.id } ?: -1
+        lifecycleScope.launch {
+            playlistRepository.removeSongFromPlaylist(currentPlaylist.id, song.id)
+            loadPlaylistSongs(currentPlaylist.id)
+            Snackbar.make(binding.root, R.string.playlist_song_removed, Snackbar.LENGTH_LONG)
+                .setAction(R.string.action_undo) {
+                    restoreSong(currentPlaylist.id, song, removedIndex)
+                }
+                .show()
         }
+    }
+
+    private fun restoreSong(playlistId: Long, song: Song, removedIndex: Int) {
+        lifecycleScope.launch {
+            playlistRepository.addSongToPlaylist(playlistId, song.id, removedIndex.coerceAtLeast(0))
+            loadPlaylistSongs(playlistId)
+            Snackbar.make(binding.root, R.string.playlist_song_restored, Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun removeSongItem(song: Song) {
+        confirmRemoveSong(song)
     }
 
     companion object {

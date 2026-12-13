@@ -2,6 +2,8 @@ package com.android.musicplayer.presentation.folder
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.widget.Toast
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.model.MusicFolder
@@ -33,6 +35,13 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private val folderRepository: FolderRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
 
+    /**
+     * 曲库已经记录过的「路径 → songId」。
+     * 文件夹页是按文件系统列出来的，若自己造 id（path.hashCode），
+     * 同一个文件在曲库里就会变成两条记录（收藏/统计都会一分为二）。
+     */
+    private var knownIdsByPath: Map<String, String> = emptyMap()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityFolderBinding.inflate(layoutInflater)
@@ -44,16 +53,19 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setDisplayShowHomeEnabled(true)
 
-        // Get folder path from intent
-        currentPath = intent.getStringExtra(EXTRA_FOLDER_PATH) ?: ""
-        currentFolderName = intent.getStringExtra(EXTRA_FOLDER_NAME) ?: File(currentPath).name
+        // Restore the folder the user was browsing, then fall back to the intent extras
+        val rootPath = intent.getStringExtra(EXTRA_FOLDER_PATH) ?: ""
+        currentPath = savedInstanceState?.getString(STATE_CURRENT_PATH) ?: rootPath
+        currentFolderName = savedInstanceState?.getString(STATE_CURRENT_FOLDER_NAME)
+            ?: intent.getStringExtra(EXTRA_FOLDER_NAME)
+            ?: File(currentPath).name
 
         if (currentPath.isEmpty()) {
             finish()
             return
         }
 
-        supportActionBar?.title = currentFolderName
+        updateTitleBar()
 
         setupRecyclerViews()
         loadFolderContent()
@@ -108,78 +120,118 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         // Headers toggle expand/collapse
         binding.contentFolder.foldersHeader.setOnClickListener {
-            toggleSection(binding.contentFolder.foldersRecyclerView, binding.contentFolder.foldersToggle)
+            toggleSection(
+                binding.contentFolder.foldersRecyclerView,
+                binding.contentFolder.foldersToggle,
+                getString(R.string.folder_section_folders_collapse),
+                getString(R.string.folder_section_folders_expand)
+            )
         }
         binding.contentFolder.songsHeader.setOnClickListener {
-            toggleSection(binding.contentFolder.songsRecyclerView, binding.contentFolder.songsToggle)
+            toggleSection(
+                binding.contentFolder.songsRecyclerView,
+                binding.contentFolder.songsToggle,
+                getString(R.string.folder_section_songs_collapse),
+                getString(R.string.folder_section_songs_expand)
+            )
         }
     }
 
-    private fun toggleSection(list: android.view.View, toggle: android.view.View) {
-        val expanded = list.visibility == android.view.View.VISIBLE
-        list.visibility = if (expanded) android.view.View.GONE else android.view.View.VISIBLE
+    private fun toggleSection(
+        list: View,
+        toggle: View,
+        collapseDescription: CharSequence,
+        expandDescription: CharSequence
+    ) {
+        val expanded = list.visibility == View.VISIBLE
+        list.visibility = if (expanded) View.GONE else View.VISIBLE
+        toggle.contentDescription = if (expanded) expandDescription else collapseDescription
         toggle.animate()
             .rotation(if (expanded) 0f else 180f)
             .setDuration(160L)
             .start()
     }
 
-    private fun loadFolderContent() {
-        val folder = File(currentPath)
-        if (!folder.exists() || !folder.isDirectory) {
-            return
-        }
+    private data class FolderContent(
+        val songs: List<Song>,
+        val folders: List<Pair<String, String>>
+    )
 
-        // Load songs in this folder (non-recursive) - only list files, don't scan
-        val audioFiles = folder.listFiles()
-            ?.filter { it.isFile && isAudioFile(it) }
-            ?.map { file ->
-                // Create Song object from file without full scan
-                val path = try {
-                    file.canonicalPath
-                } catch (e: Exception) {
-                    file.absolutePath
-                }
-                val fileName = file.nameWithoutExtension
-                val parts = fileName.split(" - ", limit = 2)
-                val artist = if (parts.size > 1) parts[0].trim() else null
-                val title = if (parts.size > 1) parts[1].trim() else parts[0].trim()
-                
-                Song(
-                    id = path.hashCode().toString(),
-                    title = title,
-                    artist = artist ?: "Unknown Artist",
-                    path = path,
-                    albumArt = null,
-                    album = null,
-                    genre = null
-                )
+    private fun loadFolderContent() {
+        val requestedPath = currentPath
+        val unknownArtist = getString(R.string.unknown_artist)
+        lifecycleScope.launch {
+            val content = withContext(Dispatchers.IO) {
+                knownIdsByPath = runCatching { playlistRepository.getSongs() }
+                    .getOrDefault(emptyList())
+                    .associate { it.path to it.id }
+                scanFolder(File(requestedPath), unknownArtist)
             }
-            ?.sortedWith { left, right ->
+            // 用户在加载期间又切换了目录，丢弃过期结果
+            if (currentPath != requestedPath) return@launch
+            renderFolderContent(content)
+        }
+    }
+
+    private fun scanFolder(folder: File, unknownArtist: String): FolderContent {
+        if (!folder.exists() || !folder.isDirectory) {
+            return FolderContent(emptyList(), emptyList())
+        }
+        val children = folder.listFiles() ?: return FolderContent(emptyList(), emptyList())
+
+        val songs = children
+            .filter { it.isFile && isAudioFile(it) }
+            .map { it.toFolderSong(unknownArtist) }
+            .sortedWith { left, right ->
                 NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
             }
-            ?: emptyList()
-        songsAdapter?.songs = audioFiles.map { song ->
-            song.copy(title = song.pathFileNameWithoutExtension())
-        }
-        // Show empty state if no songs
-        binding.contentFolder.songsEmptyText.visibility = if (audioFiles.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
-        binding.contentFolder.songsRecyclerView.visibility = if (audioFiles.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
 
-        // Load subfolders
-        val subfolders = folder.listFiles()
-            // Only show directories not starting with '.'
-            ?.filter { it.isDirectory && !it.name.startsWith(".") }
-            ?.map { it.path to it.name }
-            ?.sortedWith { left, right ->
+        // Only show directories not starting with '.'
+        val folders = children
+            .filter { it.isDirectory && !it.name.startsWith(".") }
+            .map { it.path to it.name }
+            .sortedWith { left, right ->
                 NaturalNameComparator.compare(left.second, right.second)
             }
-            ?: emptyList()
-        foldersAdapter?.folders = subfolders
+
+        return FolderContent(songs, folders)
+    }
+
+    private fun File.toFolderSong(unknownArtist: String): Song {
+        val filePath = try {
+            canonicalPath
+        } catch (e: Exception) {
+            absolutePath
+        }
+        val (artist, title) = splitArtistAndTitle(nameWithoutExtension)
+        return Song(
+            id = knownIdsByPath[filePath] ?: filePath.hashCode().toString(),
+            title = title,
+            artist = artist ?: unknownArtist,
+            path = filePath,
+            albumArt = null,
+            album = null,
+            genre = null
+        )
+    }
+
+    /** 「艺术家 - 标题」式文件名解析一次，标题保持解析结果，不再被原始文件名覆盖 */
+    private fun splitArtistAndTitle(fileName: String): Pair<String?, String> {
+        val parts = fileName.split(" - ", limit = 2)
+        return if (parts.size > 1) parts[0].trim() to parts[1].trim() else null to fileName.trim()
+    }
+
+    private fun renderFolderContent(content: FolderContent) {
+        songsAdapter?.songs = content.songs
+        val songsVisibility = if (content.songs.isEmpty()) View.GONE else View.VISIBLE
+        binding.contentFolder.songsEmptyText.visibility = if (content.songs.isEmpty()) View.VISIBLE else View.GONE
+        binding.contentFolder.songsRecyclerView.visibility = songsVisibility
+
+        foldersAdapter?.folders = content.folders
         // Hide folders section entirely if no subfolders
-        val foldersSectionVisibility = if (subfolders.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
-        binding.contentFolder.foldersHeader.visibility = foldersSectionVisibility
-        binding.contentFolder.foldersRecyclerView.visibility = foldersSectionVisibility
+        val foldersVisibility = if (content.folders.isEmpty()) View.GONE else View.VISIBLE
+        binding.contentFolder.foldersHeader.visibility = foldersVisibility
+        binding.contentFolder.foldersRecyclerView.visibility = foldersVisibility
     }
 
     private fun isAudioFile(file: File): Boolean {
@@ -231,15 +283,6 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         )
     }
 
-    private fun Song.pathFileNameWithoutExtension(): String {
-        val fileName = try {
-            File(path).name
-        } catch (e: Exception) {
-            path
-        }
-        return fileName.substringBeforeLast('.')
-    }
-
     override fun removeSongItem(song: Song) {
         // Not implemented for folder view
     }
@@ -272,8 +315,37 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun navigateToFolder(folderPath: String, folderName: String) {
         currentPath = folderPath
         currentFolderName = folderName
-        supportActionBar?.title = folderName
+        updateTitleBar()
         loadFolderContent()
+    }
+
+    /**
+     * 标题显示当前目录名，副标题显示上一级目录，让系统返回键「上一层」的行为可预期。
+     */
+    private fun updateTitleBar() {
+        supportActionBar?.title = currentFolderName
+        val rootPath = intent.getStringExtra(EXTRA_FOLDER_PATH).orEmpty()
+        supportActionBar?.subtitle = if (currentPath != rootPath) {
+            File(currentPath).parentFile?.name?.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.folder_subtitle_parent, it) }
+                ?: getString(R.string.folder_subtitle_depth, folderDepth(rootPath, currentPath) + 1)
+        } else {
+            null
+        }
+    }
+
+    private fun folderDepth(rootPath: String, path: String): Int {
+        val root = File(rootPath).absoluteFile
+        val current = File(path).absoluteFile
+        if (!current.path.startsWith(root.path)) return 0
+        val relative = current.path.removePrefix(root.path).trim(File.separatorChar)
+        return if (relative.isEmpty()) 0 else relative.count { it == File.separatorChar } + 1
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_CURRENT_PATH, currentPath)
+        outState.putString(STATE_CURRENT_FOLDER_NAME, currentFolderName)
     }
 
     private fun start(folderPath: String, folderName: String) {
@@ -287,6 +359,8 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     companion object {
         const val EXTRA_FOLDER_PATH = "extra_folder_path"
         const val EXTRA_FOLDER_NAME = "extra_folder_name"
+        private const val STATE_CURRENT_PATH = "state_current_path"
+        private const val STATE_CURRENT_FOLDER_NAME = "state_current_folder_name"
 
         fun start(context: android.content.Context, folderPath: String, folderName: String) {
             val intent = Intent(context, FolderActivity::class.java)
@@ -349,7 +423,13 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun showFolderOptionsMenu(folderPath: String, folderName: String) {
         androidx.appcompat.app.AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(folderName)
-            .setItems(arrayOf("添加到播放列表", "添加到快捷方式", "打开")) { _, which ->
+            .setItems(
+                arrayOf(
+                    getString(R.string.folder_action_add_to_playlist),
+                    getString(R.string.folder_action_add_shortcut),
+                    getString(R.string.folder_action_open)
+                )
+            ) { _, which ->
                 when (which) {
                     0 -> {
                         // Add songs in this folder to playlist
@@ -369,46 +449,37 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun addFolderSongsToPlaylist(folderPath: String, folderName: String) {
-        val folder = File(folderPath)
-        if (!folder.exists() || !folder.isDirectory) return
+        val unknownArtist = getString(R.string.unknown_artist)
+        lifecycleScope.launch {
+            val songs = withContext(Dispatchers.IO) { collectFolderSongs(File(folderPath), unknownArtist) }
+            if (songs.isEmpty()) {
+                Toast.makeText(this@FolderActivity, R.string.folder_no_audio_files, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            PlaylistPickerHelper.addSongsToPlaylistByGroup(
+                this@FolderActivity, this@FolderActivity, playlistRepository, songs, folderName
+            )
+        }
+    }
 
-        // Recursively collect all audio files in this folder
-        val songs = mutableListOf<com.android.musicplayer.data.model.Song>()
-        fun collectSongs(dir: File) {
+    /** 递归收集目录下的音频文件；只在 IO 线程调用 */
+    private fun collectFolderSongs(folder: File, unknownArtist: String): List<Song> {
+        if (!folder.exists() || !folder.isDirectory) return emptyList()
+        val songs = mutableListOf<Song>()
+
+        fun collect(dir: File) {
             dir.listFiles()?.forEach { file ->
                 if (file.isDirectory && !file.name.startsWith(".")) {
-                    collectSongs(file)
+                    collect(file)
                 } else if (file.isFile && isAudioFile(file)) {
-                    val path = try { file.canonicalPath } catch (e: Exception) { file.absolutePath }
-                    val fileName = file.nameWithoutExtension
-                    val parts = fileName.split(" - ", limit = 2)
-                    val artist = if (parts.size > 1) parts[0].trim() else null
-                    val title = if (parts.size > 1) parts[1].trim() else parts[0].trim()
-                    songs.add(
-                        com.android.musicplayer.data.model.Song(
-                            id = path.hashCode().toString(),
-                            title = title,
-                            artist = artist ?: "Unknown Artist",
-                            path = path,
-                            albumArt = null,
-                            album = null,
-                            genre = null
-                        )
-                    )
+                    songs.add(file.toFolderSong(unknownArtist))
                 }
             }
         }
-        collectSongs(folder)
-        songs.sortWith { left, right ->
-            NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
-        }
 
-        if (songs.isNotEmpty()) {
-            PlaylistPickerHelper.addSongsToPlaylistByGroup(
-                this, this, playlistRepository, songs, folderName
-            )
-        } else {
-            android.widget.Toast.makeText(this, "文件夹内没有歌曲", android.widget.Toast.LENGTH_SHORT).show()
+        collect(folder)
+        return songs.sortedWith { left, right ->
+            NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
         }
     }
 
@@ -424,7 +495,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 }
                 
                 if (existingShortcut != null) {
-                    android.widget.Toast.makeText(this@FolderActivity, "快捷方式已存在", android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@FolderActivity, R.string.folder_shortcut_exists, Toast.LENGTH_SHORT).show()
                     return@launch
                 }
 
@@ -442,7 +513,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     folderRepository.insertFolder(shortcut)
                 }
                 
-                android.widget.Toast.makeText(this@FolderActivity, "已添加到快捷方式", android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@FolderActivity, R.string.folder_shortcut_added, Toast.LENGTH_SHORT).show()
                 
                 // Notify MainActivity to refresh folders immediately
                 // Use LocalBroadcastManager for more reliable delivery if MainActivity is in foreground
@@ -452,7 +523,11 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 // Also send the general refresh broadcast as fallback
                 sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
             } catch (e: Exception) {
-                android.widget.Toast.makeText(this@FolderActivity, "添加失败: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@FolderActivity,
+                    getString(R.string.folder_shortcut_failed, e.message.orEmpty()),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

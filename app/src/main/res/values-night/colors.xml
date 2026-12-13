@@ -1,43 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Primary colors (same for both themes) -->
+    <!-- ==================== 品牌色 ==================== -->
     <color name="colorPrimary">#FFB72F</color>
     <color name="colorPrimaryDark">#211811</color>
     <color name="colorPrimaryLight">#7A5432</color>
     <color name="colorAccent">#FF8E70</color>
 
-    <!-- Dark Mode text colors -->
+    <!-- ==================== 文字 ==================== -->
+    <!-- #FFF5E8 on #1C1511 = 16.72:1 -->
     <color name="colorTextPrimary">#FFF5E8</color>
+    <!-- #D1B9A3 on #2A2019 = 8.48:1 -->
     <color name="colorTextSecondary">#D1B9A3</color>
     <color name="colorTextHint">#9E816C</color>
     <color name="gainsBoro">#B0B0B0</color>
     <color name="whiteSmoke">#1E1E1E</color>
-    
-    <!-- Dark Mode background colors -->
+    <color name="colorTextAccent">#FFB074</color>
+
+    <!-- ==================== 表面（深色暖棕，绝不能用浅色值） ==================== -->
     <color name="backgroundColor">#1C1511</color>
     <color name="surfaceColor">#2A2019</color>
     <color name="surfaceVariant">#38291F</color>
     <color name="cardBackground">@color/surfaceColor</color>
-    
-    <!-- Icon and control colors -->
+    <color name="surface_card">#2A2019</color>
+    <color name="surface_raised">#33281F</color>
+    <color name="surface_sunken">#221A14</color>
+    <color name="surface_tint_cream">#3E3122</color>
+    <color name="surface_tint_chip">#3A2A2E</color>
+    <color name="surface_tint_yellow">#40331F</color>
+    <color name="surface_tint_yellow_end">#64501F</color>
+    <color name="surface_tint_on_yellow">#4A3A22</color>
+
+    <!-- ==================== 描边/分割 ==================== -->
+    <color name="stroke_default">#4E3B2C</color>
+    <color name="stroke_soft">#453427</color>
+    <color name="stroke_hero">#5E4A2E</color>
+    <color name="dividerColor">#4E3B2C</color>
+
+    <!-- ==================== 图标/控件 ==================== -->
     <color name="iconColor">#FFE0B6</color>
     <color name="song_player_icon_color">#FFFFFF</color>
     <color name="song_player_toggle_icon_color">#FFFFFF</color>
-    <color name="dividerColor">#424242</color>
-
-    <!-- Progress bar colors -->
-    <color name="progressBarColor">#FF9B74</color>
+    <color name="progressBarColor">#FF9B4A</color>
     <color name="progressBarBackground">#5B4436</color>
-    
-    <!-- Tab colors for Dark Mode - use lighter orange (#FFCC80) for maximum contrast and readability -->
-    <color name="tabSelectedTextColor">#FFD27A</color>
-    <color name="tabUnselectedTextColor">#D1B9A3</color>
-    <color name="appBarBackground">#1C1511</color>
 
-    <!-- Song player -->
-    <color name="song_player_badge_background">#33FFA936</color>
-    <color name="song_player_drag_handle">#3C3C3C</color>
-    <color name="song_player_queue_item_past_text">#5E5E5E</color>
+    <!-- ==================== 导航 ==================== -->
+    <color name="tabSelectedTextColor">#FFD27A</color>
+    <color name="tabUnselectedTextColor">#C7AC96</color>
+    <color name="appBarBackground">#1C1511</color>
+    <color name="nav_selected">#FFD27A</color>
+    <color name="nav_unselected">#C7AC96</color>
+    <color name="nav_indicator">#5A4426</color>
+
+    <!-- ==================== 播放页 ==================== -->
+    <color name="player_gradient_start">#19709F</color>
+    <color name="player_gradient_center">#145C87</color>
+    <color name="player_gradient_end">#0F4A6E</color>
+    <color name="text_on_media">#FFFFFF</color>
+    <color name="text_on_media_soft">#E4EDF3</color>
+    <color name="player_seekbar_track">#66FFFFFF</color>
+    <color name="song_player_badge_background">#33FFB72F</color>
+    <color name="song_player_drag_handle">#8FB3C9</color>
+    <color name="song_player_queue_item_past_text">#B9CBD8</color>
+
+    <!-- ==================== 小播放器 ==================== -->
+    <color name="mini_player_gradient_start">#4A3A1E</color>
+    <color name="mini_player_gradient_end">#6B5220</color>
+
+    <!-- ==================== 语义 ==================== -->
+    <color name="destructive">#FF8A7A</color>
+    <color name="destructive_container">#43231E</color>
+    <color name="success">#7BC39B</color>
+    <color name="scrim_modal">#7A000000</color>
+
+    <!-- ==================== 猫咪插画辅助色 ==================== -->
     <color name="meowPink">#FF7FAD</color>
     <color name="meowOrange">#FF9B4A</color>
     <color name="meowYellow">#FFE16D</color>

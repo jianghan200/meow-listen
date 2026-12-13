@@ -20,7 +20,7 @@
         android:scaleType="centerCrop"
         android:background="@drawable/bg_avatar_round"
         android:padding="4dp"
-        android:src="@drawable/ic_launcher_cat_tile"
+        android:src="@drawable/ic_meow_cat"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />

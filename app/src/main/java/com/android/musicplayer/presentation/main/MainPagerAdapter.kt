@@ -12,14 +12,9 @@ class MainPagerAdapter(fragmentActivity: FragmentActivity) : FragmentStateAdapte
         return when (TabPosition.fromPosition(position)) {
             TabPosition.HOME -> HomeFragment()
             TabPosition.FOLDERS -> FoldersFragment()
+            TabPosition.LIBRARY -> LibraryFragment()
             TabPosition.GROWTH -> GrowthFragment()
-            TabPosition.ALBUMS -> AlbumsFragment()
-            TabPosition.ARTISTS -> ArtistsFragment()
-            TabPosition.GENRES -> GenresFragment()
-            TabPosition.PLAYLISTS -> PlaylistsFragment()
-            TabPosition.SONGS -> SongsFragment()
-            else -> FoldersFragment()
+            else -> HomeFragment()
         }
     }
 }
-

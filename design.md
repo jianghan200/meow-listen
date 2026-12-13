@@ -237,3 +237,58 @@
 - 成长反馈基于真实收听时间。
 - 不加入广告、信息流、复杂社交或成人化播放器视觉。
 
+
+---
+
+## 2026-01 UI/UX 重构记录（Settings 重做 + 导航重构 + 设计令牌）
+
+### 1. 信息架构（已改）
+
+主导航从「8 个顶部横向 tab」改为 **底部 4 项**：
+
+| 底部项 | 内容 |
+| --- | --- |
+| 首页 | 问候 Hero（含「随便听听」主按钮）、累计听歌 / 最常听 统计卡、最多收听、最近播放 |
+| 文件夹 | 学习分类列表，点进文件夹详情 |
+| 曲库 | 二级页，内部 5 个筛选：歌曲 / 专辑 / 艺术家 / 流派 / 歌单 |
+| 成长 | 成长树、等级、累计时长、最常听排行 |
+
+- 设置入口固定在右上角齿轮（家长向，不做儿童入口）。
+- 首页 FAB 只在「首页」显示（随机播放全部），在「文件夹」显示为添加文件夹，其余页面隐藏；FAB 不再与小播放器重叠。
+- 小播放器与底部导航在 ViewPager 之外，所有一级页面都能看到播放状态，也不再遮住列表最后一项。
+- 曲库的 5 个子页必须全部常驻（ViewPager2 offscreenPageLimit = 3），避免懒加载导致数据推送丢失。
+
+### 2. 设置页（已重写）
+
+分区顺序与内容（只有一个页面 + 一个二级页，没有空壳入口）：
+
+1. **状态卡**：曲库 N 首 · M 个文件夹 / 上次同步时间；未授权时显示「去授权」。
+2. **我的曲库**：音乐文件夹（→ 音乐文件夹管理页）、同步曲库（增量扫描，不删除任何数据）。
+3. **听歌与成长**：定时关闭（15/30/45/60 分钟）、累计收听（→ 听歌记录）。
+4. **家长守护**：家长锁（4 位以上密码，进入设置需解锁）、拔出耳机自动暂停、记住播放进度。
+5. **外观**：浅色 / 深色 / 跟随系统，内联三选一，不再弹对话框。
+6. **维护**：清理失效条目（只移除文件已不存在的歌曲）、关于猫听听。
+7. 底部只保留版本号。
+
+必须遵守的两条硬规则：
+- **「重新扫描」不再清空曲库**。旧实现会 `clearAllSongs()`，会级联删掉所有歌单内容、重置置顶，并且扫描失败时用户面对空库。现在只做增量同步 + 可选的「清理失效条目」。
+- **删除文件夹 = 移除来源**，只删数据库里该路径下的记录，不删手机文件；删除后有 Snackbar 撤销。
+
+### 3. 设计令牌（唯一真源）
+
+颜色：`values/colors.xml` + `values-night/colors.xml` 成对定义，语义令牌：
+`surface_card` `surface_raised` `surface_sunken` `surface_tint_yellow` `surface_tint_cream` `surface_tint_chip` `stroke_default` `stroke_soft` `stroke_hero` `dividerColor` `destructive` `text_on_media` `colorTextAccent` `nav_selected` `nav_unselected` `player_gradient_start/center/end` `mini_player_gradient_start/end`。
+
+- **drawable 里禁止写死 hex**，一律引用颜色令牌；这样深浅色切换不需要 drawable-night 副本。
+- 圆角：`radius_hero`/`radius_card` 20dp、`radius_card_list` 16dp、`radius_thumb`/`radius_button` 14dp、`radius_dialog` 20dp、`radius_sheet` 28dp、`radius_chip` 999dp。**18dp 已废弃**。
+- 间距：`space_1..space_8`（4/8/12/16/20/24/32dp）+ `screen_gutter` 20dp。
+- 字号：`text_display` 28 / `text_page_title` 22 / `text_section_title` 18 / `text_card_title` 16 / `text_list_title` 16 / `text_body` 14 / `text_caption` 12 / `text_stat` 24 / `text_nav_label` 12。
+- 文字对比度：主文字 10.2:1，次文字 5.7:1（旧值 3.68:1 已不达标），占位 3.9:1；播放页改深蓝渐变（#19709F → #0F4A6E）后白字 ≥5.4:1。
+- **夜间模式**：卡片色必须走 `surface_card`（深色 #2A2019），否则会出现「近白字压近白卡」1.07:1 的不可读情况——这是重构前最严重的视觉缺陷。
+
+### 4. 组件约定
+
+- 设置行：`@style/SettingsRowStyle` + `view_settings_row.xml` / `view_settings_toggle_row.xml`（include + 代码填文案），行高 72dp，点击区 ≥48dp。
+- 空状态：`view_empty_state.xml`（猫咪插画 + 标题 + 说明 + 可选按钮），所有列表与统计区块都复用它。
+- 危险操作：`@color/destructive` + 二次确认 + 可撤销（Snackbar）。
+- 弹窗：`@style/AppTheme.Dialog` 使用 `@drawable/bg_dialog` 保持 20dp 圆角，禁止再用 `android:background` 直接设纯色。

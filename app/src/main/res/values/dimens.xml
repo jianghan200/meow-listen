@@ -1,20 +1,58 @@
 <resources>
+    <!-- ==================== 圆角（design.md 档位，18dp 不再使用） ==================== -->
+    <dimen name="radius_hero">20dp</dimen>
+    <dimen name="radius_card">20dp</dimen>
+    <dimen name="radius_card_list">16dp</dimen>
+    <dimen name="radius_thumb">14dp</dimen>
+    <dimen name="radius_button">14dp</dimen>
+    <dimen name="radius_dialog">20dp</dimen>
+    <dimen name="radius_sheet">28dp</dimen>
+    <dimen name="radius_icon_box">14dp</dimen>
+    <dimen name="radius_chip">999dp</dimen>
+
+    <!-- ==================== 间距（4dp 节奏） ==================== -->
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="space_8">32dp</dimen>
     <dimen name="fab_margin">16dp</dimen>
 
-    <dimen name="display4">112sp</dimen><!--Black 54%-->
-    <dimen name="display3">56sp</dimen><!--Black 54%-->
-    <dimen name="display2">45sp</dimen><!--Black 54% & leading 48dp-->
-    <dimen name="display1">34sp</dimen><!--Black 54% & leading 40dp-->
+    <!-- 页面左右安全边距 -->
+    <dimen name="screen_gutter">20dp</dimen>
 
-    <dimen name="headline">24sp</dimen><!--Black 87% & leading 32dp-->
-    <dimen name="title">20sp</dimen><!--Black 87%-->
+    <!-- 列表项 -->
+    <dimen name="row_min_height">72dp</dimen>
+    <dimen name="list_item_height">72dp</dimen>
+    <dimen name="list_thumb_size">56dp</dimen>
+    <dimen name="list_bottom_inset">96dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
 
-    <dimen name="subheading2">16sp</dimen><!--Black 87% & leading 28dp-->
-    <dimen name="subheading1">15sp</dimen><!--Black 87% & leading 24dp-->
-    <dimen name="body2">14sp</dimen><!--Black 87% & leading 24dp-->
-    <dimen name="body1">13sp</dimen><!--Black 87% & leading 20dp-->
+    <!-- ==================== 字号档位（design.md 7 档，替换 12 级 Material 遗留） ==================== -->
+    <dimen name="text_display">28sp</dimen>
+    <dimen name="text_page_title">22sp</dimen>
+    <dimen name="text_section_title">18sp</dimen>
+    <dimen name="text_card_title">16sp</dimen>
+    <dimen name="text_list_title">16sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_stat">24sp</dimen>
+    <dimen name="text_nav_label">12sp</dimen>
 
-    <dimen name="caption">12sp</dimen><!--Black 54%-->
+    <!-- 旧令牌保留（避免一次性大规模改动），新代码请使用上面的语义档位 -->
+    <dimen name="display4">112sp</dimen>
+    <dimen name="display3">56sp</dimen>
+    <dimen name="display2">45sp</dimen>
+    <dimen name="display1">34sp</dimen>
+    <dimen name="headline">24sp</dimen>
+    <dimen name="title">20sp</dimen>
+    <dimen name="subheading2">16sp</dimen>
+    <dimen name="subheading1">15sp</dimen>
+    <dimen name="body2">14sp</dimen>
+    <dimen name="body1">13sp</dimen>
+    <dimen name="caption">12sp</dimen>
     <dimen name="button">14sp</dimen>
 
     <!-- Song player -->
@@ -27,9 +65,7 @@
     <dimen name="song_player_seekbar_margin_top">20dp</dimen>
     <dimen name="song_player_controls_margin_top">0dp</dimen>
     <dimen name="song_player_control_button_size">48dp</dimen>
-
     <dimen name="song_player_control_button_padding">8dp</dimen>
-
     <dimen name="song_player_toggle_size">48dp</dimen>
     <dimen name="song_player_control_spacing">12dp</dimen>
     <dimen name="song_player_control_spacing_large">24dp</dimen>
@@ -44,5 +80,4 @@
     <dimen name="song_player_badge_text">12sp</dimen>
     <dimen name="song_player_collection_text">20sp</dimen>
     <dimen name="song_player_queue_title_text">18sp</dimen>
-
 </resources>

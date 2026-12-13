@@ -1,8 +1,10 @@
 package com.android.player
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.Handler
@@ -33,6 +35,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
 
     private var pendingShuffle: Boolean? = null
     private var pendingRepeatMode: Int = -1
+    private var pendingSeekPosition: Long? = null
 
     private val mHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
@@ -42,6 +45,15 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
                 ACTION_STOP -> {
                     mService?.stop()
                     songPlayerViewModel.stop()
+                }
+                ACTION_NEXT -> mService?.skipToNext()
+                ACTION_PREVIOUS -> mService?.skipToPrevious()
+                ACTION_TOGGLE -> mService?.toggle()
+                ACTION_SEEK -> {
+                    pendingSeekPosition?.let {
+                        mService?.seekTo(it)
+                        pendingSeekPosition = null
+                    }
                 }
                 ACTION_SHUFFLE -> {
                     pendingShuffle?.let {
@@ -69,10 +81,14 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
             mService = binder.service
             mBound = true
             mService?.subscribeToSongPlayerUpdates()
+            mService?.syncPlaybackPreferences()
             mService?.addListener(this@BaseSongPlayerActivity)
             // Only send message if msg is set (non-zero), otherwise just bind to receive updates
             if (msg != 0) {
-                mHandler.sendEmptyMessage(msg)
+                // Consume the pending action so a later plain bind does not replay it.
+                val pendingMsg = msg
+                msg = 0
+                mHandler.sendEmptyMessage(pendingMsg)
             }
         }
 
@@ -81,6 +97,28 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
             mService?.removeListener()
             mService = null
         }
+    }
+
+    /** 定时关闭到点时由 app 层广播过来，播放页负责真正暂停。 */
+    private val sleepTimerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ACTION_SLEEP_TIMER_FIRED) pause()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ACTION_SLEEP_TIMER_FIRED)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(sleepTimerReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(sleepTimerReceiver, filter)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { unregisterReceiver(sleepTimerReceiver) }
     }
 
     protected fun bindPlayerService() {
@@ -110,21 +148,31 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         else mHandler.sendEmptyMessage(msg)
     }
 
+    /**
+     * Transport controls must survive a missing binding: the mini player on the home screen calls
+     * them directly, so each one binds first and lets [mConnection] replay the pending action.
+     */
+    private fun sendCommandOrBind(action: Int) {
+        msg = action
+        if (mService == null) bindPlayerService() else mHandler.sendEmptyMessage(action)
+    }
+
     fun next() {
-        mService?.skipToNext()
+        sendCommandOrBind(ACTION_NEXT)
     }
 
     fun previous() {
-        mService?.skipToPrevious()
+        sendCommandOrBind(ACTION_PREVIOUS)
     }
 
     fun toggle() {
-        mService?.toggle()
+        sendCommandOrBind(ACTION_TOGGLE)
     }
 
     fun seekTo(position: Long?) {
         position?.let { nonNullPosition ->
-            mService?.seekTo(nonNullPosition)
+            pendingSeekPosition = nonNullPosition
+            sendCommandOrBind(ACTION_SEEK)
         }
     }
 
@@ -205,6 +253,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     companion object {
+        const val ACTION_SLEEP_TIMER_FIRED = "com.android.musicplayer.action.SLEEP_TIMER_FIRED"
         const val PLAY_LIST_KEY = "PLAY_LIST_KEY"
         const val MEDIA_ITEM_KEY = "MEDIA_ITEM_KEY"
         private const val ACTION_PLAY_SONG_IN_LIST = 1
@@ -212,5 +261,9 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         private const val ACTION_STOP = 3
         private const val ACTION_SHUFFLE = 4
         private const val ACTION_REPEAT = 5
+        private const val ACTION_NEXT = 6
+        private const val ACTION_PREVIOUS = 7
+        private const val ACTION_TOGGLE = 8
+        private const val ACTION_SEEK = 9
     }
 }

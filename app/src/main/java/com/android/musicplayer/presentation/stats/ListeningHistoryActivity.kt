@@ -8,9 +8,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.dao.DailyListeningStat
 import com.android.musicplayer.data.source.local.dao.HourlyListeningStat
 import com.android.musicplayer.data.source.local.dao.ListeningHistoryItem
@@ -18,6 +21,7 @@ import com.android.musicplayer.databinding.ActivityListeningHistoryBinding
 import com.android.musicplayer.databinding.ItemListeningBarBinding
 import com.android.musicplayer.databinding.ItemListeningHistoryBinding
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
+import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,7 +38,8 @@ class ListeningHistoryActivity : AppCompatActivity() {
     private val hourlyAdapter = BarAdapter()
     private val weekAdapter = BarAdapter()
     private val monthAdapter = BarAdapter()
-    private val historyAdapter = HistoryAdapter()
+    private val historyAdapter = HistoryAdapter { item -> playHistoryItem(item) }
+    private var historyItems: List<ListeningHistoryItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,13 +101,38 @@ class ListeningHistoryActivity : AppCompatActivity() {
             val todayMillis = hourly.sumOf { it.listenedMillis }
             binding.historyTotalTime.text = ListeningTimeFormatter.format(totalMillis)
             binding.historyTodayTime.text = ListeningTimeFormatter.format(todayMillis)
-            hourlyAdapter.items = buildHourlyItems(hourly)
-            weekAdapter.items = buildDailyItems(week, weekStart, 7, "MM/dd")
-            monthAdapter.items = buildDailyItems(month, monthStart, 30, "MM/dd")
-            historyAdapter.items = history
+            hourlyAdapter.submitList(buildHourlyItems(hourly))
+            weekAdapter.submitList(buildDailyItems(week, weekStart, 7, "MM/dd"))
+            monthAdapter.submitList(buildDailyItems(month, monthStart, 30, "MM/dd"))
+            historyItems = history
+            historyAdapter.submitList(history)
             binding.historyEmptyText.visibility = if (history.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         }
     }
+
+    private fun playHistoryItem(item: ListeningHistoryItem) {
+        val selectedSong = item.toSong()
+        val queue = ArrayList<Song>()
+        queue.addAll(historyItems.map { it.toSong() }.distinctBy { it.id })
+        if (queue.none { it.id == selectedSong.id }) {
+            queue.add(selectedSong)
+        }
+        SongPlayerActivity.start(
+            this,
+            selectedSong,
+            queue,
+            SongPlayerActivity.QUEUE_SOURCE_ALL,
+            getString(R.string.song_player_queue_source_all)
+        )
+    }
+
+    private fun ListeningHistoryItem.toSong(): Song = Song(
+        id = songId,
+        title = title,
+        artist = artist ?: getString(R.string.unknown_artist),
+        path = path,
+        albumArt = null
+    )
 
     private fun buildHourlyItems(stats: List<HourlyListeningStat>): List<BarItem> {
         val map = stats.associate { it.hour.toIntOrNull().orZero() to it.listenedMillis }
@@ -143,25 +173,16 @@ class ListeningHistoryActivity : AppCompatActivity() {
 
     private data class BarItem(val label: String, val listenedMillis: Long)
 
-    private class BarAdapter : RecyclerView.Adapter<BarAdapter.ViewHolder>() {
-        var items: List<BarItem> = emptyList()
-            set(value) {
-                field = value
-                maxMillis = value.maxOfOrNull { it.listenedMillis } ?: 0L
-                notifyDataSetChanged()
-            }
-
-        private var maxMillis: Long = 0L
+    private class BarAdapter : ListAdapter<BarItem, BarAdapter.ViewHolder>(BAR_ITEM_DIFF) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             return ViewHolder(ItemListeningBarBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            holder.bind(items[position], maxMillis)
+            val maxMillis = currentList.maxOfOrNull { it.listenedMillis } ?: 0L
+            holder.bind(getItem(position), maxMillis)
         }
-
-        override fun getItemCount(): Int = items.size
 
         class ViewHolder(private val binding: ItemListeningBarBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind(item: BarItem, maxMillis: Long) {
@@ -172,27 +193,22 @@ class ListeningHistoryActivity : AppCompatActivity() {
         }
     }
 
-    private class HistoryAdapter : RecyclerView.Adapter<HistoryAdapter.ViewHolder>() {
-        var items: List<ListeningHistoryItem> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    private class HistoryAdapter(
+        private val onItemClick: (ListeningHistoryItem) -> Unit
+    ) : ListAdapter<ListeningHistoryItem, HistoryAdapter.ViewHolder>(HISTORY_ITEM_DIFF) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             return ViewHolder(ItemListeningHistoryBinding.inflate(LayoutInflater.from(parent.context), parent, false))
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            holder.bind(items[position])
+            holder.bind(getItem(position), onItemClick)
         }
-
-        override fun getItemCount(): Int = items.size
 
         class ViewHolder(private val binding: ItemListeningHistoryBinding) : RecyclerView.ViewHolder(binding.root) {
             private val timeFormatter = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
 
-            fun bind(item: ListeningHistoryItem) {
+            fun bind(item: ListeningHistoryItem, onItemClick: (ListeningHistoryItem) -> Unit) {
                 binding.historyTitle.text = item.title ?: itemView.context.getString(R.string.unknown_song)
                 binding.historySubtitle.text = itemView.context.getString(
                     R.string.listening_history_item_subtitle,
@@ -200,7 +216,22 @@ class ListeningHistoryActivity : AppCompatActivity() {
                     item.folderName ?: itemView.context.getString(R.string.home_folder_placeholder)
                 )
                 binding.historyTime.text = ListeningTimeFormatter.format(item.listenedMillis)
+                binding.root.setOnClickListener { onItemClick(item) }
             }
+        }
+    }
+
+    companion object {
+        private val BAR_ITEM_DIFF = object : DiffUtil.ItemCallback<BarItem>() {
+            override fun areItemsTheSame(oldItem: BarItem, newItem: BarItem): Boolean = oldItem.label == newItem.label
+            override fun areContentsTheSame(oldItem: BarItem, newItem: BarItem): Boolean = oldItem == newItem
+        }
+
+        private val HISTORY_ITEM_DIFF = object : DiffUtil.ItemCallback<ListeningHistoryItem>() {
+            override fun areItemsTheSame(oldItem: ListeningHistoryItem, newItem: ListeningHistoryItem): Boolean =
+                oldItem.sessionId == newItem.sessionId
+            override fun areContentsTheSame(oldItem: ListeningHistoryItem, newItem: ListeningHistoryItem): Boolean =
+                oldItem == newItem
         }
     }
 }

@@ -2,6 +2,8 @@ package com.android.musicplayer.presentation.main
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
@@ -19,6 +21,12 @@ class FoldersFragment : BaseTabFragment() {
     var onFolderClick: ((MusicFolder) -> Unit)? = null
     private val folderRepository: FolderRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
+
+    // 文件夹页的浮动按钮会压住列表底部，留出 96dp 的呼吸空间
+    override val listBottomInset: Int = R.dimen.list_bottom_inset
+
+    override fun emptyStateText(): Pair<Int, Int> =
+        R.string.empty_folders_title to R.string.empty_folders_body
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = FoldersAdapter(
@@ -66,7 +74,7 @@ class FoldersFragment : BaseTabFragment() {
     }
 
     fun updateFolders(folders: List<MusicFolder>) {
-        adapter?.folders = folders
+        adapter?.submitList(folders)
     }
 
     override fun onResume() {
@@ -77,14 +85,7 @@ class FoldersFragment : BaseTabFragment() {
     inner class FoldersAdapter(
         private val onFolderClick: (MusicFolder) -> Unit,
         private val onFolderLongClick: ((MusicFolder) -> Unit)? = null
-    ) :
-        RecyclerView.Adapter<FoldersAdapter.FolderViewHolder>() {
-
-        var folders: List<MusicFolder> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    ) : ListAdapter<MusicFolder, FoldersAdapter.FolderViewHolder>(FolderDiff) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FolderViewHolder {
             val binding = ItemFolderBinding.inflate(
@@ -96,24 +97,25 @@ class FoldersFragment : BaseTabFragment() {
         }
 
         override fun onBindViewHolder(holder: FolderViewHolder, position: Int) {
-            holder.bind(folders[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = folders.size
 
         inner class FolderViewHolder(private val binding: ItemFolderBinding) :
             RecyclerView.ViewHolder(binding.root) {
 
+            /** 当前这一格绑定的文件夹路径，异步封面回调用它判断 ViewHolder 是否已被复用。 */
+            private var boundFolderPath: String? = null
+
             fun bind(folder: MusicFolder) {
+                boundFolderPath = folder.path
+
                 // Show folder name with shortcut indicator
                 val displayName = if (folder.isShortcut) "⭐ ${folder.name}" else folder.name
                 binding.folderName.text = displayName
                 binding.folderPath.text = folder.path
 
                 // Load folder cover art (like album) - get first song in folder
-                binding.folderIcon.setImageResource(
-                    com.android.musicplayer.R.drawable.ic_launcher_cat_tile
-                )
+                binding.folderIcon.setImageResource(R.drawable.ic_meow_cat)
 
                 // Try to load cover art from first song in folder
                 val mainActivity = activity as? MainActivity
@@ -121,21 +123,21 @@ class FoldersFragment : BaseTabFragment() {
                     ?.firstOrNull { song ->
                         val songFile = java.io.File(song.path)
                         val folderFile = java.io.File(folder.path)
-                        songFile.parent == folderFile.absolutePath || 
-                        songFile.absolutePath.startsWith(folderFile.absolutePath)
+                        songFile.parent == folderFile.absolutePath ||
+                            songFile.absolutePath.startsWith(folderFile.absolutePath)
                     }
 
                 if (firstSong != null) {
                     val contentResolver: ContentResolver? = binding.root.context.contentResolver
                     com.android.musicplayer.utils.AlbumArtLoader.loadAlbumArtAsync(
-                        firstSong, 
+                        firstSong,
                         contentResolver
-                    ) { song, albumArtPath ->
+                    ) { _, albumArtPath ->
                         // Ensure it's still the same folder
-                        if (!albumArtPath.isNullOrEmpty()) {
+                        if (boundFolderPath == folder.path && !albumArtPath.isNullOrEmpty()) {
                             binding.folderIcon.load(java.io.File(albumArtPath)) {
-                                placeholder(com.android.musicplayer.R.drawable.ic_launcher_cat_tile)
-                                error(com.android.musicplayer.R.drawable.ic_launcher_cat_tile)
+                                placeholder(R.drawable.ic_meow_cat)
+                                error(R.drawable.ic_meow_cat)
                             }
                         }
                     }
@@ -156,5 +158,13 @@ class FoldersFragment : BaseTabFragment() {
                 }
             }
         }
+    }
+
+    private object FolderDiff : DiffUtil.ItemCallback<MusicFolder>() {
+        override fun areItemsTheSame(oldItem: MusicFolder, newItem: MusicFolder): Boolean =
+            oldItem.path == newItem.path
+
+        override fun areContentsTheSame(oldItem: MusicFolder, newItem: MusicFolder): Boolean =
+            oldItem == newItem
     }
 }

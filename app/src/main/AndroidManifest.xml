@@ -84,6 +84,12 @@
             android:parentActivityName="com.android.musicplayer.presentation.main.MainActivity" />
 
         <activity
+            android:name="com.android.musicplayer.presentation.settings.FolderManageActivity"
+            android:exported="false"
+            android:label="@string/folder_manage_title"
+            android:parentActivityName="com.android.musicplayer.presentation.settings.SettingsActivity" />
+
+        <activity
             android:name="com.android.musicplayer.presentation.search.SearchActivity"
             android:exported="false"
             android:label="@string/search"

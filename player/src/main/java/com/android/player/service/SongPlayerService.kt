@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import com.android.player.exo.ExoPlayerManager
 import com.android.player.exo.OnExoPlayerManagerCallback
 import com.android.player.notification.PlayerNotificationManager
+import com.android.player.util.PlayerPreferences
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import java.util.*
@@ -33,6 +34,13 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return START_NOT_STICKY
+    }
+
+    /** 把 app 层的播放开关同步给播放器；绑定服务与创建服务时都会调用。 */
+    fun syncPlaybackPreferences() {
+        val manager = exoPlayerManager ?: return
+        manager.handleAudioBecomingNoisy = PlayerPreferences.isNoisyPauseEnabled(this)
+        manager.setResumeEnabled(PlayerPreferences.isResumePositionEnabled(this))
     }
 
     fun subscribeToSongPlayerUpdates() {
@@ -62,10 +70,18 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         currentMediaItem = mediaItem
         currentSessionId = newSessionId(mediaItem)
         lastProgressPosition = 0L
-        exoPlayerManager?.let {
-            mediaItem?.let { mediaItem -> it.play(mediaItem) }
-            mediaItems?.let { mediaItems -> it.setPlaylist(mediaItems) }
+        val manager = exoPlayerManager ?: return
+        val queue = mediaItems?.filterNotNull().orEmpty()
+        if (queue.isEmpty()) {
+            mediaItem?.let { manager.play(it) }
+            return
         }
+        // Hand the whole queue over in one call: setMediaItems keeps the current song exactly
+        // once instead of "play(current)" followed by "add every item".
+        val startIndex = mediaItem
+            ?.let { target -> queue.indexOfFirst { it.mediaId == target.mediaId } }
+            ?.takeIf { it >= 0 } ?: 0
+        manager.playQueue(queue, startIndex)
     }
 
     fun onShuffle(isShuffle: Boolean) {
@@ -88,7 +104,6 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         exoPlayerManager?.stop()
         stopForeground(true)
         stopSelf()
-        mNotificationManager = null
     }
 
     fun skipToNext() {
@@ -158,6 +173,13 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
 
     override fun onDestroy() {
         unsubscribeToSongPlayerUpdates()
+        // mNotificationManager owns a BroadcastReceiver registered on this service, and
+        // exoPlayerManager owns the ExoPlayer instance plus the WifiLock: both must be released
+        // here or every service teardown leaks them.
+        mNotificationManager?.release()
+        mNotificationManager = null
+        exoPlayerManager?.release()
+        exoPlayerManager = null
         super.onDestroy()
     }
 

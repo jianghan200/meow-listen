@@ -2,4 +2,6 @@
     <string name="app_name">Player</string>
     <string name="notification_channel">APP_Channel_ID</string>
     <string name="notification_channel_description">Channel ID for APP</string>
+    <string name="notification_default_song_name">未知曲目</string>
+    <string name="notification_default_singer_name">未知歌手</string>
 </resources>

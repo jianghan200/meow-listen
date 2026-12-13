@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsRowStyle">
+
+    <ImageView
+        android:id="@+id/row_icon"
+        style="@style/SettingsIconStyle" />
+
+    <LinearLayout style="@style/SettingsTextGroupStyle">
+
+        <TextView
+            android:id="@+id/row_title"
+            style="@style/SettingsTitleStyle" />
+
+        <TextView
+            android:id="@+id/row_summary"
+            style="@style/SettingsSummaryStyle" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/row_value"
+        style="@style/SettingsValueStyle"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/row_chevron"
+        style="@style/SettingsChevronStyle"
+        android:src="@drawable/ic_chevron_right" />
+</LinearLayout>

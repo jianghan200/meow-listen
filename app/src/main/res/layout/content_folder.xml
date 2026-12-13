@@ -34,7 +34,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="子文件夹"
+                android:text="@string/folder_section_folders"
                 android:textSize="18sp"
                 android:textStyle="bold"
                 android:textColor="@color/colorTextPrimary" />
@@ -46,7 +46,7 @@
                 android:background="@drawable/bg_section_toggle"
                 android:padding="6dp"
                 android:src="@drawable/ic_meow_chevron_down"
-                android:contentDescription="@string/app_name" />
+                android:contentDescription="@string/folder_section_folders_collapse" />
         </LinearLayout>
 
         <!-- Folders Recycler -->
@@ -76,7 +76,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="歌曲"
+                android:text="@string/folder_section_songs"
                 android:textSize="18sp"
                 android:textStyle="bold"
                 android:textColor="@color/colorTextPrimary" />
@@ -88,7 +88,7 @@
                 android:background="@drawable/bg_section_toggle"
                 android:padding="6dp"
                 android:src="@drawable/ic_meow_chevron_down"
-                android:contentDescription="@string/app_name" />
+                android:contentDescription="@string/folder_section_songs_collapse" />
         </LinearLayout>
 
         <!-- Songs Empty State -->
@@ -100,7 +100,7 @@
             android:paddingEnd="16dp"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="没有找到歌曲"
+            android:text="@string/folder_empty_songs"
             android:textSize="14sp"
             android:textColor="@color/colorTextSecondary"
             android:visibility="gone" />

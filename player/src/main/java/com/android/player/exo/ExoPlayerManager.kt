@@ -4,11 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.media.AudioManager
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.Message
 import androidx.annotation.Nullable
 import com.android.player.service.SongPlayerService
 import androidx.media3.common.*
@@ -40,31 +41,50 @@ class ExoPlayerManager(
     private var playbackPosition = 0L
     private var player: ExoPlayer? = null
 
+    /**
+     * When enabled (the default) unplugging headphones or losing the Bluetooth connection pauses
+     * playback. Callers may switch this off to keep playing over the speaker.
+     */
+    var handleAudioBecomingNoisy: Boolean = true
+
+    private val mStatePrefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private var resumeEnabled: Boolean = true
+    private var pendingResumeMediaId: String? = null
+    private var lastPlayedMediaId: String? = mStatePrefs.getString(KEY_LAST_MEDIA_ID, null)
+    private var lastPlayedPositionMs: Long = mStatePrefs.getLong(KEY_LAST_POSITION_MS, 0L)
+
     private val mAudioNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY == intent.action) {
-                if (mPlayOnFocusGain || player != null && player?.playWhenReady == true) {
-                    val i = Intent(context, SongPlayerService::class.java).apply {
-                        action = SongPlayerService.ACTION_CMD
-                        putExtra(SongPlayerService.CMD_NAME, SongPlayerService.CMD_PAUSE)
-                    }
-                    context.applicationContext.startService(i)
-                }
-            }
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY != intent.action) return
+            if (!handleAudioBecomingNoisy) return
+            // Headphones unplugged / Bluetooth dropped: pause locally, the player lives in this
+            // process so no round trip through the service is needed.
+            pause()
         }
     }
 
-    private val mUpdateProgressHandler = object : Handler(Looper.getMainLooper()) {
-        override fun handleMessage(msg: Message) {
-            val duration = player?.duration ?: 0
-            val position = player?.currentPosition ?: 0
+    private val mMainHandler = Handler(Looper.getMainLooper())
+    private var progressUpdatesRunning = false
+
+    /**
+     * A single progress poller. It is started once and never runs a second parallel chain: every
+     * start goes through [startProgressUpdates] which is a no-op while it is already running.
+     */
+    private val mUpdateProgressRunnable = object : Runnable {
+        override fun run() {
+            if (!progressUpdatesRunning) return
+            val duration = player?.duration ?: 0L
+            val position = player?.currentPosition ?: 0L
             // Only update if duration and position are valid
             // ExoPlayer returns C.TIME_UNSET (-1 or large negative) when duration/position is unknown
             // Valid durations are > 0, valid positions are >= 0
             if (duration > 0 && position >= 0) {
                 callback.onUpdateProgress(duration, position)
             }
-            sendEmptyMessageDelayed(0, UPDATE_PROGRESS_DELAY)
+            if (progressUpdatesRunning) {
+                mMainHandler.postDelayed(this, UPDATE_PROGRESS_DELAY)
+            }
         }
     }
 
@@ -108,6 +128,34 @@ class ExoPlayerManager(
         }
     }
 
+    private fun audioAttributes(): AudioAttributes {
+        // Android "O" makes much greater use of AudioAttributes, especially
+        // with regards to AudioFocus. All of tracks are music, but
+        // if your content includes spoken word such as audio books or pod casts
+        // then the content type should be set to CONTENT_TYPE_SPEECH for those
+        // tracks.
+        return AudioAttributes.Builder()
+            .setContentType(CONTENT_TYPE_MUSIC)
+            .setUsage(USAGE_MEDIA)
+            .build()
+    }
+
+    /**
+     * Common preparation shared by [play] and [playQueue]: audio focus, noisy receiver, a clean
+     * player instance and the Wifi lock.
+     */
+    private fun prepareForPlayback() {
+        mPlayOnFocusGain = true
+        tryToGetAudioFocus()
+        registerAudioNoisyReceiver()
+        releaseResources(false) // release everything except the player
+        initializePlayer()
+        // If we are streaming from the internet, we want to hold a
+        // Wifi lock, which prevents the Wifi radio from going to
+        // sleep while the song is playing.
+        mWifiLock?.acquire()
+    }
+
     override fun onRepeatModeChanged(repeatMode: Int) {
         player?.repeatMode = repeatMode
     }
@@ -119,17 +167,38 @@ class ExoPlayerManager(
     override fun onPlayerStateChanged(playWhenReady: Boolean, playbackState: Int) {
         when (playbackState) {
             Player.STATE_IDLE, Player.STATE_BUFFERING, Player.STATE_READY -> {
-                mUpdateProgressHandler.sendEmptyMessage(0)
+                if (playbackState == Player.STATE_READY) {
+                    clampResumePosition()
+                }
+                startProgressUpdates()
             }
             Player.STATE_ENDED -> {
                 // The media player finished playing the current song.
-                mUpdateProgressHandler.removeMessages(0)
+                stopProgressUpdates()
+                savePlaybackState()
             }
         }
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         callback.onIsPlayingChanged(isPlaying)
+        if (isPlaying) {
+            startProgressUpdates()
+        } else {
+            stopProgressUpdates()
+            savePlaybackState()
+        }
+    }
+
+    private fun startProgressUpdates() {
+        if (progressUpdatesRunning) return
+        progressUpdatesRunning = true
+        mMainHandler.postDelayed(mUpdateProgressRunnable, UPDATE_PROGRESS_DELAY)
+    }
+
+    private fun stopProgressUpdates() {
+        progressUpdatesRunning = false
+        mMainHandler.removeCallbacks(mUpdateProgressRunnable)
     }
 
     private fun tryToGetAudioFocus() {
@@ -180,6 +249,57 @@ class ExoPlayerManager(
     }
 
     /**
+     * Persists the playback position of the current media item so the next playback of the same
+     * item can continue where the listener left off.
+     */
+    private fun savePlaybackState() {
+        val exoPlayer = player ?: return
+        playbackPosition = exoPlayer.currentPosition
+        currentItem = exoPlayer.currentMediaItemIndex
+        playWhenReady = exoPlayer.playWhenReady
+        lastPlayedMediaId = exoPlayer.currentMediaItem?.mediaId ?: lastPlayedMediaId
+        lastPlayedPositionMs = if (playbackPosition >= 0L) playbackPosition else 0L
+        mStatePrefs.edit()
+            .putString(KEY_LAST_MEDIA_ID, lastPlayedMediaId)
+            .putLong(KEY_LAST_POSITION_MS, lastPlayedPositionMs)
+            .apply()
+    }
+
+    /**
+     * Start offset for [mediaId]: the stored position when it is the same item the user stopped
+     * on, otherwise 0.
+     */
+    private fun resolveStartPositionMs(mediaId: String?): Long {
+        if (!resumeEnabled || mediaId == null) return 0L
+        if (mediaId != lastPlayedMediaId) return 0L
+        val position = lastPlayedPositionMs
+        if (position <= 0L) return 0L
+        pendingResumeMediaId = mediaId
+        return position
+    }
+
+    /**
+     * Guarantees a restored position never sits at/after the end of the track: a resumed item that
+     * is essentially finished restarts from 0 instead of ending immediately.
+     */
+    private fun clampResumePosition() {
+        val mediaId = pendingResumeMediaId ?: return
+        val exoPlayer = player ?: return
+        if (exoPlayer.currentMediaItem?.mediaId != mediaId) {
+            pendingResumeMediaId = null
+            return
+        }
+        val duration = exoPlayer.duration
+        if (duration <= 0L) return // duration not known yet, retried on the next READY
+        pendingResumeMediaId = null
+        if (duration > RESUME_END_GUARD_MS &&
+            exoPlayer.currentPosition >= duration - RESUME_END_GUARD_MS
+        ) {
+            exoPlayer.seekTo(0L)
+        }
+    }
+
+    /**
      * Releases resources used by the service for playback, which is mostly just the WiFi lock for
      * local playback. If requested, the ExoPlayer instance is also released.
      *
@@ -188,16 +308,16 @@ class ExoPlayerManager(
     private fun releaseResources(releasePlayer: Boolean) {
         // Stops and releases player (if requested and available).
         if (releasePlayer) {
+            stopProgressUpdates()
+            savePlaybackState()
             player?.let { exoPlayer ->
-                playbackPosition = exoPlayer.currentPosition
-                currentItem = exoPlayer.currentMediaItemIndex
-                playWhenReady = exoPlayer.playWhenReady
-                exoPlayer.release()
                 exoPlayer.removeListener(this)
+                exoPlayer.release()
             }
-            mUpdateProgressHandler.removeMessages(0)
+            unregisterAudioNoisyReceiver()
             mExoPlayerIsStopped = true
             mPlayOnFocusGain = false
+            pendingResumeMediaId = null
             player = null
         }
         if (mWifiLock?.isHeld == true) {
@@ -207,48 +327,64 @@ class ExoPlayerManager(
 
     private fun registerAudioNoisyReceiver() {
         if (!mAudioNoisyReceiverRegistered) {
-            context.applicationContext.registerReceiver(
-                mAudioNoisyReceiver,
-                mAudioNoisyIntentFilter,
-                Context.RECEIVER_NOT_EXPORTED
-            )
+            val appContext = context.applicationContext
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                appContext.registerReceiver(
+                    mAudioNoisyReceiver,
+                    mAudioNoisyIntentFilter,
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+            } else {
+                appContext.registerReceiver(mAudioNoisyReceiver, mAudioNoisyIntentFilter)
+            }
             mAudioNoisyReceiverRegistered = true
         }
     }
 
     private fun unregisterAudioNoisyReceiver() {
         if (mAudioNoisyReceiverRegistered) {
-            context.applicationContext.unregisterReceiver(mAudioNoisyReceiver)
+            try {
+                context.applicationContext.unregisterReceiver(mAudioNoisyReceiver)
+            } catch (ignored: IllegalArgumentException) {
+                // Already unregistered, nothing to do.
+            }
             mAudioNoisyReceiverRegistered = false
         }
     }
 
     fun play(mediaItem: MediaItem) {
-        mPlayOnFocusGain = true
-        tryToGetAudioFocus()
-        registerAudioNoisyReceiver()
-        releaseResources(false) // release everything except the player
-        initializePlayer()
-
-        // Android "O" makes much greater use of AudioAttributes, especially
-        // with regards to AudioFocus. All of tracks are music, but
-        // if your content includes spoken word such as audio books or pod casts
-        // then the content type should be set to CONTENT_TYPE_SPEECH for those
-        // tracks.
-        val audioAttributes = AudioAttributes.Builder()
-            .setContentType(CONTENT_TYPE_MUSIC)
-            .setUsage(USAGE_MEDIA)
-            .build()
+        prepareForPlayback()
+        val startPositionMs = resolveStartPositionMs(mediaItem.mediaId)
         player?.let {
-            it.setAudioAttributes(audioAttributes, false)
-            it.setMediaItem(mediaItem)
+            it.setAudioAttributes(audioAttributes(), false)
+            it.setMediaItem(mediaItem, startPositionMs)
             it.prepare()
             it.play()
         }
-        // If we are streaming from the internet, we want to hold a
-        // Wifi lock, which prevents the Wifi radio from going to
-        // sleep while the song is playing.
-        mWifiLock?.acquire()
+        startProgressUpdates()
+        configurePlayerState()
+    }
+
+    /**
+     * Replaces the whole queue in one call so the current item appears exactly once: media3's
+     * [ExoPlayer.setMediaItems] both clears the previous items and seeks to [startIndex].
+     */
+    fun playQueue(mediaItems: List<MediaItem>, startIndex: Int, startPositionMs: Long = -1L) {
+        if (mediaItems.isEmpty()) return
+        val index = startIndex.coerceIn(0, mediaItems.size - 1)
+        prepareForPlayback()
+        val resumePositionMs = if (startPositionMs >= 0L) {
+            startPositionMs
+        } else {
+            resolveStartPositionMs(mediaItems[index].mediaId)
+        }
+        player?.let {
+            it.setAudioAttributes(audioAttributes(), false)
+            it.setMediaItems(mediaItems, index, resumePositionMs)
+            it.prepare()
+            it.play()
+        }
+        startProgressUpdates()
         configurePlayerState()
     }
 
@@ -259,6 +395,8 @@ class ExoPlayerManager(
     }
 
     fun pause() {
+        savePlaybackState()
+        stopProgressUpdates()
         player?.playWhenReady = false
         // While paused, retain the player instance, but give up audio focus.
         releaseResources(false)
@@ -270,6 +408,29 @@ class ExoPlayerManager(
         releaseResources(true)
         unregisterAudioNoisyReceiver()
     }
+
+    /**
+     * Full teardown used by the owning service: pauses progress reporting, drops the audio focus
+     * and noisy receivers and releases the ExoPlayer instance.
+     */
+    fun release() {
+        stopProgressUpdates()
+        giveUpAudioFocus()
+        unregisterAudioNoisyReceiver()
+        releaseResources(true)
+    }
+
+    /** Enables/disables restoring the stored position when the same item is played again. */
+    fun setResumeEnabled(enabled: Boolean) {
+        resumeEnabled = enabled
+        if (!enabled) pendingResumeMediaId = null
+    }
+
+    /** Media id of the item playback last stopped on, or null when nothing was played yet. */
+    fun getLastPlayedMediaId(): String? = lastPlayedMediaId
+
+    /** Stored playback position (ms) of [getLastPlayedMediaId]. */
+    fun getLastPlayedPositionMs(): Long = lastPlayedPositionMs
 
     fun seekTo(position: Long) {
         registerAudioNoisyReceiver()
@@ -313,6 +474,13 @@ class ExoPlayerManager(
 
     companion object {
         const val UPDATE_PROGRESS_DELAY = 200L  // Reduced from 500ms to 200ms for smoother progress updates
+
+        private const val PREFS_NAME = "exo_player_state"
+        private const val KEY_LAST_MEDIA_ID = "last_played_media_id"
+        private const val KEY_LAST_POSITION_MS = "last_played_position_ms"
+
+        // Do not resume that close to the end of a track; restart it instead.
+        private const val RESUME_END_GUARD_MS = 1_000L
 
         // The volume we set the media player to when we lose audio focus, but are
         // allowed to reduce the volume instead of stopping playback.

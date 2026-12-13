@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ========== 设置页：状态卡 ========== -->
+    <string name="settings_status_no_folder">还没有添加音乐文件夹</string>
+    <string name="settings_status_summary">曲库 %1$d 首 · %2$d 个文件夹</string>
+    <string name="settings_status_scan_never">还没有同步过曲库</string>
+    <string name="settings_status_scan_time">上次同步：%1$s</string>
+    <string name="settings_status_no_permission">未授权读取本地音乐</string>
+    <string name="settings_grant_permission">去授权</string>
+
+    <!-- ========== 设置页：分区标题 ========== -->
+    <string name="settings_section_my_library">我的曲库</string>
+    <string name="settings_section_listening">听歌与成长</string>
+    <string name="settings_section_guard">家长守护</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_advanced">维护</string>
+
+    <!-- ========== 设置页：音乐文件夹 ========== -->
+    <string name="settings_folders">音乐文件夹</string>
+    <string name="settings_folders_summary_empty">把英语音频、儿歌放进手机文件夹，再从这里添加</string>
+    <string name="settings_folders_summary">添加、重命名和扫描</string>
+    <string name="settings_folders_value">%1$d 个</string>
+
+    <string name="settings_sync_library">同步曲库</string>
+    <string name="settings_sync_library_summary">扫描所有文件夹，把新音频补进曲库</string>
+    <string name="settings_sync_library_running">正在同步…</string>
+    <string name="settings_sync_no_folder">请先添加至少一个音乐文件夹</string>
+    <string name="settings_sync_finished">同步完成，新增 %1$d 首歌曲</string>
+    <string name="settings_sync_nothing_new">同步完成，没有发现新歌曲</string>
+    <string name="settings_sync_failed">同步失败：%1$s</string>
+
+    <!-- ========== 设置页：听歌与成长 ========== -->
+    <string name="settings_sleep_timer">定时关闭</string>
+    <string name="settings_sleep_timer_summary_off">到点自动暂停，适合睡前听</string>
+    <string name="settings_sleep_timer_summary_on">%1$d 分钟后自动停止播放</string>
+    <string name="settings_sleep_timer_off">已关闭</string>
+    <string name="settings_sleep_timer_pick">多久后自动停止播放？</string>
+    <string name="settings_sleep_timer_option_off">关闭</string>
+    <string name="settings_sleep_timer_option">%1$d 分钟</string>
+
+    <string name="settings_total_listening">累计收听</string>
+    <string name="settings_total_listening_summary">按歌曲与文件夹记录</string>
+    <string name="settings_total_listening_empty">还没有收听记录</string>
+
+    <!-- ========== 设置页：家长守护 ========== -->
+    <string name="settings_parental_lock">家长锁</string>
+    <string name="settings_parental_lock_summary_off">设 4 位以上密码，防止孩子误改</string>
+    <string name="settings_parental_lock_summary_on">已开启，进入设置需密码</string>
+    <string name="settings_parental_lock_on_toast">家长锁已开启</string>
+    <string name="settings_parental_lock_off_toast">家长锁已关闭</string>
+
+    <string name="settings_noisy_pause">拔出耳机自动暂停</string>
+    <string name="settings_noisy_pause_summary">拔掉耳机或蓝牙断开时暂停</string>
+
+    <string name="settings_resume_position">记住播放进度</string>
+    <string name="settings_resume_position_summary">下次从上次的位置继续</string>
+
+    <!-- ========== 设置页：维护 ========== -->
+    <string name="settings_prune_invalid">清理失效条目</string>
+    <string name="settings_prune_invalid_summary">移除文件已不存在的歌曲</string>
+    <string name="settings_prune_confirm_title">清理失效条目？</string>
+    <string name="settings_prune_confirm_message">只移除找不到对应文件的歌曲，文件夹设置和其它歌曲不受影响。</string>
+    <string name="settings_prune_done">已清理 %1$d 首失效歌曲</string>
+    <string name="settings_prune_none">没有发现失效条目</string>
+    <string name="settings_prune_confirm">开始清理</string>
+    <string name="settings_cancel">取消</string>
+    <string name="settings_delete">删除</string>
+
+    <string name="settings_about">关于猫听听</string>
+    <string name="settings_about_summary">无广告、无信息流，完全离线</string>
+    <string name="settings_about_version">版本 %1$s</string>
+    <string name="settings_about_message">猫听听是给小朋友的本地音频学习播放器。\n\n· 完全离线，播放手机里的音频\n· 没有广告、没有信息流、没有社交\n· 按文件夹记录学习时长\n\n文件全部留在你自己的手机上。</string>
+    <string name="settings_about_close">知道了</string>
+
+    <string name="settings_theme_summary">选择浅色、深色或跟随系统</string>
+
+    <string name="parental_locked_title">设置已加锁</string>
+    <string name="parental_locked_body">请输入家长密码后才能修改曲库和播放设置。</string>
+    <string name="parental_locked_unlock">输入密码</string>
+
+    <!-- ========== 家长锁 ========== -->
+    <string name="parental_lock_title">输入家长密码</string>
+    <string name="parental_lock_message">请输入 4 位以上密码以进入家长设置</string>
+    <string name="parental_lock_wrong">密码不对，还可以再试 %1$d 次</string>
+    <string name="parental_lock_forgot">忘记密码？</string>
+    <string name="parental_lock_reset_title">忘记密码</string>
+    <string name="parental_lock_reset_message">为防止孩子绕过，忘记密码时需要清除家长锁。清除后设置页会重新对外开放，曲库和听歌记录都会保留。</string>
+    <string name="parental_lock_reset_confirm">清除家长锁</string>
+    <string name="parental_lock_reset_done">家长锁已清除</string>
+    <string name="parental_lock_reset_locked_message">为防孩子绕过，需要再连续输错 %1$d 次才能清除家长锁。如果确实忘记了密码，请继续尝试错误密码直到出现清除选项。</string>
+    <string name="parental_lock_set_title">设置家长密码</string>
+    <string name="parental_lock_set_message">设置 4 位以上数字密码，孩子将无法修改设置</string>
+    <string name="parental_lock_confirm_title">再输入一次</string>
+    <string name="parental_lock_confirm_message">请再次输入同样的密码</string>
+    <string name="parental_lock_mismatch">两次输入不一致</string>
+    <string name="parental_lock_too_short">密码至少 4 位</string>
+    <string name="parental_lock_verify_to_disable">输入密码以关闭家长锁</string>
+    <string name="parental_lock_hint">密码</string>
+    <string name="parental_lock_ok">确定</string>
+
+    <!-- ========== 文件夹管理页 ========== -->
+    <string name="folder_manage_title">音乐文件夹</string>
+    <string name="folder_manage_empty_title">还没有音乐文件夹</string>
+    <string name="folder_manage_empty_body">把英语音频、儿歌、故事放进手机里的一个文件夹，再点下面的按钮添加进来。</string>
+    <string name="folder_manage_add">添加文件夹</string>
+    <string name="folder_manage_scan_one">扫描这个文件夹</string>
+    <string name="folder_manage_rename">重命名</string>
+    <string name="folder_manage_delete">移除文件夹</string>
+    <string name="folder_manage_delete_title">移除「%1$s」？</string>
+    <string name="folder_manage_delete_message">只从猫听听移除这个文件夹，手机里的音频文件不会被删除。该文件夹下的 %1$d 首歌也会从曲库移除。</string>
+    <string name="folder_manage_delete_confirm">移除</string>
+    <string name="folder_manage_deleted">已移除「%1$s」，共清理 %2$d 首歌</string>
+    <string name="folder_manage_undo">撤销</string>
+    <string name="folder_manage_renamed">已重命名</string>
+    <string name="folder_manage_rename_title">重命名文件夹</string>
+    <string name="folder_manage_rename_hint">显示名称</string>
+    <string name="folder_manage_song_count">%1$d 首歌曲</string>
+    <string name="folder_manage_added">已添加「%1$s」</string>
+    <string name="folder_manage_add_failed">添加失败，请换一个文件夹试试</string>
+    <string name="folder_manage_duplicate">这个文件夹已经添加过了</string>
+    <string name="folder_manage_scanning">正在扫描「%1$s」…</string>
+    <string name="folder_manage_scan_done">扫描完成，新增 %1$d 首</string>
+    <string name="folder_manage_permission_needed">需要读取本地音乐的权限</string>
+    <string name="folder_manage_more">更多操作</string>
+</resources>

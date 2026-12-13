@@ -12,7 +12,9 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.android.musicplayer.R
@@ -29,6 +31,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+
+private val SEARCH_SONG_DIFF = object : DiffUtil.ItemCallback<Song>() {
+    override fun areItemsTheSame(oldItem: Song, newItem: Song): Boolean = oldItem.id == newItem.id
+    override fun areContentsTheSame(oldItem: Song, newItem: Song): Boolean = oldItem == newItem
+}
 
 class SearchActivity : BaseSongPlayerActivity() {
 
@@ -127,13 +134,13 @@ class SearchActivity : BaseSongPlayerActivity() {
             }
         }
 
-        adapter.songs = results
+        adapter.submitList(results)
         binding.searchClearButton.visibility = if (query.isBlank()) View.GONE else View.VISIBLE
         binding.searchEmptyText.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
         binding.searchEmptyText.text = if (allSongs.isEmpty()) {
             getString(R.string.no_songs)
         } else {
-            "没有找到歌曲"
+            getString(R.string.search_no_match)
         }
     }
 
@@ -153,13 +160,7 @@ class SearchActivity : BaseSongPlayerActivity() {
 
     private class SearchResultsAdapter(
         private val onSongClick: (Song) -> Unit
-    ) : RecyclerView.Adapter<SearchResultsAdapter.SearchViewHolder>() {
-
-        var songs: List<Song> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    ) : ListAdapter<Song, SearchResultsAdapter.SearchViewHolder>(SEARCH_SONG_DIFF) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SearchViewHolder {
             val binding = HolderSongBinding.inflate(
@@ -171,10 +172,8 @@ class SearchActivity : BaseSongPlayerActivity() {
         }
 
         override fun onBindViewHolder(holder: SearchViewHolder, position: Int) {
-            holder.bind(songs[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = songs.size
 
         private class SearchViewHolder(
             private val binding: HolderSongBinding,

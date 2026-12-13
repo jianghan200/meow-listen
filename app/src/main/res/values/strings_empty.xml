@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ==================== 统一空状态 ==================== -->
+    <string name="empty_albums_title">还没有专辑</string>
+    <string name="empty_albums_desc">歌曲扫描完成后，专辑会自动出现在这里。</string>
+    <string name="empty_artists_title">还没有艺术家</string>
+    <string name="empty_artists_desc">歌曲扫描完成后，艺术家会自动出现在这里。</string>
+    <string name="empty_genres_title">还没有流派</string>
+    <string name="empty_genres_desc">歌曲扫描完成后，流派会自动出现在这里。</string>
+    <string name="empty_playlists_title">还没有歌单</string>
+    <string name="empty_playlists_desc">新建一个歌单，把喜欢的歌放进来一起听。</string>
+    <string name="empty_playlist_subtitle">空播放列表</string>
+    <string name="empty_home_most_title">还没有播放记录</string>
+    <string name="empty_home_most_desc">随便听几首，猫猫就会记住你的最爱。</string>
+    <string name="empty_home_recent_title">最近还没有听歌</string>
+    <string name="empty_home_recent_desc">点上面的「继续听」，从第一首开始吧。</string>
+    <string name="empty_growth_title">还没有听歌统计</string>
+    <string name="empty_growth_desc">听过的歌曲会长成一棵小树，先听一会儿吧。</string>
+
+    <!-- ==================== 首页 Hero ==================== -->
+    <string name="home_hero_cta_continue">继续听</string>
+    <string name="home_hero_cta_shuffle">随便听听</string>
+
+    <!-- ==================== 歌曲更多菜单 ==================== -->
+    <string name="song_more_pin">置顶</string>
+    <string name="song_more_unpin">取消置顶</string>
+    <string name="song_more_add_to_playlist">添加到播放列表</string>
+    <string name="song_more_delete">删除</string>
+    <string name="song_delete_confirm">删除</string>
+    <string name="song_delete_cancel">取消</string>
+</resources>

@@ -2,7 +2,10 @@ package com.android.musicplayer.presentation.main
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Genre
 import com.android.musicplayer.databinding.ItemGenreBinding
 import com.android.musicplayer.utils.PlaylistPickerHelper
@@ -13,6 +16,9 @@ class GenresFragment : BaseTabFragment() {
 
     private var adapter: GenresAdapter? = null
     private val playlistRepository: PlaylistRepository by inject()
+
+    override fun emptyStateText(): Pair<Int, Int> =
+        R.string.empty_genres_title to R.string.empty_genres_desc
 
     override fun createAdapter(): RecyclerView.Adapter<*> {
         adapter = GenresAdapter()
@@ -31,7 +37,7 @@ class GenresFragment : BaseTabFragment() {
     }
 
     fun updateGenres(genres: List<Genre>) {
-        adapter?.genres = genres
+        adapter?.submitList(genres)
     }
 
     private fun addGenreToPlaylist(genre: Genre) {
@@ -45,13 +51,7 @@ class GenresFragment : BaseTabFragment() {
         }
     }
 
-    inner class GenresAdapter : RecyclerView.Adapter<GenresAdapter.GenreViewHolder>() {
-
-        var genres: List<Genre> = emptyList()
-            set(value) {
-                field = value
-                notifyDataSetChanged()
-            }
+    inner class GenresAdapter : ListAdapter<Genre, GenresAdapter.GenreViewHolder>(GenreDiff) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): GenreViewHolder {
             val binding = ItemGenreBinding.inflate(
@@ -63,10 +63,8 @@ class GenresFragment : BaseTabFragment() {
         }
 
         override fun onBindViewHolder(holder: GenreViewHolder, position: Int) {
-            holder.bind(genres[position])
+            holder.bind(getItem(position))
         }
-
-        override fun getItemCount(): Int = genres.size
 
         inner class GenreViewHolder(private val binding: ItemGenreBinding) :
             RecyclerView.ViewHolder(binding.root) {
@@ -74,13 +72,11 @@ class GenresFragment : BaseTabFragment() {
             fun bind(genre: Genre) {
                 binding.genreName.text = genre.name
                 binding.genreSubtitle.text = requireContext().getString(
-                    com.android.musicplayer.R.string.songs_count,
+                    R.string.songs_count,
                     genre.songCount
                 )
 
-                binding.genreIcon.setImageResource(
-                    com.android.musicplayer.R.drawable.placeholder
-                )
+                binding.genreIcon.setImageResource(R.drawable.ic_meow_cat)
 
                 binding.root.setOnClickListener {
                     com.android.musicplayer.presentation.genre.GenreActivity.start(
@@ -100,5 +96,12 @@ class GenresFragment : BaseTabFragment() {
             }
         }
     }
-}
 
+    private object GenreDiff : DiffUtil.ItemCallback<Genre>() {
+        override fun areItemsTheSame(oldItem: Genre, newItem: Genre): Boolean =
+            oldItem.name == newItem.name
+
+        override fun areContentsTheSame(oldItem: Genre, newItem: Genre): Boolean =
+            oldItem == newItem
+    }
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_slogan">听音乐 · 学英语 · 快乐成长</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_folders">文件夹</string>
+    <string name="nav_library">曲库</string>
+    <string name="nav_growth">成长</string>
+
+    <string name="library_tab_songs">歌曲</string>
+    <string name="library_tab_albums">专辑</string>
+    <string name="library_tab_artists">艺术家</string>
+    <string name="library_tab_genres">流派</string>
+    <string name="library_tab_playlists">歌单</string>
+
+    <string name="main_open_settings">家长设置</string>
+    <string name="main_search">搜索</string>
+    <string name="main_shuffle_all">随机播放全部</string>
+    <string name="main_add_folder">添加音乐文件夹</string>
+    <string name="main_no_songs">还没有歌曲，先到设置里添加音乐文件夹</string>
+    <string name="main_create_playlist">新建歌单</string>
+    <string name="main_playlist_name_hint">歌单名称</string>
+    <string name="main_create">创建</string>
+    <string name="main_cancel">取消</string>
+    <string name="main_playlist_created">歌单已创建</string>
+    <string name="main_playlist_create_failed">创建歌单失败</string>
+    <string name="main_need_playlist_name">请输入歌单名称</string>
+    <string name="main_folder_exists">这个文件夹已经添加过了</string>
+    <string name="main_folder_invalid">文件夹不存在或不是目录</string>
+    <string name="main_folder_added">文件夹添加成功</string>
+    <string name="main_folder_add_failed">添加文件夹失败</string>
+    <string name="main_scan_running">正在扫描：%1$s</string>
+    <string name="main_scan_empty">这个文件夹里没有找到音频</string>
+    <string name="main_scan_done">扫描完成，新增 %1$d 首歌曲</string>
+    <string name="main_folder_need_permission">需要读取本地音乐的权限才能添加文件夹</string>
+    <string name="main_path_unavailable">无法读取这个文件夹，请换一个试试</string>
+    <string name="main_mini_play_pause">播放或暂停</string>
+    <string name="main_mini_next">下一首</string>
+    <string name="main_mini_art">专辑封面</string>
+    <string name="empty_songs_title">曲库还是空的</string>
+    <string name="empty_songs_body">到「设置 → 音乐文件夹」里添加一个存放音频的文件夹，猫听听就会把它们列出来。</string>
+    <string name="empty_folders_title">还没有音乐文件夹</string>
+    <string name="empty_folders_body">点右下角的 + 添加一个文件夹，文件夹就是小朋友的学习分类。</string>
+</resources>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/empty_state_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/space_6"
+    android:paddingTop="@dimen/space_8"
+    android:paddingEnd="@dimen/space_6"
+    android:paddingBottom="@dimen/space_8"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <ImageView
+        android:id="@+id/empty_state_icon"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_meow_headphones" />
+
+    <TextView
+        android:id="@+id/empty_state_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_4"
+        android:gravity="center"
+        android:textColor="@color/colorTextPrimary"
+        android:textSize="@dimen/text_section_title"
+        android:textStyle="bold"
+        tools:text="还没有找到歌曲" />
+
+    <TextView
+        android:id="@+id/empty_state_desc"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_2"
+        android:gravity="center"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/colorTextSecondary"
+        android:textSize="@dimen/text_body"
+        tools:text="去「文件夹」里添加一个音乐文件夹，猫猫就能帮你整理啦。" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/empty_state_action"
+        style="@style/MeowButton.Outlined"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_5"
+        android:visibility="gone"
+        tools:text="去添加文件夹"
+        tools:visibility="visible" />
+</LinearLayout>

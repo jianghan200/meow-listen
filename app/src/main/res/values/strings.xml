@@ -147,4 +147,51 @@
     <string name="detail_file_name">文件名</string>
     <string name="detail_file_path">文件路径</string>
     <string name="detail_file_size">文件大小</string>
+
+    <!-- ==================== 二级页面交互与可用性 ==================== -->
+    <!-- 图标按钮无障碍描述 -->
+    <string name="a11y_song_more">歌曲更多操作</string>
+    <string name="a11y_folder_more">文件夹更多操作</string>
+    <string name="a11y_playlist_more">播放列表更多操作</string>
+
+    <!-- 文件夹页 -->
+    <string name="folder_section_folders">子文件夹</string>
+    <string name="folder_section_songs">歌曲</string>
+    <string name="folder_empty_songs">没有找到歌曲</string>
+    <string name="folder_section_folders_collapse">收起子文件夹</string>
+    <string name="folder_section_folders_expand">展开子文件夹</string>
+    <string name="folder_section_songs_collapse">收起歌曲</string>
+    <string name="folder_section_songs_expand">展开歌曲</string>
+    <string name="folder_subtitle_parent">上一级：%1$s</string>
+    <string name="folder_subtitle_depth">第 %1$d 层</string>
+    <string name="folder_action_add_to_playlist">添加到播放列表</string>
+    <string name="folder_action_add_shortcut">添加到快捷方式</string>
+    <string name="folder_action_open">打开</string>
+    <string name="folder_shortcut_exists">快捷方式已存在</string>
+    <string name="folder_shortcut_added">已添加到快捷方式</string>
+    <string name="folder_shortcut_failed">添加失败：%1$s</string>
+    <string name="folder_no_audio_files">这个文件夹里没有歌曲</string>
+
+    <!-- 播放列表详情页 -->
+    <string name="playlist_song_actions">歌曲操作</string>
+    <string name="playlist_remove_song">移出播放列表</string>
+    <string name="playlist_view_song_info">查看歌曲信息</string>
+    <string name="playlist_remove_song_message">确定把「%1$s」移出这个播放列表吗？</string>
+    <string name="playlist_song_removed">已移出播放列表</string>
+    <string name="playlist_song_restored">已恢复到播放列表</string>
+    <string name="playlist_add_songs_title">添加歌曲</string>
+    <string name="playlist_add_songs_subtitle">选一首加入播放列表</string>
+    <string name="playlist_no_addable_songs">没有可添加的歌曲</string>
+    <string name="playlist_song_added">已添加歌曲</string>
+    <string name="song_info_message">标题：%1$s\n艺术家：%2$s\n专辑：%3$s\n文件：%4$s</string>
+    <string name="song_info_unknown">未知</string>
+    <string name="action_undo">撤销</string>
+    <string name="dialog_confirm">确定</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="song_delete_confirm_title">删除歌曲</string>
+    <string name="song_delete_confirm_message">确定把「%1$s」从曲库中删除吗？删除后需要重新扫描才能找回。</string>
+
+    <!-- 搜索页 -->
+    <string name="search_no_match">没有找到歌曲</string>
+    <string name="listening_history_play_hint">点击可重新播放</string>
 </resources>
