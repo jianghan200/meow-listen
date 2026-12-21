@@ -2,6 +2,7 @@ package com.android.musicplayer.domain.repository
 
 import com.android.musicplayer.data.model.CloudAudio
 import com.android.musicplayer.data.model.CloudDirectoryPage
+import com.android.musicplayer.data.model.CloudFilePage
 
 /**
  * 只读的云端音乐能力。路径授权校验、token 刷新和 dlink 过期处理都对表现层透明。
@@ -12,6 +13,20 @@ interface CloudMusicRepository {
 
     /** 用户主动下载当前文件夹时使用；内部逐页拉取，不会一次性返回海量结果。 */
     suspend fun listAllTracksInFolder(path: String): List<CloudAudio>
+
+    /**
+     * Lists every file in an authorized folder (not only audio). Used by the
+     * video-learning import picker, which filters videos/subtitles at the UI
+     * layer but must keep the same authorization checks as music browsing.
+     */
+    suspend fun listFiles(path: String, start: Int, limit: Int): CloudFilePage
+
+    /**
+     * Downloads a small file (for example SRT/VTT subtitles) from the signed
+     * dlink while enforcing the same authorized-path and token rules as
+     * playback. Re-resolves the dlink once on HTTP 401/403.
+     */
+    suspend fun readFileBytes(fsId: Long, remotePath: String, maxBytes: Long): ByteArray
 
     /**
      * 返回可交给 ExoPlayer 或离线下载器的短期 URL。remotePath 会先通过授权目录校验；

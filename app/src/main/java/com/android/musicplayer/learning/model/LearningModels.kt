@@ -12,6 +12,11 @@ object SubtitleSource {
     const val AI = "AI"
 }
 
+object LessonSource {
+    const val LOCAL = "LOCAL"
+    const val BAIDU = "BAIDU"
+}
+
 data class LessonSummary(
     val id: String,
     val title: String,
@@ -28,8 +33,11 @@ data class LessonSummary(
     val currentSegmentIndex: Int,
     val videoDurationMs: Long,
     val createdAt: Long,
-    val lastOpenedAt: Long?
-)
+    val lastOpenedAt: Long?,
+    val sourceType: String = LessonSource.LOCAL
+) {
+    val isCloud: Boolean get() = sourceType == LessonSource.BAIDU
+}
 
 data class SegmentContent(
     val id: String,

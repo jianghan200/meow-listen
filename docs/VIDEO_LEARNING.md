@@ -1,14 +1,18 @@
 # 看动画学英语（视频学习）
 
-「看动画学英语」是内置在「猫听听」里的家长可付费功能：家长导入自己手机或平板上的动画和
-SRT/VTT 字幕，孩子按片段看动画、点词、答题解锁下一段，完成一集后解锁下一集。
+「看动画学英语」是内置在「猫听听」里的家长可付费功能：家长可以导入自己手机或平板上的
+动画和 SRT/VTT 字幕，也可以直接从已连接并授权的**百度网盘**选择动画和字幕（视频不复制到
+本机），孩子按片段看动画、点词、答题解锁下一段，完成一集后解锁下一集。
 账号是 App 自己的家长邮箱账号，不是游戏平台账号。
 
 ## 已实现的功能
 
-### P0：离线学习闭环
+### P0：学习闭环（本机导入的课程可离线使用）
 
 - 从系统文件选择器导入本地视频（只保存长期读取 URI，不复制、不上传视频）。
+- 从已授权的百度网盘选择视频和 SRT/VTT 字幕：复用现有网盘的 OAuth 授权、分页目录、
+  dlink 解析与 `CloudPlaybackDataSourceFactory` 过期刷新；只保存
+  `baidu://track/<fsId>?path=...` 引用，播放和读取字幕时按需从百度网盘获取，不复制视频。
 - 导入可选 SRT / VTT；程序自动识别 UTF-8 / UTF-16 / GB18030 与双语字幕，并分成
   5–40 秒左右的学习片段。
 - 片段播放器（Media3 ExoPlayer）：
@@ -37,8 +41,9 @@ SRT/VTT 字幕，孩子按片段看动画、点词、答题解锁下一段，完
 - **云端同步**：登录后同步生词本与奖励快照（`schemaVersion: 1`，含已删除单词以便跨设备
   传播删除），使用服务端 revision 做条件更新；409 时合并并最多重试 3 次。动画视频、
   字幕文件与跟读录音不上传云端（仅 AI 调用时按需上传音频）。
-- **AI 生成字幕**：仅对视频的音频轨做重新封装（M4A），**不上传视频画面**；成功后替换
-  字幕并重置该集学习进度（会先提示确认）。无音轨或音频格式不支持时给出明确提示。
+- **AI 生成字幕**：仅对本机视频的音频轨做重新封装（M4A），**不上传视频画面**；成功后替换
+  字幕并重置该集学习进度（会先提示确认）。无音轨或音频格式不支持时给出明确提示。网盘
+  视频的在线音频轨提取尚未接入，网盘视频请选择 SRT/VTT 字幕；对应的 AI 入口会隐藏。
 - **AI 小老师**：单词卡片内按需调用，只发送单词和当前例句文本，返回儿童友好的中文解释、
   词性、例句与提示；结果可补充离线词表中没有的词。
 - **重试与错误**：登录过期、会员过期、未配置、上游失败、音频过长/无音轨等均有用户可读
@@ -61,9 +66,8 @@ SRT/VTT 字幕，孩子按片段看动画、点词、答题解锁下一段，完
 ## 不在本次范围
 
 - AI 对话式外教（口语对话/自由问答）。
-- 百度网盘「视频」作为在线视频源：当前视频学习使用本机导入视频；网盘音乐/离线下载能力
-  保持原样。若要让网盘视频直接作为视频学习源，需要新增网盘视频授权范围、在线播放入口及
-  相应的转码/缓存策略。
+- 网盘视频的 AI 字幕生成（在线流式音频轨提取）与网盘的离线缓存/转码；当前网盘视频直接
+  在线播放，字幕可由本机或网盘选择 SRT/VTT。
 - 真实应用商店支付/IAP：后端提供管理员发码与回调发放会员，客户端提供兑换码入口。
 - 对 AI 小老师生成内容的人工审核/审核后台。
 - 正式法务审定的隐私政策（当前 `PRIVACY.md` 与 App 内文本为上线前的功能草稿）。
@@ -73,12 +77,12 @@ SRT/VTT 字幕，孩子按片段看动画、点词、答题解锁下一段，完
 | 位置 | 内容 |
 | --- | --- |
 | `learning/model` | 字幕、词表、测验、SRS、课程、奖励、报告模型 |
-| `learning/domain` | 字幕解析/分段、分词、关键词/句型、测验生成、SRS、星规则、文件读取、视频元数据 |
+| `learning/domain` | 字幕解析/分段、分词、关键词/句型、测验生成、SRS、星规则、文件读取、本地与网盘视频元数据/字幕读取、网盘文件分类 |
 | `learning/data` | 独立 `VideoLearningApp.db`（version 1）、DAO/Entity、`LessonRepositoryImpl`、`WordbookRepositoryImpl` |
 | `learning/account` | 学习后端 API 客户端、家长账号仓库、云同步、AI 仓库、音频轨提取 |
 | `learning/media` | 16 kHz 单声道 WAV 录音器 |
 | `player/.../video` | `VideoLessonPlayer`，独立的 Media3 ExoPlayer 封装 |
-| `presentation/learning` | 入口/库、导入、学习页、测验、生词本、复习、报告、家长账号、会员、奖励页与 ViewModel |
+| `presentation/learning` | 入口/库、导入、网盘视频/字幕选择、学习页、测验、生词本、复习、报告、家长账号、会员、奖励页与 ViewModel |
 | 资源 | `activity_video_*`、`activity_word*`、`activity_account`、`activity_membership`、`activity_rewards`、`layout/activity_parent_report`、`bottom_sheet_word_detail`、`values/strings_learning.xml`、`values*` 中 `video_*` 颜色/尺寸 |
 
 ### 播放器说明
@@ -92,9 +96,14 @@ Media3 ExoPlayer），位于 `player` 模块，不在 Activity 中直接创建�
 
 - 独立 Room 库 `VideoLearningApp.db`（version 1，exportSchema 开启），不会改变
   `AppDatabase` 的版本或用户已有歌曲/歌单/统计。表前缀为 `learning_`。
-- 课程导入只保存 `content://` URI（`takePersistableUriPermission`），不复制视频文件；
+- 课程导入保存本机 `content://` URI（`takePersistableUriPermission`）或网盘引用信息
+  （`sourceType=BAIDU`、`remoteFsId`、`remotePath`、`baidu://track/...`），不复制视频文件；
   缩略图缓存在 `files/learning_thumbs/`，AI 临时音频在 `cacheDir/ai_audio_*.m4a` 包内，
   使用后立即删除，启动时也会清理残留。
+- 网盘视频播放：`CloudPlaybackDataSourceFactory`（音乐与视频共用）按需把 `baidu://track`
+  解析为短期 dlink 并附加 `pan.baidu.com` UA，HTTP 401/403 时强制刷新 dlink 重试当前
+  Range；视频不经过学习后端。网盘字幕通过同一授权范围读取（≤2 MB、SRT/VTT），不经过
+  学习后端，也不写入云同步快照。
 - 生词表资产：`app/src/main/assets/lexicon/kid_lexicon.tsv`，来源 ECDICT（MIT），
   许可见同目录 `ECDICT_LICENSE.txt`；生成脚本在 `tools/build_lexicon.py`。
 - 账号 token 通过现有 `SecureSecretStore`（Android Keystore AES-GCM）保存；账号资料和
@@ -122,8 +131,10 @@ Media3 ExoPlayer），位于 `player` 模块，不在 Activity 中直接创建�
 
 ## 隐私与安全
 
-- 不向第三方上传视频画面。AI 字幕只提取音频轨（M4A），AI 发音评测只上传当次 WAV，
-  AI 小老师只发送单词 + 例句文本。
+- 不向第三方上传视频画面。本机 AI 字幕只提取音频轨（M4A），AI 发音评测只上传当次 WAV，
+  AI 小老师只发送单词 + 例句文本。网盘视频在当前版本不参与 AI 字幕上传。
+- 从百度网盘播放视频/读取字幕时，App 使用用户的百度授权直接向百度网盘请求 dlink 和
+  文件内容；学习后端只提供百度 Token Broker，不接收视频/字幕文件。
 - 密码只在传输中使用 HTTPS，后端仅保存 PBKDF2 哈希；客户端不保存密码。
 - AI 功能需要家长同意（注册时记录同意版本，App 内可补签并查看说明）。最终上线前请由
   法务审核 [PRIVACY.md](PRIVACY.md)，补充发布者联系方式、AI 服务提供方清单与儿童数据
@@ -140,15 +151,19 @@ Media3 ExoPlayer），位于 `player` 模块，不在 Activity 中直接创建�
 已完成：
 
 - `:app:testDebugUnitTest`：原有测试 + 字幕解析、分段、关键词/句型、测验、SRS、词表、
-  学习仓库（Robolectric）、学习后端客户端（MockWebServer）、新增页面 Robolectric 冒烟。
-- `:app:assembleDebug` 成功。
-- `backend`: `npm run typecheck`、`npm test`（175 个测试）通过。
+  学习仓库（Robolectric）、学习后端客户端（MockWebServer）、网盘文件列表/字幕下载
+  （MockWebServer）、网盘文件分类、导入页与网盘选择器 Robolectric 冒烟。
+- `:app:assembleDebug`、`:app:assembleRelease` 成功；`backend`: `npm run typecheck`、
+  `npm test`（175 个测试）通过。
+- 线上学习后端已部署，并通过 `health`、无凭证 401、注册/同步/会员兑换/注销冒烟。
 
-**尚未验证**（本机无 Android 设备/模拟器可用）：
+**尚未验证**：
 
-- 真机/模拟器上真实 SAF 导入、Media3 播放、录音权限、Keystore 加密、深色/浅色与平板布局、
-  动画到 `AI 字幕`/`发音评测` 的端到端流程。
-- 真实 Worker + 真实 ASR/LLM/Azure 密钥的端到端 AI 调用；百度网盘音视频源仍沿用原接入。
+- 真机上的真实百度账号目录列表、网盘视频直接播放、远端时长/缩略图读取、网盘字幕导入、
+  SAF 导入、录音权限、Keystore、深色/浅色与平板布局的端到端流程。本轮新 APK 已安装到
+  实体 Redmi 手机，但测试时设备锁屏；网盘视频路径仍需解锁后的实机操作确认。
+- 真实 ASR/LLM/Azure 密钥的端到端 AI 调用（本机视频 AI 字幕、单词讲解、发音评测）；
+  网盘视频的 AI 字幕尚未实现。
 - 游戏平台真实 webhook 联调与签名校验。
 
 上线前请按上述清单在至少一台手机和一台平板上走完整 P0→P1→P2 验收。

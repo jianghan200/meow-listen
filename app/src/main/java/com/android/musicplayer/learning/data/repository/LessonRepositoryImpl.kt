@@ -643,7 +643,8 @@ class LessonRepositoryImpl(
         currentSegmentIndex = progress?.currentSegmentIndex ?: 0,
         videoDurationMs = lesson.videoDurationMs,
         createdAt = lesson.createdAt,
-        lastOpenedAt = progress?.lastOpenedAt
+        lastOpenedAt = progress?.lastOpenedAt,
+        sourceType = lesson.sourceType
     )
 
     private fun parseCues(json: String?): List<SubtitleCue> =

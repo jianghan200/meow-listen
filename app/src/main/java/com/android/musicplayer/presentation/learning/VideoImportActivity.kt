@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.learning
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
@@ -15,6 +16,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil.load
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityVideoImportBinding
+import com.android.musicplayer.learning.model.LessonSource
 import com.android.musicplayer.presentation.learning.VideoImportViewModel
 import com.android.musicplayer.utils.ThemeManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -26,7 +28,6 @@ class VideoImportActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVideoImportBinding
     private val viewModel: VideoImportViewModel by viewModel()
-    private var autoPickPending = false
     private var navigated = false
 
     private val pickVideo = registerForActivityResult(
@@ -39,6 +40,22 @@ class VideoImportActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.onSubtitlePicked(uri)
+    }
+
+    private val pickCloudVideo = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            CloudVideoPickerActivity.parseResult(result.data)?.let(viewModel::onCloudVideoPicked)
+        }
+    }
+
+    private val pickCloudSubtitle = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            CloudVideoPickerActivity.parseResult(result.data)?.let(viewModel::onCloudSubtitlePicked)
+        }
     }
 
     private val backCallback = object : OnBackPressedCallback(true) {
@@ -61,7 +78,6 @@ class VideoImportActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVideoImportBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        autoPickPending = savedInstanceState?.getBoolean(KEY_AUTO_PICK) ?: true
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.videoImportAppBar) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -75,7 +91,9 @@ class VideoImportActivity : AppCompatActivity() {
 
         binding.videoImportPickVideo.setOnClickListener { launchVideoPicker() }
         binding.videoImportPickAgain.setOnClickListener { launchVideoPicker() }
+        binding.videoImportPickCloudVideo.setOnClickListener { launchCloudVideoPicker() }
         binding.videoImportPickSubtitle.setOnClickListener { launchSubtitlePicker() }
+        binding.videoImportPickCloudSubtitle.setOnClickListener { launchCloudSubtitlePicker() }
         binding.videoImportSkipSubtitle.setOnClickListener { viewModel.importWithoutSubtitle() }
         binding.videoImportErrorRetry.setOnClickListener {
             val target = viewModel.state.value.retryTarget
@@ -83,6 +101,8 @@ class VideoImportActivity : AppCompatActivity() {
             when (target) {
                 ImportRetryTarget.VIDEO -> launchVideoPicker()
                 ImportRetryTarget.SUBTITLE -> launchSubtitlePicker()
+                ImportRetryTarget.CLOUD_VIDEO -> launchCloudVideoPicker()
+                ImportRetryTarget.CLOUD_SUBTITLE -> launchCloudSubtitlePicker()
                 ImportRetryTarget.NONE -> Unit
             }
         }
@@ -94,26 +114,20 @@ class VideoImportActivity : AppCompatActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        val state = viewModel.state.value
-        if (autoPickPending && state.video == null && state.loading == null && state.error == null) {
-            autoPickPending = false
-            launchVideoPicker()
-        }
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(KEY_AUTO_PICK, autoPickPending)
-        super.onSaveInstanceState(outState)
-    }
-
     private fun launchVideoPicker() {
         pickVideo.launch(arrayOf("video/*"))
     }
 
     private fun launchSubtitlePicker() {
         pickSubtitle.launch(arrayOf("*/*"))
+    }
+
+    private fun launchCloudVideoPicker() {
+        pickCloudVideo.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.VIDEO))
+    }
+
+    private fun launchCloudSubtitlePicker() {
+        pickCloudSubtitle.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.SUBTITLE))
     }
 
     private fun render(state: VideoImportUiState) {
@@ -143,6 +157,7 @@ class VideoImportActivity : AppCompatActivity() {
             binding.videoImportErrorCard.isVisible = false
         }
 
+        binding.videoImportCloudBadge.isVisible = state.video?.sourceType == LessonSource.BAIDU
         state.video?.let { video ->
             binding.videoImportVideoTitle.text = video.title
             binding.videoImportVideoMeta.text = if (video.durationMs > 0) {
@@ -176,7 +191,4 @@ class VideoImportActivity : AppCompatActivity() {
         }
     }
 
-    companion object {
-        private const val KEY_AUTO_PICK = "auto_pick"
-    }
 }

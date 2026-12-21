@@ -374,8 +374,14 @@ player/DataSource 适配        CloudPlaybackDataSourceFactory → PlaybackEnvir
   做会员/同意前置检查和音频轨提取，服务端仍强制会员校验。
 - 存储位置：缩略图 `files/learning_thumbs/`，跟读录音 `files/recordings/`，AI 临时音频
   `cacheDir/ai_audio_*.m4a`（用完即删并在启动时清理）。
-- 导航：首页卡片 → `VideoLibraryActivity`；导入 → `VideoImportActivity`；学习页
-  `VideoLessonActivity` → `VideoQuizActivity`；UI 与状态由 `presentation.learning` 下的
-  ViewModel 持有，配置变更后保留。
+- 导航：首页卡片 → `VideoLibraryActivity`；导入 → `VideoImportActivity`（可跳转
+  `CloudVideoPickerActivity` 选择网盘视频/字幕）；学习页 `VideoLessonActivity` →
+  `VideoQuizActivity`；UI 与状态由 `presentation.learning` 下的 ViewModel 持有，配置变更
+  后保留。
+- 百度网盘视频：`CloudMusicRepositoryImpl.listFiles/readFileBytes` 复用网盘授权范围和
+  token 刷新；课程保存 `sourceType=BAIDU`、`remoteFsId`、`remotePath` 与
+  `baidu://track/<fsId>?path=...`，播放复用 `CloudPlaybackDataSourceFactory`（`VideoLessonPlayer`
+  已通过 `PlaybackEnvironment` 使用同一 DataSource），字幕通过同一授权范围读取（≤2MB）。
+  视频文件不复制，也不上传学习后端；网盘视频 AI 字幕尚未支持。
 - 后端契约：[`LEARNING_BACKEND_API.md`](LEARNING_BACKEND_API.md)；实现与验证状态：
   [`VIDEO_LEARNING.md`](VIDEO_LEARNING.md)。

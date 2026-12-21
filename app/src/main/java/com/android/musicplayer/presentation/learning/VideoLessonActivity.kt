@@ -1,6 +1,7 @@
 package com.android.musicplayer.presentation.learning
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
@@ -38,10 +39,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.CloudException
+import com.android.musicplayer.data.model.CloudFile
 import com.android.musicplayer.databinding.ActivityVideoLessonBinding
 import com.android.musicplayer.databinding.DialogProgressBinding
 import com.android.musicplayer.databinding.DialogSimpleInputBinding
 import com.android.musicplayer.learning.account.LearningSessionTracker
+import com.android.musicplayer.learning.domain.CloudSubtitleReader
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.WordTokenizer
@@ -53,6 +57,7 @@ import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.SegmentContent
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.userMessage
 import com.android.player.video.VideoLessonPlayer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -66,6 +71,7 @@ class VideoLessonActivity : AppCompatActivity() {
     private val viewModel: VideoLessonViewModel by viewModel()
     private val wordbookRepository: WordbookRepository by inject()
     private val sessionTracker: LearningSessionTracker by inject()
+    private val cloudSubtitleReader: CloudSubtitleReader by inject()
 
     private var lessonId: String = ""
     private var player: VideoLessonPlayer? = null
@@ -95,6 +101,14 @@ class VideoLessonActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) importSubtitle(uri)
+    }
+
+    private val pickCloudSubtitle = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            CloudVideoPickerActivity.parseResult(result.data)?.let(::importCloudSubtitle)
+        }
     }
 
     private val backCallback = object : OnBackPressedCallback(true) {
@@ -193,6 +207,10 @@ class VideoLessonActivity : AppCompatActivity() {
                     chooseSubtitle()
                     true
                 }
+                R.id.action_lesson_cloud_subtitle -> {
+                    chooseCloudSubtitle()
+                    true
+                }
                 R.id.action_lesson_ai_subtitle -> {
                     chooseAiSubtitle()
                     true
@@ -210,6 +228,7 @@ class VideoLessonActivity : AppCompatActivity() {
         }
 
         binding.videoLessonAddSubtitle.setOnClickListener { launchSubtitlePicker() }
+        binding.videoLessonAddCloudSubtitle.setOnClickListener { chooseCloudSubtitle() }
         binding.videoLessonAiSubtitle.setOnClickListener { viewModel.generateAiSubtitles() }
         binding.videoFollowAiScore.setOnClickListener { startPronunciationAssessment() }
         binding.videoLessonQuizButton.setOnClickListener { openQuizOrComplete() }
@@ -363,8 +382,12 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonLoadingGroup.isVisible = false
         binding.videoLessonContentGroup.isVisible = !missing
         binding.videoLessonMissingGroup.isVisible = missing
-        binding.videoLessonAiSubtitle.isVisible = true
-        binding.videoLessonAiSubtitleHint.isVisible = true
+        val isCloudVideo = detail.summary.isCloud
+        binding.videoLessonAiSubtitle.isVisible = !isCloudVideo
+        binding.videoLessonAiSubtitleHint.isVisible = !isCloudVideo
+        binding.videoLessonToolbar.menu
+            .findItem(R.id.action_lesson_ai_subtitle)
+            ?.isVisible = !isCloudVideo
         binding.videoLessonToolbar.menu
             .findItem(R.id.action_lesson_subtitle)
             ?.setTitle(
@@ -934,6 +957,49 @@ class VideoLessonActivity : AppCompatActivity() {
         pickSubtitle.launch(arrayOf("*/*"))
     }
 
+    private fun chooseCloudSubtitle() {
+        val detail = viewModel.state.value.detail ?: return
+        if (detail.summary.status == LessonStatus.NEEDS_SUBTITLE) {
+            launchCloudSubtitlePicker()
+        } else {
+            MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+                .setTitle(R.string.video_import_replace_subtitle_confirm_title)
+                .setMessage(R.string.video_import_replace_subtitle_confirm_message)
+                .setNegativeButton(R.string.video_cancel, null)
+                .setPositiveButton(R.string.video_import_replace_subtitle_confirm) { _, _ ->
+                    launchCloudSubtitlePicker()
+                }
+                .show()
+        }
+    }
+
+    private fun launchCloudSubtitlePicker() {
+        pickCloudSubtitle.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.SUBTITLE))
+    }
+
+    private fun importCloudSubtitle(file: CloudFile) {
+        Toast.makeText(this, R.string.video_import_cloud_subtitle_loading, Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                val loaded = cloudSubtitleReader.load(file)
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    R.string.video_import_parsing,
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.replaceSubtitle(loaded.cues, loaded.source)
+            } catch (e: CloudException) {
+                showSubtitleError(e.userMessage(this@VideoLessonActivity))
+            } catch (e: SubtitleTooLargeException) {
+                showSubtitleError(e.message ?: getString(R.string.video_import_subtitle_file_too_large))
+            } catch (e: SubtitleParseException) {
+                showSubtitleError(e.message ?: getString(R.string.video_import_failed_title))
+            } catch (e: Exception) {
+                showSubtitleError(getString(R.string.video_error_generic))
+            }
+        }
+    }
+
     private fun importSubtitle(uri: Uri) {
         lifecycleScope.launch {
             try {
@@ -1067,6 +1133,7 @@ class VideoLessonActivity : AppCompatActivity() {
         }
         val message = when (context) {
             AiContext.SUBTITLE -> when (code) {
+                "cloud_unsupported" -> R.string.video_import_ai_cloud_unsupported
                 "not_configured" -> R.string.video_import_ai_disabled
                 "no_audio_track", "no_audio" -> R.string.video_import_ai_no_audio
                 "unsupported_audio_format", "audio_extraction_failed" ->

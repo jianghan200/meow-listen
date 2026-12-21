@@ -40,13 +40,13 @@
 
     <!-- ==================== 导入 ==================== -->
     <string name="video_import_title">导入动画</string>
-    <string name="video_import_choose_video">选择一部动画</string>
+    <string name="video_import_choose_video">从本机选择视频</string>
     <string name="video_import_reading_video">正在读取动画信息…</string>
     <string name="video_import_video_ready_title">选好动画啦</string>
     <string name="video_import_video_ready_body">给这部动画配一份英文字幕（SRT 或 VTT），猫猫就能带小朋友学起来。</string>
     <string name="video_import_choose_subtitle">选择字幕文件</string>
     <string name="video_import_skip_subtitle">先不用字幕</string>
-    <string name="video_import_skip_subtitle_hint">之后可以选择字幕文件，或开通会员后用 AI 生成字幕。</string>
+    <string name="video_import_skip_subtitle_hint">之后可以添加本机或网盘字幕；本机视频还可用会员 AI 生成字幕。</string>
     <string name="video_import_parsing">正在分析字幕…</string>
     <string name="video_import_importing">正在创建学习片段…</string>
     <string name="video_import_failed_title">字幕没有读出来</string>
@@ -59,7 +59,7 @@
     <string name="video_import_no_subtitle_body">为这部动画添加一份英文字幕，就能生成学习片段。</string>
     <string name="video_import_add_subtitle">添加字幕</string>
     <string name="video_import_ai_subtitle">AI 生成字幕（会员）</string>
-    <string name="video_import_ai_subtitle_hint">需要先登录并开通会员。AI 只读取音频，视频会留在本机。</string>
+    <string name="video_import_ai_subtitle_hint">需要先登录并开通会员。AI 只读取音频，视频画面不会被上传。</string>
     <string name="video_import_ai_member_required">AI 生成字幕需要先登录并开通会员</string>
     <string name="video_import_ai_not_ready">AI 字幕服务暂不可用</string>
     <string name="video_import_ai_disabled">AI 字幕服务还没有配置</string>
@@ -73,7 +73,7 @@
     <string name="video_import_delete_confirm">删除</string>
     <string name="video_import_loading">正在准备动画…</string>
     <string name="video_import_no_video_title">还没有选择动画</string>
-    <string name="video_import_no_video_body">选择手机或平板上的一部动画视频，就可以开始。</string>
+    <string name="video_import_no_video_body">从手机、平板或百度网盘里选择一部动画，就可以开始。</string>
     <string name="video_import_pick_again">重新选择视频</string>
     <string name="video_import_subtitle_pick_again">重新选择字幕</string>
     <string name="video_import_title_format">%1$s</string>
@@ -82,6 +82,26 @@
     <string name="video_import_subtitle_missing">这部动画还没有字幕，添加字幕后才能开始学习。</string>
     <string name="video_import_persisted_permission_error">系统没有授予长期访问权限，请重新选择视频</string>
     <string name="video_import_subtitle_file_too_large">字幕文件太大了，请选择小于 2 MB 的字幕文件</string>
+    <string name="video_import_pick_cloud_video">从百度网盘选择</string>
+    <string name="video_import_pick_cloud_subtitle">从百度网盘选择字幕</string>
+    <string name="video_import_cloud_source">来自百度网盘</string>
+    <string name="video_import_cloud_video_failed">暂时读不到这个网盘视频，请换一个试试</string>
+    <string name="video_import_cloud_subtitle_loading">正在读取网盘字幕…</string>
+    <string name="video_import_ai_cloud_unsupported">网盘动画暂不支持 AI 生成字幕，请从百度网盘选择 SRT 或 VTT 字幕文件。</string>
+    <string name="cloud_picker_title_video">从百度网盘选择视频</string>
+    <string name="cloud_picker_title_subtitle">从百度网盘选择字幕</string>
+    <string name="cloud_picker_disconnected_title">先连接百度网盘</string>
+    <string name="cloud_picker_disconnected_body">在「网盘」页连接你的百度网盘后，就能直接播放网盘里的动画，也能选择 SRT/VTT 字幕。</string>
+    <string name="cloud_picker_go_cloud">去网盘连接</string>
+    <string name="cloud_picker_file_meta">%1$s · %2$s</string>
+    <string name="cloud_picker_empty_video_title">这个文件夹里还没有视频</string>
+    <string name="cloud_picker_empty_video_body">换一个文件夹找找，支持 MP4、MKV、MOV、WebM 等常见视频。</string>
+    <string name="cloud_picker_empty_subtitle_title">这个文件夹里还没有字幕</string>
+    <string name="cloud_picker_empty_subtitle_body">支持 SRT 和 VTT 字幕文件，选一个就能开始学习。</string>
+    <string name="cloud_picker_no_folders_title">还没有可访问的文件夹</string>
+    <string name="cloud_picker_no_folders_body">请先到「网盘」页完成连接或重新授权，再回来选择动画。</string>
+    <string name="cloud_picker_error_title">网盘目录读取失败</string>
+    <string name="cloud_picker_retry">重试</string>
 
     <!-- ==================== 学习页 ==================== -->
     <string name="video_play">播放</string>
@@ -122,6 +142,7 @@
     <string name="video_lesson_menu_delete">删除动画</string>
     <string name="video_lesson_menu_ai_subtitle">AI 生成字幕（会员）</string>
     <string name="video_lesson_menu_ai_subtitle_disabled">AI 字幕服务未配置</string>
+    <string name="video_lesson_menu_cloud_subtitle">从百度网盘选择字幕</string>
     <string name="video_lesson_previous">上一段</string>
     <string name="video_lesson_finished_badge">完成</string>
     <string name="video_lesson_next_hint">下一段解锁了</string>

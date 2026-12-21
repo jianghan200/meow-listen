@@ -596,6 +596,14 @@
                     android:text="@string/video_import_add_subtitle" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/video_lesson_add_cloud_subtitle"
+                    style="@style/MeowButton.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:text="@string/video_import_pick_cloud_subtitle" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/video_lesson_ai_subtitle"
                     style="@style/MeowButton.Outlined"
                     android:layout_width="wrap_content"

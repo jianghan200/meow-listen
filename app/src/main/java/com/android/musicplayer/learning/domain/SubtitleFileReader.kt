@@ -29,13 +29,18 @@ object SubtitleFileReader {
         val fileName = displayName(context, uri)
         val bytes = resolver.openInputStream(uri)?.use { readLimited(it) }
             ?: throw SubtitleParseException("打不开这个字幕文件")
+        parseBytes(bytes, fileName)
+    }
+
+    /** Parses already-downloaded bytes; shared by local and Netdisk subtitle imports. */
+    fun parseBytes(bytes: ByteArray, fileName: String?): LoadedSubtitle {
         val cues = SubtitleParser.parse(bytes, fileName)
         val header = runCatching { SubtitleParser.decode(bytes) }.getOrDefault("")
         val source = if (
             header.trimStart().startsWith("WEBVTT", ignoreCase = true) ||
             fileName?.endsWith(".vtt", ignoreCase = true) == true
         ) SubtitleSource.VTT else SubtitleSource.SRT
-        LoadedSubtitle(cues = cues, source = source, fileName = fileName)
+        return LoadedSubtitle(cues = cues, source = source, fileName = fileName)
     }
 
     private fun readLimited(input: InputStream): ByteArray {

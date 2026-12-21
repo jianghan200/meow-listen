@@ -7,6 +7,8 @@ import com.android.musicplayer.learning.account.LearningAccountRepository
 import com.android.musicplayer.learning.account.LearningAiRepository
 import com.android.musicplayer.learning.account.LearningApiClient
 import com.android.musicplayer.learning.account.LearningSessionTracker
+import com.android.musicplayer.learning.domain.CloudSubtitleReader
+import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.data.local.LearningDatabase
 import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
@@ -16,6 +18,7 @@ import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.Lexicon
 import com.android.musicplayer.learning.domain.WordbookRepository
 import com.android.musicplayer.presentation.learning.AccountViewModel
+import com.android.musicplayer.presentation.learning.CloudVideoPickerViewModel
 import com.android.musicplayer.presentation.learning.ParentReportViewModel
 import com.android.musicplayer.presentation.learning.RewardsViewModel
 import com.android.musicplayer.presentation.learning.VideoImportViewModel
@@ -101,9 +104,12 @@ val LearningModule = module {
         )
     }
     single { LearningSessionTracker(repository = get()) }
+    single { CloudVideoMetadataReader(context = androidContext(), cloudRepository = get()) }
+    single { CloudSubtitleReader(cloudRepository = get()) }
 
     viewModel { VideoLibraryViewModel(get(), get()) }
-    viewModel { VideoImportViewModel(androidContext(), get()) }
+    viewModel { VideoImportViewModel(androidContext(), get(), get(), get()) }
+    viewModel { CloudVideoPickerViewModel(androidContext(), get(), get()) }
     viewModel { VideoLessonViewModel(get(), get()) }
     viewModel { VideoQuizViewModel(get()) }
     viewModel { WordbookViewModel(get()) }

@@ -5,6 +5,10 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.CloudException
+import com.android.musicplayer.data.model.CloudFile
+import com.android.musicplayer.learning.domain.CloudSubtitleReader
+import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.domain.LessonImportInput
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.PickedVideo
@@ -12,8 +16,10 @@ import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.VideoMetadataException
 import com.android.musicplayer.learning.domain.VideoMetadataReader
+import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.learning.model.SubtitleSource
+import com.android.musicplayer.utils.userMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +28,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 enum class ImportLoading { READING_VIDEO, PARSING_SUBTITLE, IMPORTING }
-enum class ImportRetryTarget { NONE, VIDEO, SUBTITLE }
+enum class ImportRetryTarget { NONE, VIDEO, SUBTITLE, CLOUD_VIDEO, CLOUD_SUBTITLE }
 
 data class VideoImportUiState(
     val video: PickedVideo? = null,
@@ -34,7 +40,9 @@ data class VideoImportUiState(
 
 class VideoImportViewModel(
     private val appContext: Context,
-    private val lessonRepository: LessonRepository
+    private val lessonRepository: LessonRepository,
+    private val cloudVideoMetadataReader: CloudVideoMetadataReader,
+    private val cloudSubtitleReader: CloudSubtitleReader
 ) : ViewModel() {
 
     private val metadataReader = VideoMetadataReader(appContext)
@@ -83,49 +91,52 @@ class VideoImportViewModel(
         }
     }
 
-    fun onSubtitlePicked(uri: Uri) {
-        val video = _state.value.video ?: return
+    fun onCloudVideoPicked(file: CloudFile) {
         if (imported || _state.value.loading != null) return
+        deleteOldThumbnailIfNeeded()
+        _state.value = VideoImportUiState(loading = ImportLoading.READING_VIDEO)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val video = cloudVideoMetadataReader.read(file)
+                _state.value = VideoImportUiState(video = video)
+            } catch (e: CloudException) {
+                _state.value = VideoImportUiState(
+                    loading = null,
+                    error = e.userMessage(appContext),
+                    retryTarget = ImportRetryTarget.CLOUD_VIDEO
+                )
+            } catch (e: Exception) {
+                _state.value = VideoImportUiState(
+                    loading = null,
+                    error = appContext.getString(R.string.video_import_cloud_video_failed),
+                    retryTarget = ImportRetryTarget.CLOUD_VIDEO
+                )
+            }
+        }
+    }
+
+    fun onSubtitlePicked(uri: Uri) {
+        if (_state.value.video == null || imported || _state.value.loading != null) return
         _state.value = _state.value.copy(loading = ImportLoading.PARSING_SUBTITLE, error = null)
         job?.cancel()
         job = viewModelScope.launch {
             try {
                 val loaded = SubtitleFileReader.load(appContext, uri)
                 _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
-                val id = lessonRepository.importLesson(
-                    LessonImportInput(
-                        title = video.title,
-                        videoUri = video.uri.toString(),
-                        videoDisplayName = video.displayName,
-                        videoMimeType = video.mimeType,
-                        videoDurationMs = video.durationMs,
-                        thumbnailPath = video.thumbnailPath,
-                        subtitleSource = loaded.source,
-                        cues = loaded.cues
-                    )
-                )
-                imported = true
-                _state.value = _state.value.copy(
-                    loading = null,
-                    error = null,
-                    retryTarget = ImportRetryTarget.NONE,
-                    importedLessonId = id
-                )
+                commitImport(loaded.source, loaded.cues)
             } catch (e: SubtitleTooLargeException) {
-                _state.value = _state.value.copy(
-                    loading = null,
+                subtitleImportFailed(
                     error = e.message ?: appContext.getString(R.string.video_import_subtitle_file_too_large),
                     retryTarget = ImportRetryTarget.SUBTITLE
                 )
             } catch (e: SubtitleParseException) {
-                _state.value = _state.value.copy(
-                    loading = null,
+                subtitleImportFailed(
                     error = e.message ?: appContext.getString(R.string.video_import_failed_title),
                     retryTarget = ImportRetryTarget.SUBTITLE
                 )
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = null,
+                subtitleImportFailed(
                     error = appContext.getString(R.string.video_error_generic),
                     retryTarget = ImportRetryTarget.SUBTITLE
                 )
@@ -133,40 +144,87 @@ class VideoImportViewModel(
         }
     }
 
+    fun onCloudSubtitlePicked(file: CloudFile) {
+        if (_state.value.video == null || imported || _state.value.loading != null) return
+        _state.value = _state.value.copy(loading = ImportLoading.PARSING_SUBTITLE, error = null)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loaded = cloudSubtitleReader.load(file)
+                _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
+                commitImport(loaded.source, loaded.cues)
+            } catch (e: CloudException) {
+                subtitleImportFailed(
+                    error = e.userMessage(appContext),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: SubtitleTooLargeException) {
+                subtitleImportFailed(
+                    error = e.message ?: appContext.getString(R.string.video_import_subtitle_file_too_large),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: SubtitleParseException) {
+                subtitleImportFailed(
+                    error = e.message ?: appContext.getString(R.string.video_import_failed_title),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: Exception) {
+                subtitleImportFailed(
+                    error = appContext.getString(R.string.video_error_generic),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            }
+        }
+    }
+
     fun importWithoutSubtitle() {
-        val video = _state.value.video ?: return
-        if (imported || _state.value.loading != null) return
+        if (_state.value.video == null || imported || _state.value.loading != null) return
         _state.value = _state.value.copy(loading = ImportLoading.IMPORTING, error = null)
         job?.cancel()
         job = viewModelScope.launch {
             try {
-                val id = lessonRepository.importLesson(
-                    LessonImportInput(
-                        title = video.title,
-                        videoUri = video.uri.toString(),
-                        videoDisplayName = video.displayName,
-                        videoMimeType = video.mimeType,
-                        videoDurationMs = video.durationMs,
-                        thumbnailPath = video.thumbnailPath,
-                        subtitleSource = SubtitleSource.NONE,
-                        cues = emptyList()
-                    )
-                )
-                imported = true
-                _state.value = _state.value.copy(
-                    loading = null,
-                    error = null,
-                    retryTarget = ImportRetryTarget.NONE,
-                    importedLessonId = id
-                )
+                commitImport(SubtitleSource.NONE, emptyList())
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = null,
+                subtitleImportFailed(
                     error = appContext.getString(R.string.video_error_generic),
                     retryTarget = ImportRetryTarget.NONE
                 )
             }
         }
+    }
+
+    private suspend fun commitImport(source: String, cues: List<SubtitleCue>) {
+        val video = _state.value.video ?: return
+        val id = lessonRepository.importLesson(
+            LessonImportInput(
+                title = video.title,
+                videoUri = video.uri.toString(),
+                videoDisplayName = video.displayName,
+                videoMimeType = video.mimeType,
+                videoDurationMs = video.durationMs,
+                thumbnailPath = video.thumbnailPath,
+                subtitleSource = source,
+                cues = cues,
+                sourceType = video.sourceType,
+                remoteFsId = video.remoteFsId,
+                remotePath = video.remotePath
+            )
+        )
+        imported = true
+        _state.value = _state.value.copy(
+            loading = null,
+            error = null,
+            retryTarget = ImportRetryTarget.NONE,
+            importedLessonId = id
+        )
+    }
+
+    private fun subtitleImportFailed(error: String, retryTarget: ImportRetryTarget) {
+        _state.value = _state.value.copy(
+            loading = null,
+            error = error,
+            retryTarget = retryTarget
+        )
     }
 
     fun clearError() {

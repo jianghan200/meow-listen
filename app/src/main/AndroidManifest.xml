@@ -149,6 +149,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name="com.android.musicplayer.presentation.learning.CloudVideoPickerActivity"
+            android:exported="false" />
+
+        <activity
             android:name="com.android.musicplayer.presentation.learning.VideoLessonActivity"
             android:exported="false" />
 

@@ -210,7 +210,14 @@ class VideoLessonViewModel(
     fun generateAiSubtitles() {
         val id = lessonId ?: return
         if (_state.value.aiSubtitleBusy) return
-        val uri = _state.value.detail?.summary?.videoUri ?: return
+        val summary = _state.value.detail?.summary ?: return
+        if (summary.isCloud) {
+            // Cloud audio is streaming; extracting only its audio track is not
+            // implemented yet. Point the parent at Netdisk/local subtitles.
+            _events.tryEmit(LessonEvent.AiFailure("cloud_unsupported", AiContext.SUBTITLE))
+            return
+        }
+        val uri = summary.videoUri
         _state.update { it.copy(aiSubtitleBusy = true) }
         viewModelScope.launch {
             try {

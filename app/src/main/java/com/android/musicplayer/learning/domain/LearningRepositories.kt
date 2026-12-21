@@ -1,6 +1,7 @@
 package com.android.musicplayer.learning.domain
 
 import com.android.musicplayer.learning.model.LearningReport
+import com.android.musicplayer.learning.model.LessonSource
 import com.android.musicplayer.learning.model.LessonDetail
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.LexiconEntry
@@ -19,7 +20,7 @@ data class LessonImportInput(
     val thumbnailPath: String?,
     val subtitleSource: String,
     val cues: List<SubtitleCue>,
-    val sourceType: String = "LOCAL",
+    val sourceType: String = LessonSource.LOCAL,
     val remoteFsId: Long? = null,
     val remotePath: String? = null
 )

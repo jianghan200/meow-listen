@@ -89,6 +89,18 @@
                         app:iconGravity="textStart"
                         app:iconPadding="6dp"
                         app:iconTint="@color/honey" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_pick_cloud_video"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/video_import_pick_cloud_video"
+                        app:icon="@drawable/ic_nav_cloud"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconTint="@color/iconColor" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -162,6 +174,23 @@
                         tools:text="Peppa Pig S01E01" />
 
                     <TextView
+                        android:id="@+id/video_import_cloud_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:background="@drawable/bg_meow_chip"
+                        android:paddingStart="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp"
+                        android:text="@string/video_import_cloud_source"
+                        android:textColor="@color/colorTextAccent"
+                        android:textSize="@dimen/text_caption"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+
+                    <TextView
                         android:id="@+id/video_import_video_meta"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -212,11 +241,19 @@
                                 android:text="@string/video_import_choose_subtitle" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/video_import_skip_subtitle"
+                                android:id="@+id/video_import_pick_cloud_subtitle"
                                 style="@style/MeowButton.Outlined"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="@dimen/space_2"
+                                android:text="@string/video_import_pick_cloud_subtitle" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/video_import_skip_subtitle"
+                                style="@style/MeowButton.Text"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_1"
                                 android:text="@string/video_import_skip_subtitle" />
 
                             <TextView

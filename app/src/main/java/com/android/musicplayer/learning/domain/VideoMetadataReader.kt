@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.android.musicplayer.learning.model.LessonSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -17,7 +18,10 @@ data class PickedVideo(
     val displayName: String,
     val mimeType: String?,
     val durationMs: Long,
-    val thumbnailPath: String?
+    val thumbnailPath: String?,
+    val sourceType: String = LessonSource.LOCAL,
+    val remoteFsId: Long? = null,
+    val remotePath: String? = null
 ) {
     val title: String
         get() = VideoMetadataReader.buildTitle(displayName)
@@ -46,7 +50,7 @@ class VideoMetadataReader(private val context: Context) {
             throw VideoMetadataException("这个视频暂时打不开，请换一个试试")
         }
         val thumbnailPath = try {
-            saveThumbnail(retriever, duration)
+            saveThumbnail(context, retriever, duration)
         } catch (_: Exception) {
             null
         } finally {
@@ -73,29 +77,37 @@ class VideoMetadataReader(private val context: Context) {
         }
     }.getOrNull()
 
-    private fun saveThumbnail(retriever: MediaMetadataRetriever, durationMs: Long): String? {
-        val timeUs = if (durationMs > 0) minOf(durationMs / 4, 3_000L) * 1000L else 0L
-        val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: return null
-        val maxWidth = 720
-        val bitmap = if (frame.width > maxWidth) {
-            val height = (frame.height * (maxWidth.toFloat() / frame.width)).toInt().coerceAtLeast(1)
-            android.graphics.Bitmap.createScaledBitmap(frame, maxWidth, height, true)
-        } else {
-            frame
-        }
-        val dir = File(context.filesDir, "learning_thumbs").apply { mkdirs() }
-        val file = File(dir, "thumb_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.jpg")
-        FileOutputStream(file).use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
-        }
-        if (bitmap !== frame) bitmap.recycle()
-        frame.recycle()
-        return file.absolutePath
-    }
-
     companion object {
+        /**
+         * Saves a small JPEG thumbnail for local and Netdisk videos. Shared with
+         * CloudVideoMetadataReader so both sources get the same thumbnail shape.
+         */
+        fun saveThumbnail(
+            context: Context,
+            retriever: MediaMetadataRetriever,
+            durationMs: Long
+        ): String? {
+            val timeUs = if (durationMs > 0) minOf(durationMs / 4, 3_000L) * 1000L else 0L
+            val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return null
+            val maxWidth = 720
+            val bitmap = if (frame.width > maxWidth) {
+                val height = (frame.height * (maxWidth.toFloat() / frame.width)).toInt().coerceAtLeast(1)
+                android.graphics.Bitmap.createScaledBitmap(frame, maxWidth, height, true)
+            } else {
+                frame
+            }
+            val dir = File(context.filesDir, "learning_thumbs").apply { mkdirs() }
+            val file = File(dir, "thumb_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.jpg")
+            FileOutputStream(file).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
+            }
+            if (bitmap !== frame) bitmap.recycle()
+            frame.recycle()
+            return file.absolutePath
+        }
+
         fun persistPermission(context: Context, uri: Uri): Boolean {
             return try {
                 context.contentResolver.takePersistableUriPermission(

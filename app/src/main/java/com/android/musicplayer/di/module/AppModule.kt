@@ -89,7 +89,7 @@ val AppModule = module {
     }
     single { BaiduAccountManager(get(), get()) }
     single<BaiduXpanService> { BaiduCloudApiClient(get()) }
-    single<CloudMusicRepository> { CloudMusicRepositoryImpl(get(), get()) }
+    single<CloudMusicRepository> { CloudMusicRepositoryImpl(get(), get(), fileHttpClient = get()) }
     single { CloudDownloadStorage(androidContext()) }
     single<DownloadNetworkGate> { CloudDownloadEnvironment.networkGate(androidContext()) }
     single<DownloadServiceLauncher> { CloudDownloadEnvironment.serviceLauncher(androidContext()) }

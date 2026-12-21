@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.learning
 
+import android.app.Application
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.stopKoin
 import org.robolectric.Robolectric
+import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -60,6 +62,27 @@ class LearningUiSmokeTest {
             activity.getString(R.string.wordbook_empty_title),
             activity.findViewById<TextView>(R.id.empty_state_title).text.toString()
         )
+    }
+
+    @Test
+    fun videoImportOffersLocalAndCloudSources() {
+        val activity = Robolectric.buildActivity(VideoImportActivity::class.java).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.video_import_choose_card).visibility)
+        assertNotNull(activity.findViewById<View>(R.id.video_import_pick_video))
+        assertNotNull(activity.findViewById<View>(R.id.video_import_pick_cloud_video))
+    }
+
+    @Test
+    fun cloudVideoPicker_withoutConnectionExplainsHowToConnect() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val intent = CloudVideoPickerActivity.intentFor(context, CloudPickMode.VIDEO)
+        val activity = Robolectric.buildActivity(CloudVideoPickerActivity::class.java, intent).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.cloud_picker_disconnected_group).visibility)
+        assertNotNull(activity.findViewById<View>(R.id.cloud_picker_connect))
     }
 
     @Test

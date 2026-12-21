@@ -6,6 +6,10 @@
         android:title="@string/video_lesson_menu_change_subtitle"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_lesson_cloud_subtitle"
+        android:title="@string/video_lesson_menu_cloud_subtitle"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_lesson_ai_subtitle"
         android:title="@string/video_lesson_menu_ai_subtitle"
         app:showAsAction="never" />
