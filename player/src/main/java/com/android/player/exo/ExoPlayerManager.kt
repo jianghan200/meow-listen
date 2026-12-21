@@ -18,6 +18,7 @@ import androidx.media3.common.C.USAGE_MEDIA
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.Player.MediaItemTransitionReason
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /**
  * This class is responsible for managing the player(actions, state, ...) using [ExoPlayer]
@@ -123,7 +124,20 @@ class ExoPlayerManager(
 
     private fun initializePlayer() {
         if (player == null) {
-            player = ExoPlayer.Builder(context.applicationContext).build()
+            val builder = ExoPlayer.Builder(context.applicationContext)
+            PlaybackEnvironment.dataSourceProvider?.let { provider ->
+                try {
+                    val dataSourceFactory = provider.createDataSourceFactory(context.applicationContext)
+                    builder.setMediaSourceFactory(
+                        DefaultMediaSourceFactory(context.applicationContext)
+                            .setDataSourceFactory(dataSourceFactory)
+                    )
+                } catch (e: Exception) {
+                    // 自定义数据源不可用时保持本地播放可用，由具体加载失败再给出用户提示。
+                    android.util.Log.w("ExoPlayerManager", "Custom playback data source unavailable", e)
+                }
+            }
+            player = builder.build()
             player?.addListener(this)
         }
     }
@@ -389,8 +403,14 @@ class ExoPlayerManager(
     }
 
     fun play() {
-        player?.let {
-            if (!it.isPlaying) player?.play()
+        player?.let { exoPlayer ->
+            // 出错后 ExoPlayer 会回到 IDLE，直接 play() 无法恢复；先重新 prepare 再重试。
+            if (exoPlayer.playbackState == Player.STATE_IDLE) {
+                exoPlayer.prepare()
+            }
+            if (!exoPlayer.playWhenReady || !exoPlayer.isPlaying) {
+                exoPlayer.play()
+            }
         }
     }
 
@@ -448,7 +468,12 @@ class ExoPlayerManager(
     }
 
     fun toggle() {
-        if (player?.isPlaying == true) player?.pause() else player?.play()
+        val exoPlayer = player ?: return
+        if (exoPlayer.playWhenReady) {
+            exoPlayer.pause()
+        } else {
+            play()
+        }
     }
 
     fun getCurrentMediaItem(): MediaItem? {
@@ -470,6 +495,10 @@ class ExoPlayerManager(
         reason: @MediaItemTransitionReason Int
     ) {
         callback.updateUiForPlayingMediaItem(mediaItem)
+    }
+
+    override fun onPlayerError(error: PlaybackException) {
+        callback.onPlaybackError(player?.currentMediaItem, error)
     }
 
     companion object {

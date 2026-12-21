@@ -23,6 +23,8 @@ class ListeningProgressReceiver : BroadcastReceiver(), KoinComponent {
         val path = intent.getStringExtra(EXTRA_SONG_PATH) ?: return
         val listenedMillis = intent.getLongExtra(EXTRA_LISTENED_MILLIS, 0L)
         if (listenedMillis <= 0L) return
+        // v1 只统计本地曲库；网盘队列不会写入 Song 表，写入统计会让历史记录无法回放。
+        if (songId.startsWith(Song.CLOUD_ID_PREFIX)) return
 
         val song = Song(
             id = songId,

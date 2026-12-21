@@ -10,7 +10,9 @@ import com.android.player.exo.OnExoPlayerManagerCallback
 import com.android.player.notification.PlayerNotificationManager
 import com.android.player.util.PlayerPreferences
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.android.player.exo.findPlaybackUserMessage
 import java.util.*
 
 class SongPlayerService : Service(), OnExoPlayerManagerCallback {
@@ -125,6 +127,12 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         mNotificationManager?.generateNotification(isPlaying)
         mCallback?.onIsPlayingChanged(isPlaying)
+    }
+
+    override fun onPlaybackError(mediaItem: MediaItem?, error: PlaybackException) {
+        // 只上报错误码和可选的用户提示，不把媒体 URI 或 HTTP 细节发给界面。
+        android.util.Log.w("SongPlayerService", "Playback failed: ${error.errorCodeName}")
+        mCallback?.onPlaybackError(mediaItem, error.errorCode, error.findPlaybackUserMessage())
     }
 
     override fun onUpdateProgress(duration: Long, position: Long) {

@@ -54,6 +54,17 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         intent?.extras?.apply {
+            if (containsKey(EXTRA_QUEUE_READY)) {
+                val snapshot = PlaybackQueueStore.current()
+                if (snapshot != null) {
+                    mSongList = snapshot.songs.toMutableList()
+                    queueSource = snapshot.queueSource
+                    queueName = snapshot.queueName
+                    updateQueueSongs()
+                    updateQueueMetadata()
+                }
+            }
+
             if (containsKey(PLAY_LIST_KEY)) {
                 mSongList = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     getParcelableArrayList(PLAY_LIST_KEY, Song::class.java)
@@ -333,6 +344,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
         }
         mSongList = songs.toMutableList()
+        PlaybackQueueStore.updateSongs(songs)
         queueAdapter.submitSongs(songs)
         binding.songPlayerQueueCountTextView.text = getString(R.string.songs_count, songs.size)
         scrollQueueToCurrent(animated = false)
@@ -347,12 +359,14 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             QUEUE_SOURCE_GENRE -> R.string.song_player_queue_source_genre
             QUEUE_SOURCE_FOLDER -> R.string.song_player_queue_source_folder
             QUEUE_SOURCE_PLAYLIST -> R.string.song_player_queue_source_playlist
+            QUEUE_SOURCE_CLOUD -> R.string.song_player_queue_source_cloud
             else -> R.string.song_player_queue_source_all
         }
 
         val displayName = when {
+            source == QUEUE_SOURCE_CLOUD && !queueName.isNullOrBlank() ->
+                getString(sourceRes) + " · " + queueName
             !queueName.isNullOrBlank() -> queueName
-            source == QUEUE_SOURCE_ALL -> getString(sourceRes)
             else -> getString(sourceRes)
         }
         binding.songPlayerToolbar.subtitle = displayName
@@ -387,7 +401,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
-
+        // v1 网盘歌曲不写入本地歌曲表，因此不提供“喜欢”；避免把远程路径写入本地曲库。
+        binding.songPlayerFavoriteImageView.visibility = if (aSong.isCloud) View.GONE else View.VISIBLE
         checkFavoriteStatus()
 
         // 先显示占位符
@@ -402,7 +417,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 CachePolicy.ENABLED
                 error(R.drawable.ic_meow_moon)
             }
-        } else {
+        } else if (!aSong.isCloud) {
             // 异步加载专辑封面
             val contentResolver: ContentResolver? = contentResolver
             AlbumArtLoader.loadAlbumArtAsync(aSong, contentResolver) { song, albumArtPath ->
@@ -436,9 +451,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             queueSource: String = QUEUE_SOURCE_ALL,
             queueName: String? = null
         ) {
+            // 队列放在进程内快照，不进入 Intent；避免大文件夹触发 Binder 大小限制。
+            PlaybackQueueStore.set(songList, queueSource, queueName)
             val intent = Intent(context, SongPlayerActivity::class.java).apply {
                 putExtra(Song::class.java.name, song)
-                putExtra(PLAY_LIST_KEY, songList)
+                putExtra(EXTRA_QUEUE_READY, true)
                 putExtra(EXTRA_QUEUE_SOURCE, queueSource)
                 queueName?.let { putExtra(EXTRA_QUEUE_NAME, it) }
             }
@@ -456,6 +473,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
         const val EXTRA_QUEUE_SOURCE = "EXTRA_QUEUE_SOURCE"
         const val EXTRA_QUEUE_NAME = "EXTRA_QUEUE_NAME"
+        private const val EXTRA_QUEUE_READY = "EXTRA_QUEUE_READY"
 
         const val QUEUE_SOURCE_ALL = "ALL"
         const val QUEUE_SOURCE_ALBUM = "ALBUM"
@@ -463,6 +481,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         const val QUEUE_SOURCE_GENRE = "GENRE"
         const val QUEUE_SOURCE_FOLDER = "FOLDER"
         const val QUEUE_SOURCE_PLAYLIST = "PLAYLIST"
+        const val QUEUE_SOURCE_CLOUD = "CLOUD"
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -482,6 +501,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun toggleFavorite() {
         val song = mSong ?: return
+        if (song.isCloud) return
         lifecycleScope.launch {
             try {
                 if (favoritePlaylistId == -1L) {
@@ -514,6 +534,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun checkFavoriteStatus() {
         val song = mSong ?: return
+        if (song.isCloud) {
+            isFavorite = false
+            updateFavoriteIcon()
+            return
+        }
         lifecycleScope.launch {
             try {
                 if (favoritePlaylistId == -1L) {

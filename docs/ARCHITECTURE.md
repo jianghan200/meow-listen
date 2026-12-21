@@ -253,3 +253,108 @@ player/src/main/java/com/android/player
   - OnSwipeTouchListener.kt: 播放界面手势
   - Utils.kt/Extensions.kt: 通用工具与 Kotlin 扩展
 
+
+---
+
+## 百度网盘与离线下载（Token Broker 方案）
+
+### 模块边界
+
+```
+app/presentation/cloud       CloudFragment / CloudViewModel / Adapters
+        │
+        ▼
+app/domain/repository         CloudMusicRepository（只读在线能力）
+        │
+        ▼
+app/data/repository           CloudMusicRepositoryImpl（授权边界、dlink 缓存、401/403 重试）
+        │
+        ├── BaiduCloudApiClient ──▶ 百度 list / filemetas（Bearer access_token）
+        └── BaiduAccountManager ──▶ BaiduBackendClient ──▶ Cloudflare Worker（Token Broker）
+                                                │
+                                                ▼
+                                         百度 OAuth + D1（AES-GCM 密文）
+
+app/download                   CloudDownloadManager / CloudDownloadStorage / CloudDownloadService
+        │                         （Room 队列、Range 续传、前台通知、Wi-Fi 约束）
+        ▼
+Room cloud_downloads（AppDatabase v8，MIGRATION_7_8）
+
+player/DataSource 适配        CloudPlaybackDataSourceFactory → PlaybackEnvironment
+```
+
+### 关键组件
+
+- `app/src/main/java/com/android/musicplayer/data/source/remote/baidu/`
+  - `BaiduBackendClient`：匿名会话创建、token 获取、refresh、删除；`X-Meow-Session-Secret`
+    鉴权；release 强制 HTTPS。请求/响应 DTO 与错误码只在此层解析。
+  - `BaiduAccountManager`：Pending/Connected 状态机；256-bit 会话密钥只在 Keystore 密文
+    中；提前 10 分钟刷新、单飞 Mutex、服务端 429 重试、使用仍有效旧 token 兜底；不保存
+    refresh_token；`onOAuthResult`/`reconcilePending`/`cancelAuthorization`。
+  - `BaiduCloudApiClient`：百度 xpan `list` 与 `multimedia?method=filemetas&dlink=1`；
+    固定 `User-Agent: pan.baidu.com`；errno/HTTP 错误映射为 `CloudFailureReason`。
+  - `CloudPathPolicy`：授权路径规范化，拒绝 `.`/`..`，`isWithin` 检查目录边界。
+  - `SecureStore`：Android Keystore AES-256-GCM；Keystore 不可用时降级为未登录而不是崩溃。
+- `app/data/repository/CloudMusicRepositoryImpl`：每次列表和直链解析前重新校验授权边界；
+  dlink 按 sessionId 隔离缓存 6 小时；401/403/授权错误时强制刷新 token 与 dlink 重试一次。
+- `app/domain/repository/CloudMusicRepository`：只读能力（list / listAllTracksInFolder /
+  resolveStreamUrl），不暴露 token/dlink 给 UI。
+- `app/presentation/cloud/`：`CloudViewModel` 是账号、目录、离线任务和播放队列的唯一状态
+  拥有者；`CloudFragment` 只渲染状态与转发事件。
+- `app/download/`：
+  - `CloudDownloadStorage`：App 专属外部文件目录、`.part` 临时文件、文件名、容量预检。
+  - `CloudDownloadManager`：Room 为唯一持久化来源；单 Worker 串行队列；网络/Wi-Fi 判定、
+    dlink 刷新、Range 续传、失败分类、批量授权失败、队列状态机；不依赖 Android Context，
+    便于 JVM 测试。
+  - `CloudDownloadEnvironment`：把 ConnectivityManager、仅 Wi-Fi 偏好、前台服务启动封装为
+    可注入的 `DownloadNetworkGate` / `DownloadServiceLauncher`。
+  - `CloudDownloadService`：`dataSync` 前台服务、通知渠道、通知栏暂停、Android 15
+    `onTimeout` 主动暂停；服务只展示 manager 状态。
+- `player/`：
+  - `PlaybackEnvironment` 允许 app 注入 `PlaybackDataSourceProvider`。
+  - `ExoPlayerManager` 通过 `DefaultMediaSourceFactory.setDataSourceFactory` 使用 app 的
+    DataSource；播放异常向回调/Service/Activity 传递用户文案。
+  - `CloudPlaybackDataSourceFactory` 解析 `baidu://track/...` URI，交给
+    `CloudMusicRepository` 获取短期 URL；首次 HTTP 401/403 强制刷新 dlink 重试一次。
+- `presentation/songplayer/PlaybackQueueStore`：进程内队列快照，替代用大 ArrayList 塞进
+  Intent 的旧方式；小播放器展开、队列排序与切歌都读取同一份队列。进程被杀后播放服务
+  同样结束，因此不持久化。
+
+### 运行时数据/控制流
+
+1. **登录**：`CloudViewModel.startLogin` → `BaiduAccountManager.beginLogin`（生成 secret、
+   调 Broker、保存 pending）→ 深链/Custom Tab；`BaiduOAuthCallbackActivity` 只把
+   `status/reason` 转给 `MainActivity`，`MainActivity` 调用 `onOAuthResult`；成功时向
+   Broker 取短期 token，失败/取消清理本地与远端会话。
+2. **浏览**：`CloudViewModel` 仅在账号状态 Connected 且 session 变化时初始化浏览器；
+   `CloudMusicRepositoryImpl` 校验路径与回包条目，过滤非音频和越权路径，自然排序并返回
+   自有分页游标。
+3. **播放**：`CloudUiEvent.PlayQueue` → `SongPlayerActivity.start` 写入
+   `PlaybackQueueStore` 并启动队列；云 Song 以 `@Ignore` 字段携带 fsId/remotePath/mime。
+   播放时 `baidu://` URI 由 `CloudPlaybackDataSourceFactory` 解析；已下载歌曲直接使用
+   本地 file URI。云盘歌曲不写 Song 表、不显示收藏、不计入听歌统计。
+4. **下载**：下载按钮 → `CloudDownloadManager.enqueue`（Room 去重/重排）→ 启动
+   `CloudDownloadService` 前台服务 → `onServiceStarted` 拉起 Worker → Range 下载 →
+   流式写 `.part`，节流更新进度 → 完成后重命名并写 COMPLETED；暂停取消连接并保留
+   `.part`，恢复重新排队。授权失败的剩余队列批量置 FAILED，重新连接时自动重新排队。
+5. **离线播放**：`CloudViewModel.playOffline` 只从 COMPLETED 且文件真实存在的记录构造
+   queue；文件丢失时给出错误提示，不自动回退到在线（在线需另行播放并验证登录）。
+
+### 数据库
+
+- `AppDatabase` 版本 8；`MIGRATION_7_8` 新建 `cloud_downloads` 表与 state/fsId 索引。
+- 云下载记录字段：songId（PK，`baidu:{fsId}`）、fsId、remotePath、title、mimeType、
+  sizeBytes、fileName、state、errorReason、downloadedBytes、时间戳与 completedAt。
+- 云盘音频不进入 `Song` 表；离线下载与本地曲库互不污染。
+- 旧版本数据保留：迁移只增表，不删除已有歌曲、歌单与统计。
+
+### 关键设计决策
+
+- 采用 Token Broker 而不是把 AppKey/SecretKey/refresh_token 内置到 APK；
+- 授权范围在每个 API 调用前都检查，不依赖服务端单方面保证；
+- 直链只做内存缓存，账号切换/会话变化使缓存失效；
+- 下载与播放共用 OkHttp/Media3 基础能力，但队列交接不把大列表放入 Intent；
+- 不把云歌伪装成本地 Song，避免破坏收藏、歌单、统计与数据库迁移语义；
+- 后台下载必须有可见的前台通知，系统拒绝前台服务时任务转为明确可重试失败；
+- 纯 JVM 测试覆盖可脱离 Android 的账号、仓库、下载与网络逻辑；Robolectric 覆盖
+  Koin 启动、主界面与前端跳转。

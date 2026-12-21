@@ -17,9 +17,13 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityMainBinding
+import com.android.musicplayer.presentation.cloud.CloudFragment
+import com.android.musicplayer.presentation.cloud.CloudSection
+import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.search.SearchActivity
 import com.android.musicplayer.presentation.settings.SettingsActivity
+import com.android.musicplayer.presentation.songplayer.PlaybackQueueStore
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.player.BaseSongPlayerActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -51,7 +55,8 @@ enum class TabPosition(val position: Int) {
     HOME(0),
     FOLDERS(1),
     LIBRARY(2),
-    GROWTH(3);
+    CLOUD(3),
+    GROWTH(4);
 
     companion object {
         fun fromPosition(position: Int): TabPosition? {
@@ -68,10 +73,16 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private val folderRepository: FolderRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
     private val saveSongDataUseCase: SaveSongDataUseCase by inject()
+    private val baiduAccountManager: BaiduAccountManager by inject()
     private val executorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingCloudSection: CloudSection? = null
     
     companion object {
+        const val EXTRA_OPEN_CLOUD = "extra_open_cloud"
+        const val EXTRA_OPEN_CLOUD_OFFLINE = "extra_open_cloud_offline"
+        const val EXTRA_CLOUD_AUTH_STATUS = "extra_cloud_auth_status"
+        const val EXTRA_CLOUD_AUTH_REASON = "extra_cloud_auth_reason"
         private const val PICK_FOLDER_KEY = 2018
         private const val REQUEST_PERMISSION_READ_EXTERNAL_STORAGE_CODE = 7031
     }
@@ -94,6 +105,78 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         viewModel.loadData()
         com.android.musicplayer.playback.SleepTimerController.sync(this)
         ensureNotificationPermission()
+        handleCloudIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleCloudIntent(intent)
+    }
+
+    /**
+     * 处理通知跳转与百度授权回调。所有敏感凭据只存在于本机加密存储和服务端；
+     * Intent 里最多只有一个 status/reason，绝不含 token。
+     */
+    private fun handleCloudIntent(intent: Intent?) {
+        intent ?: return
+        val status = intent.getStringExtra(EXTRA_CLOUD_AUTH_STATUS)
+        val reason = intent.getStringExtra(EXTRA_CLOUD_AUTH_REASON)
+        if (status != null) {
+            intent.removeExtra(EXTRA_CLOUD_AUTH_STATUS)
+            intent.removeExtra(EXTRA_CLOUD_AUTH_REASON)
+            lifecycleScope.launch { baiduAccountManager.onOAuthResult(status, reason) }
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_CLOUD, false)) {
+            intent.removeExtra(EXTRA_OPEN_CLOUD)
+            if (intent.getBooleanExtra(EXTRA_OPEN_CLOUD_OFFLINE, false)) {
+                pendingCloudSection = CloudSection.OFFLINE
+            }
+            intent.removeExtra(EXTRA_OPEN_CLOUD_OFFLINE)
+            selectTab(TabPosition.CLOUD)
+            dispatchPendingCloudSection()
+        }
+    }
+
+    private fun selectTab(tab: TabPosition) {
+        if (binding.viewPager.currentItem != tab.position) {
+            binding.viewPager.setCurrentItem(tab.position, false)
+        }
+        val itemId = when (tab) {
+            TabPosition.HOME -> R.id.nav_home_item
+            TabPosition.FOLDERS -> R.id.nav_folders_item
+            TabPosition.LIBRARY -> R.id.nav_library_item
+            TabPosition.CLOUD -> R.id.nav_cloud_item
+            TabPosition.GROWTH -> R.id.nav_growth_item
+        }
+        if (binding.bottomNav.selectedItemId != itemId) {
+            binding.bottomNav.selectedItemId = itemId
+        }
+    }
+
+    /** 由 CloudFragment 在 onResume 时取走通知带来的“打开离线页”请求。 */
+    fun consumePendingCloudSection(): CloudSection? {
+        val section = pendingCloudSection
+        pendingCloudSection = null
+        return section
+    }
+
+    private fun dispatchPendingCloudSection() {
+        val section = pendingCloudSection ?: return
+        val fragment = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment ?: return
+        if (fragment.isResumed) {
+            pendingCloudSection = null
+            fragment.applySection(section)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (binding.viewPager.currentItem == TabPosition.CLOUD.position) {
+            val cloud = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment
+            if (cloud != null && cloud.handleBackPressed()) return
+        }
+        super.onBackPressed()
     }
 
     private fun setupStatusBar() {
@@ -168,7 +251,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             addAction("com.android.musicplayer.REFRESH_FOLDERS")
             addAction("com.android.musicplayer.LISTENING_PROGRESS")
         }
-        registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(refreshReceiver, filter)
+        }
     }
 
     override fun onResume() {
@@ -176,6 +264,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         viewModel.loadFolders()
         // 定时关闭可能在别处被设置过，回到前台时重新对表
         com.android.musicplayer.playback.SleepTimerController.sync(this)
+        dispatchPendingCloudSection()
     }
 
     override fun onStop() {
@@ -227,7 +316,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun setupNavigation() {
         pagerAdapter = MainPagerAdapter(this)
         binding.viewPager.adapter = pagerAdapter
-        // 4 个页面全部常驻，避免分页懒加载导致"数据推送时 fragment 还不在"的空白页
+        // 所有页面常驻，避免分页懒加载导致"数据推送时 fragment 还不在"的空白页
         binding.viewPager.offscreenPageLimit = TabPosition.values().size - 1
 
         binding.bottomNav.setOnItemSelectedListener { item ->
@@ -235,6 +324,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 R.id.nav_home_item -> TabPosition.HOME
                 R.id.nav_folders_item -> TabPosition.FOLDERS
                 R.id.nav_library_item -> TabPosition.LIBRARY
+                R.id.nav_cloud_item -> TabPosition.CLOUD
                 R.id.nav_growth_item -> TabPosition.GROWTH
                 else -> TabPosition.HOME
             }
@@ -251,6 +341,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                     TabPosition.HOME -> R.id.nav_home_item
                     TabPosition.FOLDERS -> R.id.nav_folders_item
                     TabPosition.LIBRARY -> R.id.nav_library_item
+                    TabPosition.CLOUD -> R.id.nav_cloud_item
                     else -> R.id.nav_growth_item
                 }
                 if (binding.bottomNav.selectedItemId != itemId) {
@@ -294,6 +385,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             TabPosition.HOME -> R.string.app_name
             TabPosition.FOLDERS -> R.string.nav_folders
             TabPosition.LIBRARY -> R.string.nav_library
+            TabPosition.CLOUD -> R.string.nav_cloud
             TabPosition.GROWTH -> R.string.nav_growth
         })
         if (tab == TabPosition.FOLDERS) binding.fabShuffle.show() else binding.fabShuffle.hide()
@@ -400,20 +492,26 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         val currentMediaItem = songPlayerViewModel.mediaItemData.value
         if (currentMediaItem != null) {
             val currentSong = Song(currentMediaItem)
-            val allSongs = viewModel.songs.value ?: emptyList()
-            // Ensure the current song is always in the queue list.
-            // When songs are switched via next/previous or queue selection,
-            // the new song may not be in allSongs yet.
-            val songList = ArrayList(allSongs)
+            // 全屏播放器必须展开“正在播放的队列”。过去这里用本地曲库重建队列，
+            // 会把相册/歌单/网盘队列错误替换掉，网盘歌曲尤其会因此无法续播。
+            val snapshot = PlaybackQueueStore.current()
+            val songList = snapshot?.songs?.toMutableList() ?: ArrayList(viewModel.songs.value.orEmpty())
             if (songList.none { it.id == currentSong.id }) {
                 songList.add(currentSong)
             }
+            val source = snapshot?.queueSource ?: SongPlayerActivity.QUEUE_SOURCE_ALL
+            val queueName = snapshot?.queueName
+                ?: if (source == SongPlayerActivity.QUEUE_SOURCE_ALL) {
+                    getString(R.string.song_player_queue_source_all)
+                } else {
+                    snapshot?.queueSource
+                }
             SongPlayerActivity.start(
                 this,
                 currentSong,
-                songList,
-                SongPlayerActivity.QUEUE_SOURCE_ALL,
-                getString(R.string.song_player_queue_source_all)
+                ArrayList(songList),
+                source,
+                queueName
             )
         }
     }
@@ -538,7 +636,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             // Method 3: Search through all fragments and match by type
             if (fragment == null) {
                 supportFragmentManager.fragments.forEach { frag ->
-                    if (frag is BaseTabFragment || frag is HomeFragment || frag is GrowthFragment) {
+                    if (frag is BaseTabFragment || frag is HomeFragment || frag is GrowthFragment || frag is CloudFragment) {
                         // Check if this fragment matches the position by checking its tag
                         val tag = frag.tag
                         if (tag != null && (tag.contains("f$position") || tag.endsWith(":$position"))) {
@@ -621,6 +719,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private fun loadMiniPlayerAlbumArt(song: Song) {
         // Set placeholder first
         binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.ic_meow_moon)
+        if (song.isCloud) return
         
         // If album art path exists, load it directly
         if (!song.albumArt.isNullOrEmpty()) {
@@ -857,7 +956,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                         withContext(Dispatchers.Main) {
                             viewModel.loadData() // Refresh all data including songs (async)
                             // Send broadcast to refresh data
-                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                            sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA").setPackage(packageName))
                             android.widget.Toast.makeText(this@MainActivity, getString(R.string.main_scan_done, addedCount), android.widget.Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {

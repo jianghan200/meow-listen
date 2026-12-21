@@ -4,4 +4,8 @@
     <string name="notification_channel_description">Channel ID for APP</string>
     <string name="notification_default_song_name">未知曲目</string>
     <string name="notification_default_singer_name">未知歌手</string>
+    <string name="playback_error_network">网络连接失败，请检查网络后点击播放键重试</string>
+    <string name="playback_error_source">无法读取这首歌，文件可能已被移动或没有访问权限</string>
+    <string name="playback_error_format">无法播放这首歌，当前设备不支持该音频格式</string>
+    <string name="playback_error_generic">播放失败，请点击播放键重试</string>
 </resources>

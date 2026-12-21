@@ -1,0 +1,24 @@
+name = "meow-listen-backend"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# D1 binding used by the Worker. Create the database with:
+#   npx wrangler d1 create meow-listen-oauth
+# and paste the returned database_id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "meow-listen-oauth"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Non-secret configuration. Replace these values before deploying, or override
+# them with `wrangler secret put` / the Cloudflare dashboard.
+#
+# BAIDU_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY are deliberately NOT stored here;
+# set them with `wrangler secret put`. Wrangler can only attach secrets to a
+# Worker that has already been deployed once; see README.md production setup.
+[vars]
+BAIDU_CLIENT_ID = "REPLACE_WITH_BAIDU_CLIENT_ID"
+BAIDU_REDIRECT_URI = "https://api.example.com/oauth/baidu/callback"
+PUBLIC_BASE_URL = "https://api.example.com"
+APP_RESULT_DEEPLINK = "meowlisten://baidu-oauth/complete"

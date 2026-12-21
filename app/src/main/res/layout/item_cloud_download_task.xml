@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="@dimen/screen_gutter"
+    android:layout_marginTop="4dp"
+    android:layout_marginEnd="@dimen/screen_gutter"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/bg_meow_card"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/space_3"
+    android:paddingTop="@dimen/space_2"
+    android:paddingEnd="0dp"
+    android:paddingBottom="@dimen/space_2">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_1"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/task_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="@dimen/text_list_title"
+                android:textStyle="bold"
+                tools:text="月亮邮局" />
+
+            <TextView
+                android:id="@+id/task_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="13sp"
+                tools:text="下载中 42%" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/task_more"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cloud_offline_more_desc"
+            android:padding="12dp"
+            android:scaleType="center"
+            android:src="@drawable/ic_meow_more"
+            app:tint="@color/iconColor" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/task_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginEnd="@dimen/space_3"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progressBackgroundTint="@color/progressBarBackground"
+        android:progressTint="@color/colorTextAccent"
+        android:visibility="gone"
+        tools:progress="42"
+        tools:visibility="visible" />
+</LinearLayout>

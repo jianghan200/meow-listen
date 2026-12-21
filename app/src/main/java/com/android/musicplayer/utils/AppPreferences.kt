@@ -17,6 +17,7 @@ object AppPreferences {
     private const val KEY_SLEEP_DEADLINE = "sleep_timer_deadline"
     private const val KEY_NOISY_PAUSE = "playback_noisy_pause"
     private const val KEY_RESUME_POSITION = "playback_resume_position"
+    private const val KEY_CLOUD_WIFI_ONLY = "cloud_download_wifi_only"
 
     private const val MAX_LOCK_FAILURES = 5
 
@@ -113,5 +114,15 @@ object AppPreferences {
 
     fun setResumePositionEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_RESUME_POSITION, enabled).apply()
+    }
+
+    // ---------- 百度网盘离线下载 ----------
+
+    /** 默认只在 Wi-Fi/不计费网络下载，避免在用户不知情时消耗移动数据。 */
+    fun isCloudWifiOnly(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLOUD_WIFI_ONLY, true)
+
+    fun setCloudWifiOnly(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CLOUD_WIFI_ONLY, enabled).apply()
     }
 }

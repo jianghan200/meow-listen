@@ -13,6 +13,10 @@
         android:icon="@drawable/ic_nav_library"
         android:title="@string/nav_library" />
     <item
+        android:id="@+id/nav_cloud_item"
+        android:icon="@drawable/ic_nav_cloud"
+        android:title="@string/nav_cloud" />
+    <item
         android:id="@+id/nav_growth_item"
         android:icon="@drawable/ic_nav_growth"
         android:title="@string/nav_growth" />

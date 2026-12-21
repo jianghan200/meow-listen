@@ -36,6 +36,11 @@ object AlbumArtLoader {
         contentResolver: ContentResolver? = null,
         callback: (Song, String?) -> Unit
     ) {
+        // 网盘歌曲不应按本地文件路径读取封面；界面使用品牌占位图。
+        if (song.isCloud) {
+            callback(song, null)
+            return
+        }
         // 如果已经有封面，直接返回
         if (!song.albumArt.isNullOrEmpty()) {
             callback(song, song.albumArt)

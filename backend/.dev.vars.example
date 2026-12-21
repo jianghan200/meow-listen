@@ -1,0 +1,11 @@
+# Copy this file to .dev.vars and fill in real local values.
+# .dev.vars is gitignored. Never commit real client secrets or encryption keys.
+#
+# Generate the encryption key with: openssl rand -base64 32
+
+BAIDU_CLIENT_ID=REPLACE_WITH_BAIDU_CLIENT_ID
+BAIDU_CLIENT_SECRET=REPLACE_WITH_BAIDU_CLIENT_SECRET
+BAIDU_REDIRECT_URI=http://localhost:8787/oauth/baidu/callback
+PUBLIC_BASE_URL=http://localhost:8787
+APP_RESULT_DEEPLINK=meowlisten://baidu-oauth/complete
+TOKEN_ENCRYPTION_KEY=REPLACE_WITH_BASE64_32_BYTE_KEY

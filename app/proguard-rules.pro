@@ -12,6 +12,11 @@
 # Song is (de)serialized with Gson by class name + field names, so its
 # constructors/fields must survive shrinking and obfuscation.
 -keep class com.android.musicplayer.data.model.Song { *; }
+-keep class com.android.musicplayer.data.model.CloudProfile { *; }
+-keep class com.android.musicplayer.data.model.CloudDownload { *; }
+-keepclassmembers class com.android.musicplayer.data.model.CloudDownload { <fields>; }
+-keep class com.android.musicplayer.data.source.remote.baidu.** { *; }
+-keepclassmembers class com.android.musicplayer.data.source.remote.baidu.** { <fields>; }
 -keepclassmembers class com.android.musicplayer.data.model.Song {
     <fields>;
 }
@@ -64,6 +69,8 @@
 -keep class com.android.musicplayer.MainApplication { *; }
 -keep class com.android.player.service.SongPlayerService { *; }
 -keep class com.android.musicplayer.playback.ListeningProgressReceiver { *; }
+-keep class com.android.musicplayer.download.CloudDownloadService { *; }
+-keep class com.android.musicplayer.presentation.cloud.BaiduOAuthCallbackActivity { *; }
 
 # The app targets API 23+ but still references some deprecated/optional classes.
 -dontwarn android.support.**

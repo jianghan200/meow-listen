@@ -8,6 +8,10 @@ import com.android.musicplayer.di.module.DatabaseModule
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.data.source.remote.baidu.CloudPlaybackDataSourceFactory
+import com.android.musicplayer.domain.repository.CloudMusicRepository
+import com.android.player.exo.PlaybackDataSourceProvider
+import com.android.player.exo.PlaybackEnvironment
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
@@ -25,9 +29,14 @@ class MainApplication : Application() {
         MusicScanner.init(this)
         AlbumArtLoader.init(this)
 
-        startKoin {
+        val koinApplication = startKoin {
             androidContext(this@MainApplication)
             modules(listOf(DatabaseModule, AppModule))
+        }
+        // 播放内核只接收一个 DataSource.Factory；本地/云端 URL 的选择留在 app 内。
+        val cloudMusicRepository = koinApplication.koin.get<CloudMusicRepository>()
+        PlaybackEnvironment.dataSourceProvider = PlaybackDataSourceProvider { context ->
+            CloudPlaybackDataSourceFactory(context, cloudMusicRepository)
         }
     }
 

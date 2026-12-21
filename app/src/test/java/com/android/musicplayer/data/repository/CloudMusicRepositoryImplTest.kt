@@ -1,0 +1,322 @@
+package com.android.musicplayer.data.repository
+
+import com.android.musicplayer.data.model.CloudAccountState
+import com.android.musicplayer.data.model.CloudException
+import com.android.musicplayer.data.model.CloudFailureReason
+import com.android.musicplayer.data.source.remote.baidu.BackendTokenPayload
+import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
+import com.android.musicplayer.data.source.remote.baidu.FakeBackendGateway
+import com.android.musicplayer.data.source.remote.baidu.FakeXpanService
+import com.android.musicplayer.data.source.remote.baidu.InMemorySecretStore
+import com.android.musicplayer.data.source.remote.baidu.XpanFile
+import com.android.musicplayer.data.source.remote.baidu.XpanListResponse
+import com.android.musicplayer.data.source.remote.baidu.xpanAudio
+import com.android.musicplayer.data.source.remote.baidu.xpanFolder
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicLong
+
+class CloudMusicRepositoryImplTest {
+
+    private val backend = FakeBackendGateway()
+    private val store = InMemorySecretStore()
+    private val xpan = FakeXpanService()
+    private val now = AtomicLong(1_000_000L)
+
+    private lateinit var accountManager: BaiduAccountManager
+    private lateinit var repository: CloudMusicRepositoryImpl
+
+    @Before
+    fun setUp() = runBlocking {
+        backend.tokenPayload = backend.tokenPayload.copy(
+            accessToken = "access-1",
+            expiresAt = Long.MAX_VALUE / 2,
+            authorizedPaths = listOf("/音乐")
+        )
+        backend.refreshPayload = backend.refreshPayload.copy(
+            accessToken = "access-2",
+            expiresAt = Long.MAX_VALUE / 2,
+            authorizedPaths = listOf("/音乐")
+        )
+        accountManager = BaiduAccountManager(backend, store) { now.get() }
+        accountManager.beginLogin()
+        accountManager.onOAuthResult("success", null)
+        repository = CloudMusicRepositoryImpl(xpan, accountManager) { now.get() }
+    }
+
+    @Test
+    fun listFolder_filtersUnsupportedFiles_sortsAndDoesNotEscapeAuthorization() = runBlocking {
+        xpan.listHandler = { _, _, _, _ ->
+            XpanListResponse(
+                errno = 0,
+                list = listOf(
+                    xpanFolder(1, "/音乐/周杰伦", "周杰伦"),
+                    xpanFolder(2, "/音乐/儿歌", "儿歌"),
+                    xpanFolder(3, "/秘密/越权目录", "越权目录"),
+                    xpanAudio(202, "/音乐/02 - B.mp3", "02 - B.mp3", size = 4096),
+                    xpanAudio(201, "/音乐/01 - A.flac", "01 - A.flac", size = 8192),
+                    XpanFile(fsId = 301, path = "/音乐/readme.txt", fileName = "readme.txt", size = 10, isDir = 0, category = 4),
+                    XpanFile(fsId = 302, path = "/音乐/cover.jpg", fileName = "cover.jpg", size = 10, isDir = 0, category = 3),
+                    XpanFile(fsId = 303, path = "/音乐/readme", fileName = "readme", size = 10, isDir = 0, category = 4),
+                    xpanAudio(203, "/音乐/../evil.mp3", "evil.mp3"),
+                    XpanFile(fsId = 304, path = "/其他/out.mp3", fileName = "out.mp3", size = 10, isDir = 0, category = 2)
+                )
+            )
+        }
+
+        val page = repository.listFolder("/音乐/", 0, 9)
+
+        assertEquals(listOf("儿歌", "周杰伦"), page.folders.map { it.name })
+        assertEquals(listOf(201L, 202L), page.tracks.map { it.fsId })
+        assertEquals("01 - A", page.tracks.first().title)
+        assertEquals("FLAC", page.tracks.first().formatLabel)
+        assertTrue(page.hasMore)
+        assertEquals(10, page.nextStart)
+        val call = xpan.listCalls.single()
+        assertEquals("access-1", call.token)
+        assertEquals("/音乐", call.dir)
+        assertEquals(0, call.start)
+        assertEquals(9, call.limit)
+    }
+
+    @Test
+    fun listFolder_rejectsPathsOutsideAuthorizedRootsOrWithTraversal() = runBlocking {
+        assertPermission { repository.listFolder("/秘密", 0, 10) }
+        assertPermission { repository.listFolder("/音乐/../秘密", 0, 10) }
+        assertPermission { repository.listFolder("/音乐/./秘密", 0, 10) }
+        assertTrue(xpan.listCalls.isEmpty())
+    }
+
+    @Test
+    fun listFolder_skipsVideoMp4WhileKeepingAudioMp4() = runBlocking {
+        xpan.listHandler = { _, _, _, _ ->
+            XpanListResponse(
+                errno = 0,
+                list = listOf(
+                    XpanFile(fsId = 1, path = "/音乐/movie.mp4", fileName = "movie.mp4", size = 10, isDir = 0, category = 1),
+                    XpanFile(fsId = 2, path = "/音乐/audio.m4a", fileName = "audio.m4a", size = 10, isDir = 0, category = 2),
+                    XpanFile(fsId = 3, path = "/音乐/audio.mp4", fileName = "audio.mp4", size = 10, isDir = 0, category = 2)
+                )
+            )
+        }
+        val page = repository.listFolder("/音乐", 0, 10)
+        assertEquals(listOf(2L, 3L), page.tracks.map { it.fsId })
+    }
+
+    @Test
+    fun listFolder_reportsNoMoreWhenServerReturnsShortPage() = runBlocking {
+        xpan.listHandler = { _, _, _, _ ->
+            XpanListResponse(errno = 0, list = listOf(xpanAudio(1, "/音乐/a.mp3", "a.mp3")))
+        }
+        val page = repository.listFolder("/音乐", 0, 20)
+        assertFalse(page.hasMore)
+        assertEquals(1, page.nextStart)
+    }
+
+    @Test
+    fun listFolder_skipsFoldersOutsideCurrentFolderOrWithTraversal() = runBlocking {
+        xpan.listHandler = { _, _, _, _ ->
+            XpanListResponse(
+                errno = 0,
+                list = listOf(
+                    xpanFolder(1, "/音乐/正常", "正常"),
+                    xpanFolder(2, "/秘密/越权", "越权"),
+                    xpanFolder(3, "/音乐/../越权", "越权"),
+                    xpanFolder(4, "/音乐/正常/嵌套", "嵌套")
+                )
+            )
+        }
+        val page = repository.listFolder("/音乐", 0, 10)
+        assertEquals(listOf("正常"), page.folders.map { it.name })
+    }
+
+    @Test
+    fun resolveStreamUrl_rejectsInsecureHttpDlink() = runBlocking {
+        xpan.metaHandler = { _, fsIds ->
+            listOf(XpanFile(fsId = fsIds.single(), dlink = "http://d.pcs.baidu.com/file/a?sign=xyz"))
+        }
+        assertCloudFailure(CloudFailureReason.SERVER) {
+            repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        }
+    }
+
+    @Test
+    fun listAllTracksInFolder_paginatesAndSortsNaturally() = runBlocking {
+        xpan.listHandler = { _, _, start, limit ->
+            if (start == 0) {
+                XpanListResponse(
+                    errno = 0,
+                    list = (0 until 500).map { index ->
+                        xpanAudio(1000L + index, "/音乐/track-$index.mp3", "track-$index.mp3")
+                    }
+                )
+            } else {
+                XpanListResponse(
+                    errno = 0,
+                    list = listOf(
+                        xpanAudio(9002, "/音乐/track-9002.mp3", "track-9002.mp3"),
+                        xpanAudio(9001, "/音乐/track-9001.mp3", "track-9001.mp3")
+                    )
+                )
+            }
+        }
+
+        val tracks = repository.listAllTracksInFolder("/音乐")
+
+        assertEquals(502, tracks.size)
+        assertEquals(2, xpan.listCalls.size)
+        assertEquals(0, xpan.listCalls[0].start)
+        assertEquals(500, xpan.listCalls[1].start)
+        assertEquals("track-0.mp3", tracks.first().fileName)
+    }
+
+    @Test
+    fun listAllTracksInFolder_requiresConnectedSession() = runBlocking {
+        accountManager.logout()
+        assertCloudFailure(CloudFailureReason.NOT_CONNECTED) {
+            repository.listAllTracksInFolder("/音乐")
+        }
+    }
+
+    @Test
+    fun resolveStreamUrl_buildsSignedUrlCachesAndRefreshesOnDemand() = runBlocking {
+        xpan.metaHandler = { _, fsIds ->
+            listOf(XpanFile(fsId = fsIds.single(), dlink = "https://d.pcs.baidu.com/file/a?sign=xyz"))
+        }
+
+        val first = repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        val firstUrl = first.toHttpUrl()
+        assertEquals("d.pcs.baidu.com", firstUrl.host)
+        assertEquals("xyz", firstUrl.queryParameter("sign"))
+        assertEquals("access-1", firstUrl.queryParameter("access_token"))
+        assertEquals(listOf(201L to "access-1"), xpan.metaCalls.single().second.zip(listOf("access-1")))
+        assertEquals(1, xpan.metaCalls.size)
+
+        // 缓存命中且不触发额外 filemetas。
+        repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        assertEquals(1, xpan.metaCalls.size)
+
+        // forceRefresh 强制绕过缓存。
+        repository.resolveStreamUrl(201, "/音乐/01 - A.flac", forceRefresh = true)
+        assertEquals(2, xpan.metaCalls.size)
+
+        // 6 小时 TTL 后重新取直链。
+        now.addAndGet(6L * 60 * 60 * 1000 + 1)
+        repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        assertEquals(3, xpan.metaCalls.size)
+    }
+
+    @Test
+    fun resolveStreamUrl_rejectsUnauthorizedPathEvenWithValidFsId() = runBlocking {
+        xpan.metaHandler = { _, _ -> listOf(XpanFile(fsId = 201, dlink = "https://d.pcs.baidu.com/file/a?sign=x")) }
+        assertPermission { repository.resolveStreamUrl(201, "/秘密/01 - A.flac") }
+        assertPermission { repository.resolveStreamUrl(201, "/音乐/../秘密/01 - A.flac") }
+        assertTrue(xpan.metaCalls.isEmpty())
+    }
+
+    @Test
+    fun resolveStreamUrl_missingDlinkIsNotFound() = runBlocking {
+        xpan.metaHandler = { _, _ -> listOf(XpanFile(fsId = 999, dlink = null)) }
+        assertCloudFailure(CloudFailureReason.NOT_FOUND) {
+            repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        }
+    }
+
+    @Test
+    fun resolveStreamUrl_retriesOnceAfterAuthErrorAndUsesRefreshedToken() = runBlocking {
+        var calls = 0
+        xpan.metaHandler = { _, fsIds ->
+            calls++
+            if (calls == 1) {
+                throw CloudException(CloudFailureReason.AUTH_REQUIRED, apiErrno = 20016, apiMessage = "xpan_errno_20016")
+            }
+            listOf(XpanFile(fsId = fsIds.single(), dlink = "https://d.pcs.baidu.com/file/a?sign=xyz"))
+        }
+
+        val url = repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+
+        assertEquals("access-2", url.toHttpUrl().queryParameter("access_token"))
+        assertEquals(1, backend.refreshCalls)
+        assertEquals(2, xpan.metaCalls.size)
+        assertEquals("access-1", xpan.metaCalls[0].first)
+        assertEquals("access-2", xpan.metaCalls[1].first)
+        assertTrue(accountManager.state.value is CloudAccountState.Connected)
+    }
+
+    @Test
+    fun resolveStreamUrl_marksAuthRequiredIfRefreshedTokenStillRejected() = runBlocking {
+        xpan.listHandler = { _, _, _, _ -> XpanListResponse(errno = 0, list = emptyList()) }
+        xpan.metaHandler = { _, _ ->
+            throw CloudException(CloudFailureReason.AUTH_REQUIRED, apiErrno = 20017, apiMessage = "xpan_errno_20017")
+        }
+
+        try {
+            repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+            fail("expected CloudException")
+        } catch (e: CloudException) {
+            assertEquals(CloudFailureReason.AUTH_REQUIRED, e.reason)
+        }
+
+        val state = accountManager.state.value as CloudAccountState.Disconnected
+        assertEquals(CloudFailureReason.AUTH_REQUIRED, state.failure)
+        assertTrue(store.values.isEmpty())
+        assertEquals(2, xpan.metaCalls.size)
+    }
+
+    @Test
+    fun dlinkCache_isScopedToConnectedSession() = runBlocking {
+        xpan.metaHandler = { _, fsIds ->
+            listOf(XpanFile(fsId = fsIds.single(), dlink = "https://d.pcs.baidu.com/file/a?sign=xyz"))
+        }
+        repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        assertEquals(1, xpan.metaCalls.size)
+
+        accountManager.logout()
+        backend.nextSessionId = "session-2"
+        backend.tokenPayload = backend.tokenPayload.copy(accessToken = "access-other-user")
+        accountManager.beginLogin()
+        accountManager.onOAuthResult("success", null)
+
+        val url = repository.resolveStreamUrl(201, "/音乐/01 - A.flac")
+        assertEquals(2, xpan.metaCalls.size)
+        assertEquals("access-other-user", url.toHttpUrl().queryParameter("access_token"))
+    }
+
+    @Test
+    fun apiListCall_retriesAfterAuthError() = runBlocking {
+        var calls = 0
+        xpan.listHandler = { token, _, _, _ ->
+            calls++
+            if (calls == 1) {
+                throw CloudException(CloudFailureReason.AUTH_REQUIRED, apiErrno = 20016)
+            }
+            assertEquals("access-2", token)
+            XpanListResponse(errno = 0, list = listOf(xpanAudio(1, "/音乐/a.mp3", "a.mp3")))
+        }
+
+        val page = repository.listFolder("/音乐", 0, 10)
+        assertEquals(1, page.tracks.size)
+        assertEquals(1, backend.refreshCalls)
+        assertEquals(2, xpan.listCalls.size)
+    }
+
+    private suspend fun assertPermission(block: suspend () -> Unit) {
+        assertCloudFailure(CloudFailureReason.PERMISSION, block)
+    }
+
+    private suspend fun assertCloudFailure(reason: CloudFailureReason, block: suspend () -> Unit) {
+        try {
+            block()
+            fail("expected CloudException($reason)")
+        } catch (e: CloudException) {
+            assertEquals(reason, e.reason)
+        }
+    }
+}

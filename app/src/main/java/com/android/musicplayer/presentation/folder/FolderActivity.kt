@@ -521,7 +521,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 sendBroadcast(refreshIntent)
                 
                 // Also send the general refresh broadcast as fallback
-                sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA").setPackage(packageName))
             } catch (e: Exception) {
                 Toast.makeText(
                     this@FolderActivity,
