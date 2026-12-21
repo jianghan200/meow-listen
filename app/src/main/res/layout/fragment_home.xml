@@ -20,7 +20,7 @@
             android:id="@+id/home_hero_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="200dp"
+            android:minHeight="@dimen/home_hero_min_height"
             android:background="@drawable/bg_meow_card_yellow"
             android:clipToOutline="true">
 

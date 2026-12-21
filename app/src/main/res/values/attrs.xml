@@ -11,6 +11,10 @@
     <attr name="dividerColor" format="color|reference" />
     <attr name="progressBarColor" format="color|reference" />
     <attr name="progressBarBackground" format="color|reference" />
+    <attr name="contentMaxWidth" format="dimension" />
+    <declare-styleable name="MaxWidthFrameLayout">
+        <attr name="contentMaxWidth" />
+    </declare-styleable>
 </resources>
 
 

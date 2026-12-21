@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.annotation.NonNull
 import androidx.core.content.ContextCompat
@@ -39,6 +41,7 @@ import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.navigation.NavigationBarView
 import java.io.File
 import java.util.concurrent.Executors
 import android.os.Handler
@@ -94,6 +97,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        setupTabletLayout()
         setupStatusBar()
         setupToolbar()
         setupNavigation()
@@ -142,15 +146,59 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         if (binding.viewPager.currentItem != tab.position) {
             binding.viewPager.setCurrentItem(tab.position, false)
         }
-        val itemId = when (tab) {
-            TabPosition.HOME -> R.id.nav_home_item
-            TabPosition.FOLDERS -> R.id.nav_folders_item
-            TabPosition.LIBRARY -> R.id.nav_library_item
-            TabPosition.CLOUD -> R.id.nav_cloud_item
-            TabPosition.GROWTH -> R.id.nav_growth_item
-        }
+        val itemId = navItemIdForTab(tab)
+        updateNavSelection(itemId)
+    }
+
+    private fun navItemIdForTab(tab: TabPosition): Int = when (tab) {
+        TabPosition.HOME -> R.id.nav_home_item
+        TabPosition.FOLDERS -> R.id.nav_folders_item
+        TabPosition.LIBRARY -> R.id.nav_library_item
+        TabPosition.CLOUD -> R.id.nav_cloud_item
+        TabPosition.GROWTH -> R.id.nav_growth_item
+    }
+
+    private fun updateNavSelection(itemId: Int) {
         if (binding.bottomNav.selectedItemId != itemId) {
             binding.bottomNav.selectedItemId = itemId
+        }
+        if (resources.getBoolean(R.bool.is_tablet) &&
+            binding.navigationRail.selectedItemId != itemId
+        ) {
+            binding.navigationRail.selectedItemId = itemId
+        }
+    }
+
+    /**
+     * 平板（sw600dp+）使用左侧 NavigationRail，并把主内容限制在可读最大宽度内居中；
+     * 手机保持底部导航与全宽内容。
+     */
+    private fun setupTabletLayout() {
+        if (!resources.getBoolean(R.bool.is_tablet)) return
+
+        binding.bottomNav.visibility = View.GONE
+        binding.navigationRail.visibility = View.VISIBLE
+
+        val screenWidth = resources.displayMetrics.widthPixels
+        val railWidth = resources.getDimensionPixelSize(R.dimen.nav_rail_width)
+        val maxContentWidth = resources.getDimensionPixelSize(R.dimen.content_max_width)
+        val columnWidth = (screenWidth - railWidth).coerceAtLeast(0)
+        val contentWidth = minOf(columnWidth, maxContentWidth)
+
+        (binding.mainPagerContainer.layoutParams as LinearLayout.LayoutParams).apply {
+            width = contentWidth
+            gravity = Gravity.CENTER_HORIZONTAL
+            binding.mainPagerContainer.layoutParams = this
+        }
+        (binding.miniPlayerHost.layoutParams as LinearLayout.LayoutParams).apply {
+            width = contentWidth
+            gravity = Gravity.CENTER_HORIZONTAL
+            binding.miniPlayerHost.layoutParams = this
+        }
+        (binding.toolbarContent.layoutParams as androidx.appcompat.widget.Toolbar.LayoutParams).apply {
+            width = contentWidth
+            gravity = Gravity.CENTER_HORIZONTAL
+            binding.toolbarContent.layoutParams = this
         }
     }
 
@@ -208,6 +256,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         ViewCompat.setOnApplyWindowInsetsListener(binding.bottomNav) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bars.bottom)
+            insets
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.navigationRail) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(view.paddingLeft, bars.top, view.paddingRight, bars.bottom)
             insets
         }
     }
@@ -319,7 +373,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // 所有页面常驻，避免分页懒加载导致"数据推送时 fragment 还不在"的空白页
         binding.viewPager.offscreenPageLimit = TabPosition.values().size - 1
 
-        binding.bottomNav.setOnItemSelectedListener { item ->
+        val navItemListener = NavigationBarView.OnItemSelectedListener { item ->
             val target = when (item.itemId) {
                 R.id.nav_home_item -> TabPosition.HOME
                 R.id.nav_folders_item -> TabPosition.FOLDERS
@@ -334,25 +388,22 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             }
             true
         }
+        binding.bottomNav.setOnItemSelectedListener(navItemListener)
+        binding.navigationRail.setOnItemSelectedListener(navItemListener)
 
         binding.viewPager.registerOnPageChangeCallback(object : androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                val itemId = when (TabPosition.fromPosition(position)) {
-                    TabPosition.HOME -> R.id.nav_home_item
-                    TabPosition.FOLDERS -> R.id.nav_folders_item
-                    TabPosition.LIBRARY -> R.id.nav_library_item
-                    TabPosition.CLOUD -> R.id.nav_cloud_item
-                    else -> R.id.nav_growth_item
-                }
-                if (binding.bottomNav.selectedItemId != itemId) {
-                    binding.bottomNav.selectedItemId = itemId
-                }
+                val itemId = navItemIdForTab(
+                    TabPosition.fromPosition(position) ?: TabPosition.HOME
+                )
+                updateNavSelection(itemId)
                 updateFragmentListeners()
                 updateFABForTab(position)
                 binding.viewPager.post { updateAllFragments() }
             }
         })
 
+        updateNavSelection(navItemIdForTab(TabPosition.fromPosition(binding.viewPager.currentItem) ?: TabPosition.HOME))
         updateFragmentListeners()
         updateFABForTab(binding.viewPager.currentItem)
         binding.viewPager.post { updateAllFragments() }

@@ -261,6 +261,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     private fun unbindService() {
+        mService?.removeListener()
         if (mBound) {
             unbindService(mConnection)
             mBound = false
@@ -268,6 +269,8 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     override fun onDestroy() {
+        // 先解除回调再解绑，避免单例 Service 继续持有已销毁的 Activity。
+        mHandler.removeCallbacksAndMessages(null)
         unbindService()
         mService = null
         super.onDestroy()

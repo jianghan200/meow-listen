@@ -37,8 +37,8 @@
 
                 <ImageView
                     android:id="@+id/login_hero_image"
-                    android:layout_width="118dp"
-                    android:layout_height="118dp"
+                    android:layout_width="@dimen/cloud_login_hero_size"
+                    android:layout_height="@dimen/cloud_login_hero_size"
                     android:contentDescription="@string/cloud_login_hero_desc"
                     android:scaleType="fitCenter"
                     android:src="@drawable/meow_home_hero" />
@@ -51,7 +51,7 @@
                     android:gravity="center"
                     android:text="@string/cloud_login_title"
                     android:textColor="@color/colorTextPrimary"
-                    android:textSize="21sp"
+                    android:textSize="@dimen/text_page_title"
                     android:textStyle="bold" />
 
                 <TextView

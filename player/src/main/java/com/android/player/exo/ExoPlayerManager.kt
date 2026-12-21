@@ -408,6 +408,11 @@ class ExoPlayerManager(
             if (exoPlayer.playbackState == Player.STATE_IDLE) {
                 exoPlayer.prepare()
             }
+            // 自然播完会进入 ENDED；此时 playWhenReady 仍为 true，直接 play() 不会重播，
+            // 必须回到起点再播放。
+            if (exoPlayer.playbackState == Player.STATE_ENDED) {
+                exoPlayer.seekTo(0L)
+            }
             if (!exoPlayer.playWhenReady || !exoPlayer.isPlaying) {
                 exoPlayer.play()
             }

@@ -44,6 +44,15 @@ class PlaylistActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setSupportActionBar(binding.toolbar)
         StatusBarUtils.setupStatusBar(this, binding.appBar)
 
+        if (resources.getBoolean(R.bool.is_tablet)) {
+            val contentMax = resources.getDimensionPixelSize(R.dimen.content_max_width)
+            val sideMargin = ((resources.displayMetrics.widthPixels - contentMax) / 2).coerceAtLeast(0)
+            (binding.fab.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams).apply {
+                marginEnd = sideMargin + resources.getDimensionPixelSize(R.dimen.fab_margin)
+                binding.fab.layoutParams = this
+            }
+        }
+
         adapter = PlaylistAdapter(this).apply {
             onSongLongClick = { song -> removeSongItem(song) }
             moreButtonClickListener = { song -> removeSongItem(song) }

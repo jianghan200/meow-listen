@@ -22,6 +22,8 @@
         app:tabIndicatorColor="@color/nav_indicator"
         app:tabIndicatorFullWidth="true"
         app:tabIndicatorHeight="40dp"
+        app:tabGravity="fill"
+        app:tabMaxWidth="0dp"
         app:tabMode="fixed"
         app:tabRippleColor="@android:color/transparent"
         app:tabSelectedTextColor="@color/nav_selected"

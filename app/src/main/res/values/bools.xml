@@ -1,3 +1,4 @@
 <resources>
     <bool name="light_bars">true</bool>
+    <bool name="is_tablet">false</bool>
 </resources>

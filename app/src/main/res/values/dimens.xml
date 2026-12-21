@@ -80,4 +80,20 @@
     <dimen name="song_player_badge_text">12sp</dimen>
     <dimen name="song_player_collection_text">20sp</dimen>
     <dimen name="song_player_queue_title_text">18sp</dimen>
+
+    <!-- ==================== 平板自适应容器（手机保持全宽，sw600dp 覆盖） ==================== -->
+    <dimen name="content_max_width">2000dp</dimen>
+    <dimen name="settings_max_width">2000dp</dimen>
+    <dimen name="search_max_width">2000dp</dimen>
+    <dimen name="queue_sheet_max_width">2000dp</dimen>
+    <dimen name="song_detail_sheet_max_width">2000dp</dimen>
+    <dimen name="search_dialog_max_width">2000dp</dimen>
+    <dimen name="nav_rail_width">84dp</dimen>
+    <dimen name="home_hero_min_height">200dp</dimen>
+    <dimen name="growth_scene_height">252dp</dimen>
+    <dimen name="empty_state_icon_size">112dp</dimen>
+    <dimen name="cloud_login_hero_size">118dp</dimen>
+    <dimen name="song_player_text_max_width">2000dp</dimen>
+    <dimen name="song_player_progress_max_width">2000dp</dimen>
+    <dimen name="song_player_controls_max_width">2000dp</dimen>
 </resources>

@@ -770,6 +770,34 @@ async function routeRequest(
   }
 
   if (path === '/oauth/baidu/callback') {
+    // Local loopback testing: browsers send a private-network/CORS preflight
+    // before navigating from Baidu's public origin to http://localhost.
+    if (method === 'OPTIONS') {
+      const origin = request.headers.get('Origin');
+      const allowOrigin =
+        origin !== null && /^https:\/\/([a-z0-9-]+\.)*baidu\.com$/i.test(origin)
+          ? origin
+          : null;
+      if (allowOrigin === null) {
+        return methodNotAllowed('GET, OPTIONS');
+      }
+      const headers = new Headers({
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Access-Control-Allow-Origin': allowOrigin,
+        'Access-Control-Allow-Methods': 'GET, OPTIONS',
+        'Access-Control-Allow-Private-Network': 'true',
+        'Access-Control-Max-Age': '600',
+        Vary: 'Origin',
+      });
+      const requestedHeaders = request.headers.get(
+        'Access-Control-Request-Headers',
+      );
+      if (requestedHeaders !== null) {
+        headers.set('Access-Control-Allow-Headers', requestedHeaders);
+      }
+      return new Response(null, { status: 204, headers });
+    }
     if (method !== 'GET') {
       return methodNotAllowed('GET');
     }

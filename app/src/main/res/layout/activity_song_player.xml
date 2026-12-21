@@ -82,6 +82,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/song_player_artwork_card"
+            app:layout_constraintWidth_max="@dimen/song_player_text_max_width"
             tools:text="Do the Robot Walk" />
 
         <androidx.appcompat.widget.AppCompatTextView
@@ -98,6 +99,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/song_player_title_text_view"
+            app:layout_constraintWidth_max="@dimen/song_player_text_max_width"
             tools:text="Various Artists • Dora the Explorer" />
 
         <androidx.appcompat.widget.AppCompatSeekBar
@@ -112,7 +114,8 @@
             android:thumbTint="@color/honey"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/song_player_singer_name_text_view" />
+            app:layout_constraintTop_toBottomOf="@id/song_player_singer_name_text_view"
+            app:layout_constraintWidth_max="@dimen/song_player_progress_max_width" />
 
         <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/song_player_passed_time_text_view"
@@ -151,8 +154,8 @@
             android:paddingBottom="0dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/song_player_total_time_text_view">
-
+            app:layout_constraintTop_toBottomOf="@id/song_player_total_time_text_view"
+            app:layout_constraintWidth_max="@dimen/song_player_controls_max_width">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_shuffle_image_view"

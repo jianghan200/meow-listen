@@ -156,6 +156,14 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
 
             dialog.show()
             dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            if (resources.getBoolean(com.android.musicplayer.R.bool.is_tablet)) {
+                val maxWidth = resources.getDimensionPixelSize(com.android.musicplayer.R.dimen.search_dialog_max_width)
+                val screenWidth = resources.displayMetrics.widthPixels
+                dialog.window?.setLayout(
+                    minOf(screenWidth, maxWidth),
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT
+                )
+            }
             searchEditText.requestFocus()
             dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         }

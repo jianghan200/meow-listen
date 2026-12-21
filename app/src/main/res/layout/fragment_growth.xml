@@ -19,7 +19,7 @@
         <FrameLayout
             android:id="@+id/growth_scene"
             android:layout_width="match_parent"
-            android:layout_height="252dp"
+            android:layout_height="@dimen/growth_scene_height"
             android:background="@drawable/bg_garden"
             android:clipToOutline="true">
 
@@ -65,7 +65,7 @@
                     android:background="@drawable/bg_hero_label"
                     android:padding="8dp"
                     android:textColor="@color/leaf_ink"
-                    android:textSize="12sp"
+                    android:textSize="@dimen/text_caption"
                     android:textStyle="bold" />
             </LinearLayout>
         </FrameLayout>
