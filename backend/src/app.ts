@@ -27,6 +27,7 @@ import {
   redirectResponse,
   textResponse,
 } from './http';
+import { handleLearningRequest } from './learning/router';
 import type { SessionRecord, SessionStatus, SessionStore } from './store';
 import { D1SessionStore } from './store';
 
@@ -749,6 +750,16 @@ async function routeRequest(
       return methodNotAllowed('GET');
     }
     return jsonResponse({ ok: true });
+  }
+
+  if (path.startsWith('/v1/learning/')) {
+    // Learning routes share DB but are independent of the Baidu OAuth
+    // configuration. They must never call loadConfig(env).
+    return handleLearningRequest(request, env, {
+      fetch: runtime.fetch,
+      now: runtime.now,
+      randomBytes: runtime.randomBytes,
+    });
   }
 
   if (path === '/v1/sessions') {

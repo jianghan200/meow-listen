@@ -101,4 +101,13 @@
     <color name="fur_ink">#633A36</color>
     <color name="moon_glow">#FFF4B2</color>
     <color name="moon_shadow">#F9AA4D</color>
+
+    <!-- ==================== 看动画学英语 ==================== -->
+    <color name="video_hero_start">#DDEFFC</color>
+    <color name="video_hero_end">#FFF1C8</color>
+    <color name="video_stage">#17141F</color>
+    <color name="video_overlay">#99000000</color>
+    <color name="video_quiz_correct_bg">#E4F4EA</color>
+    <color name="video_quiz_wrong_bg">#FCEAE6</color>
+    <color name="video_word_placeholder">#FFF0BC</color>
 </resources>

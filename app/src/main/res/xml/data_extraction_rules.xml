@@ -3,9 +3,23 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="meow_cloud_auth.xml" />
         <exclude domain="external" path="Music/cloud_music" />
+        <exclude domain="sharedpref" path="meow_learning_account.xml" />
+        <exclude domain="sharedpref" path="meow_learning_sync.xml" />
+        <exclude domain="database" path="VideoLearningApp.db" />
+        <exclude domain="database" path="VideoLearningApp.db-wal" />
+        <exclude domain="database" path="VideoLearningApp.db-shm" />
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="learning_thumbs" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="meow_cloud_auth.xml" />
         <exclude domain="external" path="Music/cloud_music" />
+        <exclude domain="sharedpref" path="meow_learning_account.xml" />
+        <exclude domain="sharedpref" path="meow_learning_sync.xml" />
+        <exclude domain="database" path="VideoLearningApp.db" />
+        <exclude domain="database" path="VideoLearningApp.db-wal" />
+        <exclude domain="database" path="VideoLearningApp.db-shm" />
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="learning_thumbs" />
     </device-transfer>
 </data-extraction-rules>

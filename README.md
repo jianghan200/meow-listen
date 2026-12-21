@@ -2,6 +2,8 @@
 
 面向家庭与儿童场景的 Android 音乐播放器：播放本机曲库，也可以让每个用户连接
 **自己的百度网盘**，浏览授权文件夹并播放；喜欢的歌曲可以显式下载到本机，离线也能听。
+同一款 App 还提供「看动画学英语」：用家长自己的视频和字幕做片段学习、点词、测验与跟读，
+并可用家长账号同步进度、开通会员使用 AI 字幕/单词讲解/发音评测。
 
 ## 功能
 
@@ -13,6 +15,10 @@
   前台进度通知（含暂停动作）、失败重试；离线页播放已下载歌曲。
 - **播放体验**：复用 Media3/ExoPlayer 与现有 `SongPlayerService`；云盘队列与本地队列
   一样支持小播放器、全屏队列、切歌、后台播放和系统通知。
+- **看动画学英语**：本地导入视频 + SRT/VTT；片段循环、点词、生词本间隔复习、片段/整集
+  测验解锁；家长账号、会员兑换码、生词/奖励云同步；AI 字幕（仅上传音频）、AI 单词讲解、
+  AI 发音评测；星星/徽章、家长学习报告与游戏平台绑定。视频画面不上传，AI 和云同步需要
+  配置后端。
 
 ## 工程结构
 
@@ -20,8 +26,8 @@
 | --- | --- |
 | `app/` | 界面、业务、数据、依赖注入与资源、离线下载、Robolectric/单元测试 |
 | `player/` | 播放内核封装、前台播放服务、媒体会话、播放通知 |
-| `backend/` | 自建百度 OAuth Token Broker（Cloudflare Workers + D1 + TypeScript） |
-| `docs/` | 架构、维护、测试、百度网盘接入与部署文档 |
+| `backend/` | Cloudflare Workers + D1 + TypeScript：百度 OAuth Token Broker、家长账号/会员、云同步、AI 代理与游戏奖励联动 |
+| `docs/` | 架构、维护、测试、百度网盘接入、视频学习、隐私说明与后端 API 文档 |
 
 ## 百度网盘接入（上线必读）
 
@@ -51,6 +57,22 @@
    地址为空时 App 的网盘页会显示「服务未配置」。release 只接受 HTTPS。
    `BAIDU_CLIENT_ID`、`BAIDU_CLIENT_SECRET`、`TOKEN_ENCRYPTION_KEY` 均不进入 Android 工程。
 
+## 看动画学英语
+
+功能范围与实现说明见 **[docs/VIDEO_LEARNING.md](docs/VIDEO_LEARNING.md)**，后端接口契约见
+**[docs/LEARNING_BACKEND_API.md](docs/LEARNING_BACKEND_API.md)**，隐私说明草稿见
+**[docs/PRIVACY.md](docs/PRIVACY.md)**。
+
+- 运行目录：首页「看动画学英语」卡片，或首页 → 底部导航保持原 5 个 Tab 不变；导入后进入
+  「看动画」列表。P0 离线学习（导入、播放、点词、生词本、测验、解锁）不依赖网络。
+- 家长账号/AI/同步复用上面的 Worker 地址（`meow.baiduApiBaseUrl`）。地址为空时这些功能
+  显示「服务未配置」，离线学习照常可用。后端需要配置管理员 key、AI provider 密钥和可选
+  的游戏 webhook，见 `backend/README.md`。
+- 会员目前通过兑换码或后端管理员发放开通，客户端不接入 IAP/支付 SDK。AI 接口在服务端
+  强制检查有效会员；家长同意在客户端先行检查，注册时也会把同意版本写入账号记录。
+- AI 字幕只上传视频的音频轨（本机重新封装为 M4A），不上传画面；发音评测只上传当次
+  WAV 录音。视频学习数据使用独立 Room 数据库，不改动原有音乐数据。
+
 ## 构建
 
 环境：JDK 17、Android SDK 36（compileSdk 36 / targetSdk 35 / minSdk 23）、项目自带
@@ -70,13 +92,15 @@ Gradle Wrapper 8.13。本地 SDK 路径可用 `ANDROID_HOME` 或 `local.properti
 cd backend && npm test && npm run typecheck
 ```
 
-- 后端：Vitest 覆盖会话、百度 OAuth、token/refresh、刷新锁、登出、AES-GCM 与 D1 SQL。
-- App：账号状态机、Token Broker/百度 API 客户端、仓库授权/分页/缓存/重试、下载管理器
-  （真实 OkHttp + MockWebServer：200/Range/403 刷新/暂停/取消/网络等待/授权失败）、
-  Robolectric 启动、五个 Tab、未配置文案、通知深链与授权回调中转页。
-- **真机、真实百度账号与真实 Worker 的端到端验证尚未完成**（需要百度 AppKey/SecretKey、
-  公共 HTTPS 回调、上线审核和 Android 设备）。上线前请按
-  [docs/CLOUD_NETDISK.md](docs/CLOUD_NETDISK.md) 第 9 节逐项验收。
+- 后端：175 个 Vitest，覆盖会话、百度 OAuth、token/refresh、刷新锁、登出、AES-GCM、D1 SQL，
+  以及学习账号、会员兑换、同步冲突、AI 上游归一化/鉴权、游戏配对与奖励 webhook。
+- App：原有账号/百度/下载/曲库测试；新增字幕解析、分段、关键词/句型、测验生成、SRS、
+  词表查询、学习仓库（Robolectric）、学习后端客户端（MockWebServer）和新增页面
+  Robolectric 冒烟测试。
+- **真机、真实百度账号、真实 Worker 与 AI provider 的端到端验证尚未完成**（需要百度
+  AppKey/SecretKey、公共 HTTPS 回调、上线审核、设备/模拟器和后端密钥）。上线前请按
+  [docs/CLOUD_NETDISK.md](docs/CLOUD_NETDISK.md) 第 9 节和 [docs/VIDEO_LEARNING.md](docs/VIDEO_LEARNING.md)
+  的「验证状态」逐项验收。
 
 ## 隐私与数据
 
@@ -88,6 +112,10 @@ cd backend && npm test && npm run typecheck
   已下载文件，删除记录/文件由用户在离线页操作。
 - 后端只接收匿名会话、设备密钥哈希与百度 OAuth 所需信息；不记录请求日志。部署时请
   自行配置 Cloudflare Rate Limiting/WAF，并妥善保管 `TOKEN_ENCRYPTION_KEY`。
+- 视频学习：动画、字幕、跟读录音默认只在本机；AI 字幕仅上传音频轨，AI 发音评测上传当次
+  录音，AI 小老师发送单词和例句文本。家长账号的会话 token 用 Keystore 加密；密码只在
+  后端以 PBKDF2 哈希保存。家长同意记录在注册时写入账号；注销账号删除云端同步/奖励/配对
+  数据，本机数据保留。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
 
 ## 更多文档
 
@@ -95,6 +123,9 @@ cd backend && npm test && npm run typecheck
 - [维护与故障排查](docs/MAINTENANCE.md)
 - [测试策略](docs/TESTING.md)
 - [百度网盘接入与离线下载](docs/CLOUD_NETDISK.md)
+- [看动画学英语（P0–P2 实现说明）](docs/VIDEO_LEARNING.md)
+- [家长同意与隐私说明（草稿）](docs/PRIVACY.md)
+- [视频学习后端 API 契约](docs/LEARNING_BACKEND_API.md)
 - [变更记录](CHANGELOG.md)
 - [后端 API 与部署](backend/README.md)
 
@@ -102,5 +133,6 @@ cd backend && npm test && npm run typecheck
 
 本项目基于 [ZahraHeydari/MusicPlayer](https://github.com/ZahraHeydari/MusicPlayer)
 （Apache License 2.0）演进，保留原有版权与许可声明。新增的百度网盘接入、离线下载、
-Token Broker 与相关文档同样以 Apache License 2.0 提供；使用百度网盘开放平台时还须
-遵守百度开放平台的协议与审核要求。
+Token Broker、视频学习与相关文档同样以 Apache License 2.0 提供；使用百度网盘开放平台时还须
+遵守百度开放平台的协议与审核要求。视频学习词表派生自 ECDICT（MIT License），许可文本
+见 `app/src/main/assets/lexicon/ECDICT_LICENSE.txt`。

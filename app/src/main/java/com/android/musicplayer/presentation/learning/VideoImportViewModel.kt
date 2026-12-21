@@ -1,0 +1,197 @@
+package com.android.musicplayer.presentation.learning
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.android.musicplayer.R
+import com.android.musicplayer.learning.domain.LessonImportInput
+import com.android.musicplayer.learning.domain.LessonRepository
+import com.android.musicplayer.learning.domain.PickedVideo
+import com.android.musicplayer.learning.domain.SubtitleFileReader
+import com.android.musicplayer.learning.domain.SubtitleTooLargeException
+import com.android.musicplayer.learning.domain.VideoMetadataException
+import com.android.musicplayer.learning.domain.VideoMetadataReader
+import com.android.musicplayer.learning.model.SubtitleParseException
+import com.android.musicplayer.learning.model.SubtitleSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+
+enum class ImportLoading { READING_VIDEO, PARSING_SUBTITLE, IMPORTING }
+enum class ImportRetryTarget { NONE, VIDEO, SUBTITLE }
+
+data class VideoImportUiState(
+    val video: PickedVideo? = null,
+    val loading: ImportLoading? = null,
+    val error: String? = null,
+    val retryTarget: ImportRetryTarget = ImportRetryTarget.NONE,
+    val importedLessonId: String? = null
+)
+
+class VideoImportViewModel(
+    private val appContext: Context,
+    private val lessonRepository: LessonRepository
+) : ViewModel() {
+
+    private val metadataReader = VideoMetadataReader(appContext)
+    private val _state = MutableStateFlow(VideoImportUiState())
+    val state: StateFlow<VideoImportUiState> = _state.asStateFlow()
+
+    private var job: Job? = null
+    private var imported = false
+
+    fun onVideoPicked(uri: Uri) {
+        if (imported || _state.value.loading != null) return
+        deleteOldThumbnailIfNeeded()
+        _state.value = VideoImportUiState(loading = ImportLoading.READING_VIDEO)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                if (!VideoMetadataReader.persistPermission(appContext, uri)) {
+                    _state.value = VideoImportUiState(
+                        loading = null,
+                        error = appContext.getString(R.string.video_import_persist_failed),
+                        retryTarget = ImportRetryTarget.VIDEO
+                    )
+                    return@launch
+                }
+                val video = metadataReader.read(uri)
+                _state.value = VideoImportUiState(video = video)
+            } catch (e: VideoMetadataException) {
+                _state.value = VideoImportUiState(
+                    loading = null,
+                    error = e.message ?: appContext.getString(R.string.video_import_invalid_video),
+                    retryTarget = ImportRetryTarget.VIDEO
+                )
+            } catch (e: SecurityException) {
+                _state.value = VideoImportUiState(
+                    loading = null,
+                    error = appContext.getString(R.string.video_import_persist_failed),
+                    retryTarget = ImportRetryTarget.VIDEO
+                )
+            } catch (e: Exception) {
+                _state.value = VideoImportUiState(
+                    loading = null,
+                    error = appContext.getString(R.string.video_error_generic),
+                    retryTarget = ImportRetryTarget.VIDEO
+                )
+            }
+        }
+    }
+
+    fun onSubtitlePicked(uri: Uri) {
+        val video = _state.value.video ?: return
+        if (imported || _state.value.loading != null) return
+        _state.value = _state.value.copy(loading = ImportLoading.PARSING_SUBTITLE, error = null)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val loaded = SubtitleFileReader.load(appContext, uri)
+                _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
+                val id = lessonRepository.importLesson(
+                    LessonImportInput(
+                        title = video.title,
+                        videoUri = video.uri.toString(),
+                        videoDisplayName = video.displayName,
+                        videoMimeType = video.mimeType,
+                        videoDurationMs = video.durationMs,
+                        thumbnailPath = video.thumbnailPath,
+                        subtitleSource = loaded.source,
+                        cues = loaded.cues
+                    )
+                )
+                imported = true
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = null,
+                    retryTarget = ImportRetryTarget.NONE,
+                    importedLessonId = id
+                )
+            } catch (e: SubtitleTooLargeException) {
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = e.message ?: appContext.getString(R.string.video_import_subtitle_file_too_large),
+                    retryTarget = ImportRetryTarget.SUBTITLE
+                )
+            } catch (e: SubtitleParseException) {
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = e.message ?: appContext.getString(R.string.video_import_failed_title),
+                    retryTarget = ImportRetryTarget.SUBTITLE
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = appContext.getString(R.string.video_error_generic),
+                    retryTarget = ImportRetryTarget.SUBTITLE
+                )
+            }
+        }
+    }
+
+    fun importWithoutSubtitle() {
+        val video = _state.value.video ?: return
+        if (imported || _state.value.loading != null) return
+        _state.value = _state.value.copy(loading = ImportLoading.IMPORTING, error = null)
+        job?.cancel()
+        job = viewModelScope.launch {
+            try {
+                val id = lessonRepository.importLesson(
+                    LessonImportInput(
+                        title = video.title,
+                        videoUri = video.uri.toString(),
+                        videoDisplayName = video.displayName,
+                        videoMimeType = video.mimeType,
+                        videoDurationMs = video.durationMs,
+                        thumbnailPath = video.thumbnailPath,
+                        subtitleSource = SubtitleSource.NONE,
+                        cues = emptyList()
+                    )
+                )
+                imported = true
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = null,
+                    retryTarget = ImportRetryTarget.NONE,
+                    importedLessonId = id
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    loading = null,
+                    error = appContext.getString(R.string.video_error_generic),
+                    retryTarget = ImportRetryTarget.NONE
+                )
+            }
+        }
+    }
+
+    fun clearError() {
+        _state.value = _state.value.copy(error = null, retryTarget = ImportRetryTarget.NONE)
+    }
+
+    fun consumeImportedLesson() {
+        _state.value = _state.value.copy(importedLessonId = null)
+    }
+
+    override fun onCleared() {
+        if (!imported) deleteCurrentThumbnail()
+        super.onCleared()
+    }
+
+    private fun deleteOldThumbnailIfNeeded() {
+        if (imported) return
+        deleteCurrentThumbnail()
+    }
+
+    private fun deleteCurrentThumbnail() {
+        val path = _state.value.video?.thumbnailPath ?: return
+        runCatching { File(path).delete() }
+        _state.value.video?.let { video ->
+            _state.value = _state.value.copy(video = video.copy(thumbnailPath = null))
+        }
+    }
+}

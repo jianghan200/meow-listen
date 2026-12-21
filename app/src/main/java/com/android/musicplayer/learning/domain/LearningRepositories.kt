@@ -1,0 +1,75 @@
+package com.android.musicplayer.learning.domain
+
+import com.android.musicplayer.learning.model.LearningReport
+import com.android.musicplayer.learning.model.LessonDetail
+import com.android.musicplayer.learning.model.LessonSummary
+import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.learning.model.QuizQuestion
+import com.android.musicplayer.learning.model.RewardItem
+import com.android.musicplayer.learning.model.SubtitleCue
+import com.android.musicplayer.learning.model.WordbookItem
+import kotlinx.coroutines.flow.Flow
+
+data class LessonImportInput(
+    val title: String,
+    val videoUri: String,
+    val videoDisplayName: String?,
+    val videoMimeType: String?,
+    val videoDurationMs: Long,
+    val thumbnailPath: String?,
+    val subtitleSource: String,
+    val cues: List<SubtitleCue>,
+    val sourceType: String = "LOCAL",
+    val remoteFsId: Long? = null,
+    val remotePath: String? = null
+)
+
+interface LessonRepository {
+    fun observeSummaries(): Flow<List<LessonSummary>>
+    suspend fun getLessonDetail(lessonId: String): LessonDetail?
+    suspend fun importLesson(input: LessonImportInput): String
+    suspend fun replaceSubtitle(lessonId: String, cues: List<SubtitleCue>, source: String)
+    suspend fun renameLesson(lessonId: String, title: String)
+    suspend fun deleteLesson(lessonId: String)
+    suspend fun setCurrentSegment(lessonId: String, index: Int)
+    suspend fun getEpisodeQuiz(lessonId: String): List<QuizQuestion>
+    suspend fun completeSegment(
+        lessonId: String,
+        segmentId: String,
+        firstTryCorrect: Int,
+        totalQuestions: Int
+    ): Boolean
+    suspend fun completeEpisode(lessonId: String, firstTryCorrect: Int, totalQuestions: Int): Boolean
+    fun observeRewards(): Flow<List<RewardItem>>
+    suspend fun getReport(): LearningReport
+    suspend fun startSession(lessonId: String?): String
+    suspend fun endSession(sessionId: String, activeMillis: Long)
+    suspend fun touchOpened(lessonId: String)
+    suspend fun saveRecording(segmentId: String, path: String?)
+    suspend fun savePronunciation(segmentId: String, score: Int, stars: Int)
+    suspend fun getNextLessonId(lessonId: String): String?
+
+    /** All local rewards, including those not yet emitted to the game platform. */
+    suspend fun getAllRewards(): List<RewardItem>
+    suspend fun getUnsyncedRewards(): List<RewardItem>
+    suspend fun markRewardsSynced(ids: List<String>)
+    suspend fun mergeRewardsFromSync(items: List<RewardItem>)
+}
+
+interface WordbookRepository {
+    fun observeWords(): Flow<List<WordbookItem>>
+    fun observeDueCount(): Flow<Int>
+    suspend fun getDueWords(now: Long = System.currentTimeMillis()): List<WordbookItem>
+    suspend fun getWordbookItem(word: String): WordbookItem?
+    suspend fun addWord(
+        entry: LexiconEntry,
+        exampleSentence: String?,
+        exampleTranslation: String?,
+        sourceLessonId: String?
+    ): Boolean
+    suspend fun removeWord(word: String)
+    suspend fun review(word: String, correct: Boolean): WordbookItem?
+    suspend fun lookup(surface: String): LexiconEntry?
+    suspend fun getAllItems(): List<WordbookItem>
+    suspend fun mergeFromSync(items: List<WordbookItem>)
+}

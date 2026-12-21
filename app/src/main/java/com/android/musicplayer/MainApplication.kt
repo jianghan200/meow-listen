@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.multidex.MultiDex
 import com.android.musicplayer.di.module.AppModule
 import com.android.musicplayer.di.module.DatabaseModule
+import com.android.musicplayer.di.module.LearningModule
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.AlbumArtLoader
@@ -31,7 +32,7 @@ class MainApplication : Application() {
 
         val koinApplication = startKoin {
             androidContext(this@MainApplication)
-            modules(listOf(DatabaseModule, AppModule))
+            modules(listOf(DatabaseModule, AppModule, LearningModule))
         }
         // 播放内核只接收一个 DataSource.Factory；本地/云端 URL 的选择留在 app 内。
         val cloudMusicRepository = koinApplication.koin.get<CloudMusicRepository>()

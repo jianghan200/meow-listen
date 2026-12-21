@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/backgroundColor"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/video_import_app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/appBarBackground"
+        app:elevation="0dp">
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/video_import_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@android:color/transparent"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:navigationIconTint="@color/iconColor"
+            app:title="@string/video_import_title"
+            app:titleTextColor="@color/colorTextPrimary" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <com.android.musicplayer.widget.MaxWidthFrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:contentMaxWidth="@dimen/content_max_width">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/screen_gutter"
+                android:paddingTop="@dimen/space_5"
+                android:paddingEnd="@dimen/screen_gutter"
+                android:paddingBottom="@dimen/space_8">
+
+                <LinearLayout
+                    android:id="@+id/video_import_choose_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:layout_width="140dp"
+                        android:layout_height="140dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_meow_headphones" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:gravity="center"
+                        android:text="@string/video_import_no_video_title"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="@dimen/text_section_title"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:gravity="center"
+                        android:text="@string/video_import_no_video_body"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_pick_video"
+                        style="@style/MeowButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_5"
+                        android:text="@string/video_import_choose_video"
+                        app:icon="@drawable/ic_play_circle"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconTint="@color/honey" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/video_import_loading_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:indicatorColor="@color/colorPrimary"
+                        app:indicatorSize="48dp"
+                        app:trackColor="@color/progressBarBackground"
+                        app:trackThickness="4dp" />
+
+                    <TextView
+                        android:id="@+id/video_import_loading_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:text="@string/video_import_reading_video"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/video_import_selected_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="196dp"
+                        android:background="@drawable/bg_video_thumb"
+                        android:clipToOutline="true">
+
+                        <ImageView
+                            android:id="@+id/video_import_thumbnail"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:scaleType="centerCrop"
+                            android:src="@drawable/scene_sunrise" />
+
+                        <ImageView
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_play_circle"
+                            app:tint="@color/text_on_media" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/video_import_video_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="@dimen/text_page_title"
+                        android:textStyle="bold"
+                        tools:text="Peppa Pig S01E01" />
+
+                    <TextView
+                        android:id="@+id/video_import_video_meta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body"
+                        tools:text="时长 12:30" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        app:cardBackgroundColor="@color/surface_card"
+                        app:cardCornerRadius="@dimen/radius_card"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/stroke_soft"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="@dimen/space_4">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/video_import_video_ready_title"
+                                android:textColor="@color/colorTextPrimary"
+                                android:textSize="@dimen/text_section_title"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_1"
+                                android:lineSpacingExtra="2dp"
+                                android:text="@string/video_import_video_ready_body"
+                                android:textColor="@color/colorTextSecondary"
+                                android:textSize="@dimen/text_body" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/video_import_pick_subtitle"
+                                style="@style/MeowButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_4"
+                                android:text="@string/video_import_choose_subtitle" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/video_import_skip_subtitle"
+                                style="@style/MeowButton.Outlined"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_2"
+                                android:text="@string/video_import_skip_subtitle" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_2"
+                                android:lineSpacingExtra="2dp"
+                                android:text="@string/video_import_skip_subtitle_hint"
+                                android:textColor="@color/colorTextHint"
+                                android:textSize="@dimen/text_caption" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_pick_again"
+                        style="@style/MeowButton.Text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/video_import_pick_again" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/video_import_error_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_5"
+                    android:background="@drawable/bg_video_quiz_wrong"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_4"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/video_import_error_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/video_import_failed_title"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="@dimen/text_card_title"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/video_import_error_message"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body"
+                        tools:text="字幕里没有找到有效的时间轴（SRT/VTT）" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_error_retry"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:text="@string/video_import_retry" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.android.musicplayer.widget.MaxWidthFrameLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

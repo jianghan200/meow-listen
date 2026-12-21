@@ -92,4 +92,13 @@
     <color name="honey">#FFD279</color>
     <color name="star_veil">#32FFFFFF</color>
     <color name="press_tint">#18FFFFFF</color>
+
+    <!-- ==================== 看动画学英语 ==================== -->
+    <color name="video_hero_start">#2B404F</color>
+    <color name="video_hero_end">#584238</color>
+    <color name="video_stage">#0B0A0E</color>
+    <color name="video_overlay">#B3000000</color>
+    <color name="video_quiz_correct_bg">#1F3A2C</color>
+    <color name="video_quiz_wrong_bg">#4A2620</color>
+    <color name="video_word_placeholder">#453139</color>
 </resources>

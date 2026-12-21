@@ -55,4 +55,11 @@
     <dimen name="song_player_progress_max_width">700dp</dimen>
     <dimen name="song_player_controls_max_width">560dp</dimen>
     <dimen name="song_player_queue_title_text">20sp</dimen>
+
+    <!-- 视频学习 -->
+    <dimen name="video_hero_min_height">220dp</dimen>
+    <dimen name="video_word_image_size">148dp</dimen>
+    <dimen name="video_lesson_thumb_width">148dp</dimen>
+    <dimen name="video_lesson_thumb_height">100dp</dimen>
+    <dimen name="video_lesson_thumb_radius">18dp</dimen>
 </resources>

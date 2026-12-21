@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/backgroundColor">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/quiz_app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/appBarBackground"
+        app:elevation="0dp">
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/quiz_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@android:color/transparent"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:navigationIconTint="@color/iconColor"
+            app:title="@string/quiz_title_segment"
+            app:titleTextColor="@color/colorTextPrimary" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/quiz_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <com.android.musicplayer.widget.MaxWidthFrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:contentMaxWidth="@dimen/content_max_width">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <LinearLayout
+                    android:id="@+id/quiz_content_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/screen_gutter"
+                    android:paddingTop="@dimen/space_4"
+                    android:paddingEnd="@dimen/screen_gutter"
+                    android:paddingBottom="@dimen/space_8">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/quiz_progress_text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="@dimen/text_body"
+                            tools:text="第 1 / 3 题" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_star"
+                            app:tint="@color/colorPrimary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/quiz_progress"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_1"
+                        app:indicatorColor="@color/colorPrimary"
+                        app:trackColor="@color/progressBarBackground"
+                        app:trackCornerRadius="3dp"
+                        app:trackThickness="6dp" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/quiz_question_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        app:cardBackgroundColor="@color/surface_card"
+                        app:cardCornerRadius="@dimen/radius_card"
+                        app:cardElevation="0dp"
+                        app:strokeColor="@color/stroke_soft"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="@dimen/space_5">
+
+                            <TextView
+                                android:id="@+id/quiz_question_type"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/colorTextSecondary"
+                                android:textSize="@dimen/text_caption"
+                                tools:text="看图选词" />
+
+                            <TextView
+                                android:id="@+id/quiz_prompt"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_2"
+                                android:lineSpacingExtra="4dp"
+                                android:textColor="@color/colorTextPrimary"
+                                android:textSize="21sp"
+                                android:textStyle="bold"
+                                tools:text="“apple” 是什么意思？" />
+
+                            <TextView
+                                android:id="@+id/quiz_example"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/space_2"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/colorTextSecondary"
+                                android:textSize="@dimen/text_body"
+                                android:visibility="gone"
+                                tools:text="I eat an apple every day." />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <LinearLayout
+                        android:id="@+id/quiz_options"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:orientation="vertical" />
+
+                    <LinearLayout
+                        android:id="@+id/quiz_feedback"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:orientation="vertical"
+                        android:padding="@dimen/space_4"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <TextView
+                            android:id="@+id/quiz_feedback_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/colorTextPrimary"
+                            android:textSize="@dimen/text_card_title"
+                            android:textStyle="bold"
+                            tools:text="答对啦！真棒！" />
+
+                        <TextView
+                            android:id="@+id/quiz_explanation"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_2"
+                            android:lineSpacingExtra="2dp"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="@dimen/text_body"
+                            tools:text="“apple” 是“苹果”。" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/quiz_next"
+                            style="@style/MeowButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:layout_marginTop="@dimen/space_3"
+                            android:text="@string/quiz_next" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quiz_loading_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_8">
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:indicatorColor="@color/colorPrimary"
+                        app:indicatorSize="48dp"
+                        app:trackColor="@color/progressBarBackground"
+                        app:trackThickness="4dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:text="@string/quiz_loading"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quiz_empty_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_8"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="112dp"
+                        android:layout_height="112dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_meow_headphones" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:gravity="center"
+                        android:text="@string/quiz_empty_title"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="@dimen/text_section_title"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:gravity="center"
+                        android:text="@string/quiz_empty_body"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/quiz_empty_back"
+                        style="@style/MeowButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_5"
+                        android:text="@string/quiz_done_close" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/quiz_result_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/screen_gutter"
+                    android:paddingTop="@dimen/space_8"
+                    android:paddingEnd="@dimen/screen_gutter"
+                    android:paddingBottom="@dimen/space_8"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:layout_width="128dp"
+                        android:layout_height="128dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_meow_headphones" />
+
+                    <TextView
+                        android:id="@+id/quiz_result_stars"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_4"
+                        android:letterSpacing="0.12"
+                        android:textColor="@color/colorPrimary"
+                        android:textSize="42sp"
+                        tools:text="★★★" />
+
+                    <TextView
+                        android:id="@+id/quiz_result_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:gravity="center"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="@dimen/text_page_title"
+                        android:textStyle="bold"
+                        tools:text="这一段过关啦！" />
+
+                    <TextView
+                        android:id="@+id/quiz_result_body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:gravity="center"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body"
+                        tools:text="一次答对 2 / 2" />
+
+                    <TextView
+                        android:id="@+id/quiz_result_stars_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:gravity="center"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body"
+                        tools:text="获得 3 颗星" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/quiz_result_done"
+                        style="@style/MeowButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_5"
+                        android:text="@string/quiz_done_close" />
+                </LinearLayout>
+            </FrameLayout>
+        </com.android.musicplayer.widget.MaxWidthFrameLayout>
+    </androidx.core.widget.NestedScrollView>
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

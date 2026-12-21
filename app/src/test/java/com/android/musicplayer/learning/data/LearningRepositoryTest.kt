@@ -1,0 +1,231 @@
+package com.android.musicplayer.learning.data
+
+import android.app.Application
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.android.musicplayer.learning.account.LearningSessionTracker
+import com.android.musicplayer.learning.data.local.LearningDatabase
+import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
+import com.android.musicplayer.learning.data.repository.WordbookRepositoryImpl
+import com.android.musicplayer.learning.domain.InMemoryLexicon
+import com.android.musicplayer.learning.domain.LessonImportInput
+import com.android.musicplayer.learning.model.LessonStatus
+import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.learning.model.SubtitleCue
+import com.android.musicplayer.learning.model.SubtitleSource
+import com.android.musicplayer.learning.model.WordLearningState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class LearningRepositoryTest {
+
+    private lateinit var db: LearningDatabase
+    private lateinit var lessons: LessonRepositoryImpl
+    private lateinit var words: WordbookRepositoryImpl
+    private var now = 1_700_000_000_000L
+    private val lexicon = InMemoryLexicon(
+        listOf(
+            LexiconEntry("cat", "kæt", "猫", "🐱", 2, "n.", listOf("cats")),
+            LexiconEntry("dog", "dɒg", "狗", "🐶", 2, "n.", listOf("dogs")),
+            LexiconEntry("happy", "hæpi", "开心的", "😊", 2, "adj."),
+            LexiconEntry("big", "bɪg", "大的", "🐘", 2, "adj.", listOf("bigger", "biggest")),
+            LexiconEntry("apple", "æpl", "苹果", "🍎", 2, "n.", listOf("apples")),
+            LexiconEntry("run", "rʌn", "跑", "🏃", 2, "v.", listOf("running", "ran")),
+            LexiconEntry("like", "laɪk", "喜欢", "❤️", 2, "v."),
+            LexiconEntry("the", "ðə", "这；那", null, 1, "art."),
+            LexiconEntry("is", "ɪz", "是", null, 1, "v."),
+            LexiconEntry("can", "kæn", "能", null, 1, "v.")
+        )
+    )
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, LearningDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        lessons = LessonRepositoryImpl(
+            db = db,
+            lessonDao = db.lessonDao,
+            segmentDao = db.segmentDao,
+            lessonProgressDao = db.lessonProgressDao,
+            segmentProgressDao = db.segmentProgressDao,
+            rewardDao = db.rewardDao,
+            sessionDao = db.learningSessionDao,
+            wordDao = db.wordDao,
+            lexicon = lexicon,
+            clock = { now }
+        )
+        words = WordbookRepositoryImpl(wordDao = db.wordDao, lexicon = lexicon, clock = { now })
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    private fun cues(): List<SubtitleCue> = listOf(
+        SubtitleCue(0, 2_000, "The cat is happy."),
+        SubtitleCue(2_100, 4_000, "The cat likes apples."),
+        SubtitleCue(7_000, 9_000, "The dog can run."),
+        SubtitleCue(9_100, 11_000, "The dog is big.")
+    )
+
+    private suspend fun import(title: String): String = lessons.importLesson(
+        LessonImportInput(
+            title = title,
+            videoUri = "content://test/$title",
+            videoDisplayName = "$title.mp4",
+            videoMimeType = "video/mp4",
+            videoDurationMs = 12_000,
+            thumbnailPath = null,
+            subtitleSource = SubtitleSource.SRT,
+            cues = cues()
+        )
+    )
+
+    @Test
+    fun importCreatesSegmentsAndFirstLessonIsUnlocked() = runBlocking {
+        val id = import("Episode 1")
+        val detail = lessons.getLessonDetail(id)
+        assertNotNull(detail)
+        val d = detail!!
+        assertEquals(2, d.segments.size)
+        assertEquals(LessonStatus.READY, d.summary.status)
+        assertTrue(d.summary.unlocked)
+        assertEquals(1, d.unlockedSegmentCount)
+        assertTrue(d.segments[0].keywords.isNotEmpty())
+        assertTrue(d.segments[0].quiz.isNotEmpty())
+        assertEquals("当前 lesson 的两个 segment 应分属不同的片段", 2, d.segments.size)
+
+        val summary = lessons.observeSummaries().first().single()
+        assertEquals(2, summary.segmentCount)
+        assertEquals(0, summary.completedSegments)
+    }
+
+    @Test
+    fun secondLessonIsLockedUntilEpisodeQuizPasses() = runBlocking {
+        val first = import("Episode 1")
+        val second = import("Episode 2")
+        var detail = lessons.getLessonDetail(second)!!
+        assertFalse(detail.summary.unlocked)
+        assertEquals(0, detail.unlockedSegmentCount)
+
+        // Completing the first segment must unlock the second segment, not the next lesson.
+        assertTrue(lessons.completeSegment(first, lessons.getLessonDetail(first)!!.segments[0].id, 2, 2))
+        detail = lessons.getLessonDetail(second)!!
+        assertFalse(detail.summary.unlocked)
+        assertEquals(2, lessons.getLessonDetail(first)!!.unlockedSegmentCount)
+
+        val firstDetail = lessons.getLessonDetail(first)!!
+        assertTrue(lessons.completeSegment(first, firstDetail.segments[1].id, 2, 2))
+        assertTrue(lessons.completeEpisode(first, 2, 2))
+
+        detail = lessons.getLessonDetail(second)!!
+        assertTrue(detail.summary.unlocked)
+        assertEquals(1, detail.unlockedSegmentCount)
+        assertTrue(lessons.getReport().stars > 0)
+    }
+
+    @Test
+    fun sessionTrackerRecordsFocusedTimeAcrossForegroundWindows() = runBlocking {
+        val id = import("Episode 1")
+        var elapsed = 1_000L
+        val tracker = LearningSessionTracker(lessons) { elapsed }
+
+        tracker.onActivityResumed(id)
+        withTimeout(3_000) {
+            while (db.learningSessionDao.getAll().none { it.endedAt == null }) delay(10)
+        }
+        elapsed = 6_000L
+        tracker.onActivityPaused()
+        withTimeout(3_000) {
+            while (lessons.getReport().sessions == 0) delay(10)
+        }
+
+        val report = lessons.getReport()
+        assertEquals(1, report.sessions)
+        assertEquals(5_000L, report.totalActiveMillis)
+        assertNotNull(lessons.getLessonDetail(id)!!.summary.lastOpenedAt)
+    }
+
+    @Test
+    fun completingSegmentTwiceDoesNotDuplicateStars() = runBlocking {
+        val id = import("Episode 1")
+        val segment = lessons.getLessonDetail(id)!!.segments[0]
+        assertTrue(lessons.completeSegment(id, segment.id, 2, 2))
+        val starsAfterFirst = lessons.getReport().stars
+        assertFalse(lessons.completeSegment(id, segment.id, 2, 2))
+        assertEquals(starsAfterFirst, lessons.getReport().stars)
+    }
+
+    @Test
+    fun sessionTimeShowsUpInReport() = runBlocking {
+        val id = import("Episode 1")
+        val session = lessons.startSession(id)
+        now += 90_000
+        lessons.endSession(session, 90_000)
+        val report = lessons.getReport()
+        assertEquals(90_000, report.totalActiveMillis)
+        assertEquals(1, report.sessions)
+        assertEquals(1, report.activeDays)
+        assertEquals(1, report.streakDays)
+    }
+
+    @Test
+    fun wordbookAddsReviewsAndSyncsSingleWord() = runBlocking {
+        val entry = lexicon.lookup("cat")!!
+        assertTrue(words.addWord(entry, "The cat is happy.", "猫很开心。", "lesson-1"))
+        assertFalse(words.addWord(entry, null, null, null))
+        var item = words.getWordbookItem("cat")!!
+        assertEquals(0, item.mastery)
+        assertEquals(WordLearningState.NEW, item.learningState)
+        val reviewed = words.review("cat", correct = true)!!
+        assertEquals(25, reviewed.mastery)
+        assertEquals(1, reviewed.repetitions)
+        assertEquals(WordLearningState.LEARNING, reviewed.learningState)
+        assertTrue(reviewed.dueAt > now)
+        val all = words.getAllItems()
+        assertEquals(1, all.size)
+        assertTrue(all.single().exampleSentence!!.contains("cat"))
+
+        words.removeWord("cat")
+        assertTrue(words.getAllItems().single().deletedAt != null)
+    }
+
+    @Test
+    fun replaceSubtitleResetsProgress() = runBlocking {
+        val id = import("Episode 1")
+        val firstSegment = lessons.getLessonDetail(id)!!.segments[0]
+        assertTrue(lessons.completeSegment(id, firstSegment.id, 2, 2))
+        assertEquals(2, lessons.getLessonDetail(id)!!.unlockedSegmentCount)
+        lessons.replaceSubtitle(
+            id,
+            listOf(
+                SubtitleCue(0, 3_000, "The dog is happy."),
+                SubtitleCue(7_000, 9_000, "The dog is big.")
+            ),
+            SubtitleSource.SRT
+        )
+        val detail = lessons.getLessonDetail(id)!!
+        assertEquals(2, detail.segments.size)
+        assertEquals(1, detail.unlockedSegmentCount)
+        assertEquals(0, detail.summary.completedSegments)
+        assertFalse(detail.summary.completed)
+    }
+}
