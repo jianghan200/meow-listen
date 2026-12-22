@@ -238,7 +238,10 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 R.id.nav_growth_item -> TabPosition.GROWTH
                 else -> TabPosition.HOME
             }
-            binding.viewPager.setCurrentItem(target.position, false)
+            if (binding.viewPager.currentItem != target.position) {
+                binding.viewPager.setCurrentItem(target.position, false)
+                binding.viewPager.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, R.anim.tab_enter))
+            }
             true
         }
 
@@ -280,30 +283,23 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         binding.fabShuffle.setOnClickListener {
             when (TabPosition.fromPosition(binding.viewPager.currentItem)) {
                 TabPosition.FOLDERS -> openFolderPickerForAutoScan()
-                TabPosition.HOME -> shuffleAllSongs()
                 else -> Unit
             }
         }
     }
 
-    /** FAB 只保留真正有意义的两个动作，其它页面直接隐藏，避免"同一位置两种行为"。 */
     private fun updateFABForTab(position: Int) {
-        when (TabPosition.fromPosition(position)) {
-            TabPosition.HOME -> {
-                binding.fabShuffle.show()
-                binding.fabShuffle.setImageResource(R.drawable.ic_shuffle_white)
-                binding.fabShuffle.contentDescription = getString(R.string.main_shuffle_all)
-            }
-            TabPosition.FOLDERS -> {
-                binding.fabShuffle.show()
-                binding.fabShuffle.setImageResource(R.drawable.ic_add_white_vector)
-                binding.fabShuffle.contentDescription = getString(R.string.main_add_folder)
-            }
-            else -> binding.fabShuffle.hide()
-        }
+        val tab = TabPosition.fromPosition(position) ?: TabPosition.HOME
+        binding.appNameText.setText(when (tab) {
+            TabPosition.HOME -> R.string.app_name
+            TabPosition.FOLDERS -> R.string.nav_folders
+            TabPosition.LIBRARY -> R.string.nav_library
+            TabPosition.GROWTH -> R.string.nav_growth
+        })
+        if (tab == TabPosition.FOLDERS) binding.fabShuffle.show() else binding.fabShuffle.hide()
     }
 
-    private fun shuffleAllSongs() {
+    internal fun shuffleAllSongs() {
         val songs = viewModel.songs.value ?: emptyList()
         if (songs.isEmpty()) {
             Toast.makeText(this, R.string.main_no_songs, Toast.LENGTH_SHORT).show()
@@ -319,14 +315,22 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         )
     }
 
-    private fun showCreatePlaylistDialog() {
+    internal fun showCreatePlaylistDialog() {
         val input = EditText(this)
         input.hint = getString(R.string.main_playlist_name_hint)
         input.inputType = InputType.TYPE_CLASS_TEXT
+        input.setSingleLine()
+        input.setBackgroundResource(R.drawable.bg_search_field)
+        val padding = resources.getDimensionPixelSize(R.dimen.space_4)
+        input.setPadding(padding, padding, padding, padding)
+        val container = android.widget.FrameLayout(this).apply {
+            setPadding(padding, padding, padding, 0)
+            addView(input)
+        }
 
         AlertDialog.Builder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.main_create_playlist)
-            .setView(input)
+            .setView(container)
             .setPositiveButton(R.string.main_create) { _, _ ->
                 val playlistName = input.text.toString().trim()
                 if (playlistName.isEmpty()) {
@@ -592,7 +596,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     private fun updateMiniPlayer(mediaItem: androidx.media3.common.MediaItem?) {
         if (mediaItem != null) {
-            binding.miniPlayer.miniPlayerContainer.visibility = View.VISIBLE
+            if (binding.miniPlayer.miniPlayerContainer.visibility != View.VISIBLE) {
+                binding.miniPlayer.miniPlayerContainer.visibility = View.VISIBLE
+                binding.miniPlayer.miniPlayerContainer.startAnimation(
+                    android.view.animation.AnimationUtils.loadAnimation(this, R.anim.tab_enter)
+                )
+            }
             
             // Convert MediaItem to Song to get full information
             val song = Song(mediaItem)
@@ -611,14 +620,14 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     
     private fun loadMiniPlayerAlbumArt(song: Song) {
         // Set placeholder first
-        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.ic_launcher_cat_tile)
+        binding.miniPlayer.miniPlayerAlbumArt.setImageResource(R.drawable.meow_story_moon_thumb)
         
         // If album art path exists, load it directly
         if (!song.albumArt.isNullOrEmpty()) {
             val nonNullAlbumArt: String = song.albumArt ?: ""
             binding.miniPlayer.miniPlayerAlbumArt.load(File(nonNullAlbumArt)) {
-                placeholder(R.drawable.ic_launcher_cat_tile)
-                error(R.drawable.ic_launcher_cat_tile)
+                placeholder(R.drawable.meow_story_moon_thumb)
+                error(R.drawable.meow_story_moon_thumb)
             }
         } else {
             // Asynchronously load album art from MediaStore
@@ -629,8 +638,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 if (currentMediaItem != null && Song(currentMediaItem).id == loadedSong.id) {
                     if (!albumArtPath.isNullOrEmpty()) {
                         binding.miniPlayer.miniPlayerAlbumArt.load(File(albumArtPath)) {
-                            placeholder(R.drawable.ic_launcher_cat_tile)
-                            error(R.drawable.ic_launcher_cat_tile)
+                            placeholder(R.drawable.meow_story_moon_thumb)
+                            error(R.drawable.meow_story_moon_thumb)
                         }
                     }
                 }
@@ -692,7 +701,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
-    private fun openFolderPickerForAutoScan() {
+    internal fun openFolderPickerForAutoScan() {
         if (!isStoragePermissionGranted()) {
             requestStoragePermission()
             return

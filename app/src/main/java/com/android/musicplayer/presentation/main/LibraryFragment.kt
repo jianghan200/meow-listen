@@ -33,6 +33,10 @@ class LibraryFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.sectionBanner.root.clipToOutline = true
+        binding.createPlaylist.setOnClickListener {
+            (activity as? MainActivity)?.showCreatePlaylistDialog()
+        }
         val labels = listOf(
             R.string.library_tab_songs,
             R.string.library_tab_albums,
@@ -67,8 +71,20 @@ class LibraryFragment : Fragment() {
 
     private fun switchTo(index: Int) {
         if (!isAdded) return
+        binding.sectionBanner.root.visibility =
+            if (index == Section.SONGS.index) View.GONE else View.VISIBLE
+        binding.sectionBanner.landscape.setImageResource(
+            when (index) {
+                Section.ARTISTS.index -> R.drawable.meow_story_folder_forest
+                Section.GENRES.index -> R.drawable.meow_story_folder_ocean
+                else -> R.drawable.meow_story_folder_dawn
+            }
+        )
+        binding.createPlaylist.visibility =
+            if (index == Section.PLAYLISTS.index) View.VISIBLE else View.GONE
         val targetTag = tagFor(index)
         val transaction = childFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.tab_enter, 0)
         childFragmentManager.fragments.forEach { existing ->
             if (existing.tag == targetTag) transaction.show(existing) else transaction.hide(existing)
         }

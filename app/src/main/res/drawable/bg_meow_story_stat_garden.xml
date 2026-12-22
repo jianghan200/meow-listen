@@ -1,0 +1,13 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/bg_mint" />
+    <item android:height="46dp" android:gravity="bottom|fill_horizontal">
+        <bitmap android:src="@drawable/meow_story_stat_forest" android:gravity="fill" />
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="@dimen/radius_hero" />
+            <gradient android:angle="270" android:startColor="@color/meow_stat_scrim_top"
+                android:centerColor="@color/meow_stat_scrim_center" android:endColor="@color/meow_stat_scrim_bottom" />
+        </shape>
+    </item>
+</layer-list>

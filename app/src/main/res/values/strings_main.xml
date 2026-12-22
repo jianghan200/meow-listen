@@ -37,7 +37,7 @@
     <string name="main_mini_next">下一首</string>
     <string name="main_mini_art">专辑封面</string>
     <string name="empty_songs_title">曲库还是空的</string>
-    <string name="empty_songs_body">到「设置 → 音乐文件夹」里添加一个存放音频的文件夹，猫听听就会把它们列出来。</string>
+    <string name="empty_songs_body">选一个存放音乐或故事的文件夹，就能开始听啦。</string>
     <string name="empty_folders_title">还没有音乐文件夹</string>
     <string name="empty_folders_body">点右下角的 + 添加一个文件夹，文件夹就是小朋友的学习分类。</string>
 </resources>

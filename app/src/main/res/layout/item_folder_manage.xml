@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
+    android:stateListAnimator="@animator/meow_press"
     android:layout_height="wrap_content"
     android:layout_marginBottom="@dimen/space_3"
     android:clickable="true"
@@ -12,7 +13,7 @@
     app:cardCornerRadius="@dimen/radius_card_list"
     app:cardElevation="0dp"
     app:strokeColor="@color/stroke_soft"
-    app:strokeWidth="1dp">
+    app:strokeWidth="0dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -24,6 +25,7 @@
             android:id="@+id/folder_icon"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:clipToOutline="true"
             android:background="@drawable/bg_avatar_round"
             android:contentDescription="@null"
             android:padding="5dp"

@@ -16,65 +16,79 @@
         android:paddingEnd="@dimen/screen_gutter"
         android:paddingBottom="@dimen/space_6">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/growth_title"
-            android:textColor="@color/colorTextPrimary"
-            android:textSize="@dimen/text_page_title"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_1"
-            android:text="@string/growth_subtitle"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="@dimen/text_body" />
-
-        <ImageView
-            android:id="@+id/growth_tree_image"
+        <FrameLayout
+            android:id="@+id/growth_scene"
             android:layout_width="match_parent"
-            android:layout_height="246dp"
+            android:layout_height="196dp"
+            android:background="@drawable/bg_garden"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:src="@drawable/meow_story_garden"
+                android:tint="@color/meow_story_scrim"
+                android:tintMode="src_atop" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_5"
+                android:layout_marginTop="@dimen/space_6"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Text.AppTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/growth_title"
+                    android:textColor="@color/colorTextPrimary" />
+
+                <TextView
+                    android:id="@+id/growth_level_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_hero_label"
+                    android:padding="8dp"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
             android:background="@drawable/bg_meow_card"
-            android:contentDescription="@null"
-            android:padding="@dimen/space_3"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_growth_tree" />
+            android:orientation="vertical"
+            android:padding="@dimen/space_5">
 
-        <TextView
-            android:id="@+id/growth_level_text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_4"
-            android:background="@drawable/bg_meow_card_yellow"
-            android:gravity="center"
-            android:padding="@dimen/space_4"
-            android:textColor="@color/colorTextPrimary"
-            android:textSize="@dimen/text_section_title"
-            android:textStyle="bold"
-            tools:text="Lv.3 小小音乐家" />
+            <TextView
+                android:id="@+id/growth_total_text"
+                style="@style/Text.SectionTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
 
-        <TextView
-            android:id="@+id/growth_total_text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_3"
-            android:background="@drawable/bg_meow_stat_card"
-            android:padding="@dimen/space_4"
-            android:textColor="@color/colorTextPrimary"
-            android:textSize="@dimen/text_body"
-            tools:text="累计听歌 3小时20分" />
+            <ProgressBar
+                android:id="@+id/growth_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:layout_marginTop="14dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/listening_progress" />
 
-        <TextView
-            android:id="@+id/growth_next_level_text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_2"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="@dimen/text_body"
-            tools:text="距离下一级还差 40分钟" />
+            <TextView
+                android:id="@+id/growth_next_level_text"
+                style="@style/Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"

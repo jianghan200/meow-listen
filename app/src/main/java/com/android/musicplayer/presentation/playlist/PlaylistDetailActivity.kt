@@ -1,10 +1,14 @@
 package com.android.musicplayer.presentation.playlist
 
 import android.content.Intent
+import android.view.Gravity
+import android.view.WindowManager
+import androidx.core.view.isVisible
+import com.android.musicplayer.databinding.DialogSearchBinding
+import com.android.musicplayer.presentation.bindCollection
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import coil.load
+import com.android.musicplayer.presentation.loadStoryCover
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.Song
@@ -55,9 +59,11 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             onSongLongClick = { song -> showSongActions(song) }
             moreButtonClickListener = { song -> showSongActions(song) }
         }
-        // content_main 默认是两列网格，歌曲列表需要单列线性布局
-        binding.contentMain.playlistRecyclerView.layoutManager = LinearLayoutManager(this)
         binding.contentMain.playlistRecyclerView.adapter = adapter
+        binding.contentMain.playlistEmpty.apply {
+            emptyStateTitle.setText(R.string.playlist_empty_title)
+            emptyStateDesc.setText(R.string.playlist_empty_message)
+        }
         loadPlaylistSongs(openedPlaylist.id)
 
         binding.fab.setOnClickListener {
@@ -70,6 +76,8 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
         lifecycleScope.launch {
             val songs = playlistRepository.getSongsForPlaylist(playlistId)
             adapter?.songs = songs
+            binding.contentMain.collection.bindCollection(songs.orEmpty(), ::playSong, playlist?.name.orEmpty())
+            binding.contentMain.playlistEmpty.root.visibility = if (songs.isNullOrEmpty()) android.view.View.VISIBLE else android.view.View.GONE
         }
     }
 
@@ -92,17 +100,15 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 return@launch
             }
             
-            // Show dialog with song list
-            val dialogView = layoutInflater.inflate(com.android.musicplayer.R.layout.dialog_search, null)
-            val searchEditText = dialogView.findViewById<android.widget.EditText>(com.android.musicplayer.R.id.search_edit_text)
-            val resultsRecyclerView = dialogView.findViewById<androidx.recyclerview.widget.RecyclerView>(com.android.musicplayer.R.id.search_results_recycler_view)
-            val closeButton = dialogView.findViewById<android.widget.ImageButton>(com.android.musicplayer.R.id.search_close_button)
-            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_title)
-                .text = getString(com.android.musicplayer.R.string.playlist_add_songs_title)
-            dialogView.findViewById<android.widget.TextView>(com.android.musicplayer.R.id.search_dialog_subtitle)
-                .text = getString(com.android.musicplayer.R.string.playlist_add_songs_subtitle)
-            
+            val picker = DialogSearchBinding.inflate(layoutInflater)
+            picker.searchDialogTitle.setText(R.string.playlist_add_songs_title)
+            picker.searchDialogSubtitle.setText(R.string.playlist_add_songs_subtitle)
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity, R.style.AppTheme_Dialog)
+                .setView(picker.root)
+                .create()
+
             val searchAdapter = AddSongAdapter { song ->
+                dialog.dismiss()
                 // Add song to playlist
                 playlist?.let { playlist ->
                     lifecycleScope.launch {
@@ -117,12 +123,12 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 }
             }
             
-            resultsRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@PlaylistDetailActivity)
-            resultsRecyclerView.adapter = searchAdapter
+            picker.searchResultsRecyclerView.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@PlaylistDetailActivity)
+            picker.searchResultsRecyclerView.adapter = searchAdapter
             searchAdapter.songs = availableSongs
             
             // Perform search as user types
-            searchEditText.addTextChangedListener(object : android.text.TextWatcher {
+            picker.searchEditText.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: android.text.Editable?) {
@@ -137,21 +143,23 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                         }
                         searchAdapter.songs = filtered
                     }
+                    picker.searchNoResults.isVisible = searchAdapter.songs.isEmpty()
+                    picker.searchResultsRecyclerView.isVisible = searchAdapter.songs.isNotEmpty()
                 }
             })
             
-            val dialog = androidx.appcompat.app.AlertDialog.Builder(this@PlaylistDetailActivity)
-                .setView(dialogView)
-                .create()
-
-            closeButton.setOnClickListener {
-                dialog.dismiss()
-            }
-
+            picker.searchCloseButton.setOnClickListener { dialog.dismiss() }
+            picker.searchCancel.setOnClickListener { dialog.dismiss() }
             dialog.show()
-            dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            searchEditText.requestFocus()
-            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dialog.window?.apply {
+                setBackgroundDrawableResource(android.R.color.transparent)
+                setGravity(Gravity.BOTTOM)
+                setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT
+                )
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
         }
     }
     
@@ -171,6 +179,7 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 parent,
                 false
             )
+            (binding.root.layoutParams as androidx.recyclerview.widget.RecyclerView.LayoutParams).setMargins(0, 0, 0, 0)
             return SongViewHolder(binding)
         }
         
@@ -187,17 +196,14 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 binding.musicItemNameTextView.text = song.title ?: ""
                 binding.musicItemArtistTextView.text = song.artist ?: ""
                 
-                song.albumArt?.let { nonNullImage ->
-                    binding.musicItemAvatarImageView.load(java.io.File(nonNullImage)) {
-                        placeholder(com.android.musicplayer.R.drawable.placeholder)
-                        error(com.android.musicplayer.R.drawable.placeholder)
-                    }
-                } ?: run {
-                    binding.musicItemAvatarImageView.setImageResource(
-                        com.android.musicplayer.R.drawable.placeholder
-                    )
+                binding.musicItemAvatarImageView.loadStoryCover(song)
+                binding.songMore.apply {
+                    setImageResource(R.drawable.ic_add_white_vector)
+                    imageTintList = context.getColorStateList(R.color.colorTextAccent)
+                    contentDescription = context.getString(R.string.playlist_add_songs_title)
+                    setOnClickListener { onSongClick(song) }
                 }
-                
+
                 binding.root.setOnClickListener {
                     onSongClick(song)
                 }

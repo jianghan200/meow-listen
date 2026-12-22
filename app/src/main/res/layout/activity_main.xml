@@ -19,13 +19,16 @@
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="68dp"
             android:background="@android:color/transparent"
+            app:contentInsetStart="0dp"
             app:popupTheme="@style/AppTheme.PopupOverlay">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:paddingStart="@dimen/screen_gutter"
+                android:paddingEnd="@dimen/screen_gutter"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -36,7 +39,7 @@
                     android:contentDescription="@null"
                     android:padding="2dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_launcher_cat_tile" />
+                    android:src="@drawable/meow_home_hero" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -54,20 +57,15 @@
                         android:textSize="@dimen/text_page_title"
                         android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/app_slogan"
-                        android:textColor="@color/colorTextSecondary"
-                        android:textSize="@dimen/text_caption" />
                 </LinearLayout>
 
                 <ImageButton
                     android:id="@+id/search_button"
                     android:layout_width="@dimen/touch_target_min"
                     android:layout_height="@dimen/touch_target_min"
-                    android:layout_marginEnd="@dimen/space_1"
+                    android:layout_marginEnd="@dimen/space_2"
                     android:background="@drawable/bg_toolbar_action"
+                    android:stateListAnimator="@animator/meow_press"
                     android:contentDescription="@string/main_search"
                     android:padding="12dp"
                     android:scaleType="center"
@@ -78,6 +76,7 @@
                     android:layout_width="@dimen/touch_target_min"
                     android:layout_height="@dimen/touch_target_min"
                     android:background="@drawable/bg_toolbar_action"
+                    android:stateListAnimator="@animator/meow_press"
                     android:contentDescription="@string/main_open_settings"
                     android:padding="12dp"
                     android:scaleType="center"
@@ -103,10 +102,11 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_margin="@dimen/fab_margin"
-            android:contentDescription="@string/main_shuffle_all"
+            android:visibility="gone"
+            android:contentDescription="@string/main_add_folder"
             app:backgroundTint="@color/colorPrimary"
-            app:srcCompat="@drawable/ic_shuffle_white"
-            app:tint="@color/colorTextPrimary" />
+            app:srcCompat="@drawable/ic_add_white_vector"
+            app:tint="@color/on_honey" />
     </FrameLayout>
 
     <FrameLayout
@@ -115,7 +115,8 @@
         android:layout_height="wrap_content"
         android:paddingStart="@dimen/space_2"
         android:paddingEnd="@dimen/space_2"
-        android:paddingBottom="@dimen/space_1">
+        android:paddingTop="4dp"
+        android:paddingBottom="@dimen/space_2">
 
         <include
             android:id="@+id/mini_player"
@@ -130,6 +131,9 @@
         android:layout_height="wrap_content"
         android:background="@color/surface_card"
         app:elevation="0dp"
+        android:minHeight="68dp"
+        app:itemIconSize="26dp"
+        app:itemActiveIndicatorStyle="@style/MeowStoryNavIndicator"
         app:itemIconTint="@color/bottom_nav_item"
         app:itemTextColor="@color/bottom_nav_item"
         app:labelVisibilityMode="labeled"

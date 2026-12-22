@@ -1,72 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ==================== 品牌色 ==================== -->
-    <color name="colorPrimary">#FFB72F</color>
-    <color name="colorPrimaryDark">#FFF8E8</color>
+    <color name="colorPrimary">#FFBA46</color>
+    <color name="colorPrimaryDark">#FFF9F1</color>
     <color name="colorPrimaryLight">#FFE7A5</color>
-    <color name="colorAccent">#FF8E70</color>
+    <color name="colorAccent">#F7784D</color>
 
     <!-- ==================== 文字（全部通过 WCAG AA 对比度） ==================== -->
-    <!-- 主文字 #4F382D on #FFF8E8 = 10.25:1 -->
-    <color name="colorTextPrimary">#4F382D</color>
-    <!-- 次文字 #7E5B45 on #FFFFFF = 6.05:1 / on #FFF8E8 = 5.72:1（旧值 #9A7B66 仅 3.89:1） -->
-    <color name="colorTextSecondary">#7E5B45</color>
-    <!-- 占位提示 #94715A on sunken = 3.9:1（旧值 #CDB8A7 仅 1.75:1） -->
-    <color name="colorTextHint">#94715A</color>
+    <color name="colorTextPrimary">#402B2C</color>
+    <color name="colorTextSecondary">#79615D</color>
+    <color name="colorTextHint">#8C7570</color>
     <color name="gainsBoro">#757575</color>
     <color name="whiteSmoke">#F5F5F5</color>
-    <!-- 强调文字（橙色数字/标签）#C4621A on #FFF8E8 = 3.88:1，用于 >=20sp 大字号 -->
-    <color name="colorTextAccent">#C4621A</color>
+    <color name="colorTextAccent">#B9471B</color>
 
     <!-- ==================== 表面（全部随主题切换） ==================== -->
-    <color name="backgroundColor">#FFF8E8</color>
+    <color name="backgroundColor">#FFF9F1</color>
     <color name="surfaceColor">#FFFFFF</color>
-    <color name="surfaceVariant">#FFF2D9</color>
+    <color name="surfaceVariant">#FFEBD5</color>
     <color name="cardBackground">@color/surfaceColor</color>
     <color name="surface_card">#FFFFFF</color>
-    <color name="surface_raised">#FFFCF4</color>
-    <color name="surface_sunken">#FFF4E0</color>
-    <color name="surface_tint_cream">#FFF7D4</color>
+    <color name="surface_raised">#FFFDF9</color>
+    <color name="surface_sunken">#F5ECDF</color>
+    <color name="surface_tint_cream">#FFF1C8</color>
     <color name="surface_tint_chip">#FFF1F5</color>
-    <color name="surface_tint_yellow">#FFF9DD</color>
-    <color name="surface_tint_yellow_end">#FFE06D</color>
+    <color name="surface_tint_yellow">#FFF0BC</color>
+    <color name="surface_tint_yellow_end">#FFD580</color>
     <color name="surface_tint_on_yellow">#FFF0B8</color>
 
     <!-- ==================== 描边/分割（可见但克制） ==================== -->
-    <color name="stroke_default">#E4CAA8</color>
-    <color name="stroke_soft">#F2DEC8</color>
-    <color name="stroke_hero">#EFD9AE</color>
-    <color name="dividerColor">#E4CAA8</color>
+    <color name="stroke_default">#EEDFD1</color>
+    <color name="stroke_soft">#F6EBDE</color>
+    <color name="stroke_hero">#FFE7B7</color>
+    <color name="dividerColor">#F4EDE7</color>
 
     <!-- ==================== 图标/控件 ==================== -->
-    <color name="iconColor">#6F4B3A</color>
+    <color name="iconColor">#563A35</color>
     <color name="song_player_icon_color">#FFFFFF</color>
     <color name="song_player_toggle_icon_color">#FFFFFF</color>
-    <color name="progressBarColor">#FF9B4A</color>
-    <color name="progressBarBackground">#F6DEC9</color>
+    <color name="progressBarColor">#F88742</color>
+    <color name="progressBarBackground">#F3E9DE</color>
 
     <!-- ==================== 导航 ==================== -->
     <color name="tabSelectedTextColor">#B4550F</color>
     <color name="tabUnselectedTextColor">#7E5B45</color>
-    <color name="appBarBackground">#FFF8E8</color>
-    <color name="nav_selected">#FFB72F</color>
-    <color name="nav_unselected">#8A6650</color>
-    <color name="nav_indicator">#FFE7A5</color>
+    <color name="appBarBackground">#FFF9F1</color>
+    <color name="nav_selected">#B5471D</color>
+    <color name="nav_unselected">#806C68</color>
+    <color name="nav_indicator">#FFEACA</color>
 
     <!-- ==================== 播放页（白字全部 >=4.5:1） ==================== -->
-    <color name="player_gradient_start">#19709F</color>
-    <color name="player_gradient_center">#145C87</color>
-    <color name="player_gradient_end">#0F4A6E</color>
+    <color name="player_gradient_start">#252447</color>
+    <color name="player_gradient_center">#474778</color>
+    <color name="player_gradient_end">#242B50</color>
     <color name="text_on_media">#FFFFFF</color>
     <color name="text_on_media_soft">#E4EDF3</color>
     <color name="player_seekbar_track">#66FFFFFF</color>
     <color name="song_player_badge_background">#29FFB72F</color>
     <color name="song_player_drag_handle">#8FB3C9</color>
-    <color name="song_player_queue_item_past_text">#B9CBD8</color>
+    <color name="song_player_queue_item_past_text">@color/colorTextSecondary</color>
 
     <!-- ==================== 小播放器 ==================== -->
-    <color name="mini_player_gradient_start">#FFF3A9</color>
-    <color name="mini_player_gradient_end">#FFD15F</color>
+    <color name="mini_player_gradient_start">#FFE9B2</color>
+    <color name="mini_player_gradient_end">#FFD693</color>
 
     <!-- ==================== 语义 ==================== -->
     <color name="destructive">#D8412F</color>
@@ -81,4 +77,28 @@
     <color name="meowMint">#A6D9CC</color>
     <color name="meowBlue">#37A9E8</color>
     <color name="meowLavender">#B496F2</color>
+    <color name="peach">#FFE7D9</color>
+    <color name="mint">#DDF2EC</color>
+    <color name="lilac">#EEE7FE</color>
+    <color name="sky">#DDEFFC</color>
+    <color name="leaf_ink">#236853</color>
+    <color name="amber_hill">#FFD078</color>
+    <color name="amber_field">#F7B963</color>
+    <color name="cloud">#FFFDF1</color>
+    <color name="meadow_far">#AADAC3</color>
+    <color name="meadow_near">#81C5AA</color>
+    <color name="on_honey">#482923</color>
+    <color name="hero_label">#95FFFFFF</color>
+    <color name="honey">#FFD279</color>
+    <color name="star_veil">#32FFFFFF</color>
+    <color name="press_tint">#12442113</color>
+    <!-- Illustration pigments stay constant on the player's night sky. -->
+    <color name="fur_light">#FFF5DF</color>
+    <color name="fur_gold">#FFC067</color>
+    <color name="fur_stripe">#F69749</color>
+    <color name="fur_shadow">#F8D5A4</color>
+    <color name="fur_pink">#FF998F</color>
+    <color name="fur_ink">#633A36</color>
+    <color name="moon_glow">#FFF4B2</color>
+    <color name="moon_shadow">#F9AA4D</color>
 </resources>

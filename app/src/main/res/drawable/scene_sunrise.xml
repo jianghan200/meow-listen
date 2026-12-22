@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="340dp" android:height="200dp"
+    android:viewportWidth="340" android:viewportHeight="200">
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M145 48Q145 40 155 40C155 23 178 22 182 36Q196 32 200 48Z M305 86Q307 72 318 75Q325 50 348 61V86Z" />
+    <path android:fillColor="@color/amber_hill" android:fillAlpha="1"
+        android:pathData="M0 140Q57 132 112 154C180 181 238 113 340 122V200H0Z" />
+    <path android:fillColor="@color/amber_field" android:fillAlpha="1"
+        android:pathData="M0 175Q94 149 180 164T340 147V200H0Z" />
+    <path android:fillColor="@color/on_honey" android:fillAlpha="0.11"
+        android:pathData="M170 174a70 8 0 1 0 140 0a70 8 0 1 0 -140 0" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M154 120q0 10 7.5 10q-7.5 0 -7.5 10q0 -10 -7.5 -10q7.5 0 7.5 -10" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M307 15q0 14 10.5 14q-10.5 0 -10.5 14q0 -14 -10.5 -14q10.5 0 10.5 -14" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M328 103q0 8 6.0 8q-6.0 0 -6.0 8q0 -8 -6.0 -8q6.0 0 6.0 -8" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M185 5q0 8 6.0 8q-6.0 0 -6.0 8q0 -8 -6.0 -8q6.0 0 6.0 -8" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M128 15q0 8 6.0 8q-6.0 0 -6.0 8q0 -8 -6.0 -8q6.0 0 6.0 -8" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M310 169q0 10 7.5 10q-7.5 0 -7.5 10q0 -10 -7.5 -10q7.5 0 7.5 -10" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="1"
+        android:pathData="M165 180q0 6 4.5 6q-4.5 0 -4.5 6q0 -6 -4.5 -6q4.5 0 4.5 -6" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M12 183q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M136 190q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M321 164q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M289 187q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M331 182q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+    <path android:fillColor="@color/cloud" android:fillAlpha="0.8"
+        android:pathData="M149 175q-6 -5 -1 -6q3 -5 5 0q6 1 -1 6Z" />
+</vector>

@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.folder
 
+import com.android.musicplayer.presentation.bindFolderIllustration
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -400,8 +401,9 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             androidx.recyclerview.widget.RecyclerView.ViewHolder(binding.root) {
 
             fun bind(folder: Pair<String, String>) {
+                binding.root.bindFolderIllustration(folder.second)
                 binding.folderName.text = folder.second
-                binding.folderPath.text = folder.first
+                binding.folderPath.visibility = android.view.View.GONE
                 binding.folderIcon.setImageResource(R.drawable.ic_meow_folder_cat)
 
                 binding.root.setOnClickListener {

@@ -1,5 +1,7 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindFolderIllustration
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -108,14 +110,15 @@ class FoldersFragment : BaseTabFragment() {
 
             fun bind(folder: MusicFolder) {
                 boundFolderPath = folder.path
+                binding.root.bindFolderIllustration(folder.name)
 
                 // Show folder name with shortcut indicator
                 val displayName = if (folder.isShortcut) "⭐ ${folder.name}" else folder.name
                 binding.folderName.text = displayName
-                binding.folderPath.text = folder.path
+                binding.folderPath.text = itemView.context.getString(R.string.songs_count, folder.songCount)
 
                 // Load folder cover art (like album) - get first song in folder
-                binding.folderIcon.setImageResource(R.drawable.ic_meow_cat)
+                val cover = binding.folderIcon.bindCover(folder.name, folder = true)
 
                 // Try to load cover art from first song in folder
                 val mainActivity = activity as? MainActivity
@@ -136,8 +139,8 @@ class FoldersFragment : BaseTabFragment() {
                         // Ensure it's still the same folder
                         if (boundFolderPath == folder.path && !albumArtPath.isNullOrEmpty()) {
                             binding.folderIcon.load(java.io.File(albumArtPath)) {
-                                placeholder(R.drawable.ic_meow_cat)
-                                error(R.drawable.ic_meow_cat)
+                                placeholder(cover)
+                                error(cover)
                             }
                         }
                     }

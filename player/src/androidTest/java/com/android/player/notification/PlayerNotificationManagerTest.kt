@@ -28,7 +28,13 @@ class PlayerNotificationManagerTest {
 
     @Test
     fun testStartNotification() {
-        notificationManager.createMediaNotification()
-        assertTrue(notificationManager.mStarted)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            try {
+                notificationManager.createMediaNotification()
+                assertTrue(notificationManager.mStarted)
+            } finally {
+                notificationManager.release()
+            }
+        }
     }
 }

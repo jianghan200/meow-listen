@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.stats
 
+import com.android.musicplayer.presentation.bindCover
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -188,7 +189,7 @@ class ListeningHistoryActivity : AppCompatActivity() {
             fun bind(item: BarItem, maxMillis: Long) {
                 binding.barLabel.text = item.label
                 binding.barValue.text = ListeningTimeFormatter.format(item.listenedMillis)
-                binding.barProgress.progress = if (maxMillis <= 0L) 0 else ((item.listenedMillis * 100) / maxMillis).toInt().coerceAtLeast(4)
+                binding.barProgress.progress = if (maxMillis <= 0L || item.listenedMillis <= 0L) 0 else ((item.listenedMillis * 100) / maxMillis).toInt().coerceAtLeast(4)
             }
         }
     }
@@ -209,6 +210,7 @@ class ListeningHistoryActivity : AppCompatActivity() {
             private val timeFormatter = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
 
             fun bind(item: ListeningHistoryItem, onItemClick: (ListeningHistoryItem) -> Unit) {
+                binding.historyIcon.bindCover(item.title)
                 binding.historyTitle.text = item.title ?: itemView.context.getString(R.string.unknown_song)
                 binding.historySubtitle.text = itemView.context.getString(
                     R.string.listening_history_item_subtitle,

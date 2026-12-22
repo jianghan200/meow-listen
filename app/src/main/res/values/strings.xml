@@ -93,13 +93,13 @@
     <string name="song_player_queue_source_folder">文件夹</string>
     <string name="song_player_queue_source_playlist">播放列表</string>
     <string name="unknown_song">未知歌曲</string>
-    <string name="home_greeting">小朋友，今天想听什么呢？</string>
+    <string name="home_greeting">今天想听\n什么呢？</string>
     <string name="home_growth_level">Lv.%1$d 小小音乐家</string>
     <string name="home_today_hint">本地音乐直接播放，按文件夹记录学习时长</string>
     <string name="home_total_listening">累计听歌</string>
     <string name="home_top_folder">最常听</string>
     <string name="home_folder_placeholder">还没有记录</string>
-    <string name="home_most_listened">最多收听</string>
+    <string name="home_most_listened">常听的歌</string>
     <string name="home_recently_played">最近播放</string>
     <string name="home_view_all">查看全部</string>
     <string name="add_to_playlist">添加到播放列表</string>
@@ -194,4 +194,18 @@
     <!-- 搜索页 -->
     <string name="search_no_match">没有找到歌曲</string>
     <string name="listening_history_play_hint">点击可重新播放</string>
+    <string name="home_add">添加音乐</string>
+    <string name="growth_max">已达到最高等级</string>
+    <string name="control_mode">切换播放模式</string>
+    <string name="control_previous">上一首</string>
+    <string name="control_next">下一首</string>
+    <string name="control_favorite">收藏或取消收藏</string>
+    <string name="control_toggle">播放或暂停</string>
+    <string name="pick_home_folder">去选文件夹</string>
+    <string name="unknown_album">未知专辑</string>
+    <string name="unknown_genre">未分类</string>
+    <string name="cat_notes">和小猫一起打节拍</string>
+    <string name="playlist_empty_title">还没有歌曲</string>
+    <string name="playlist_empty_message">点右下角的加号，选一首喜欢的歌吧。</string>
+    <string name="play_collection">全部播放</string>
 </resources>

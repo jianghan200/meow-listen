@@ -1,18 +1,46 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="220dp"
-    android:height="220dp"
-    android:viewportWidth="220"
-    android:viewportHeight="220">
-    <path android:fillColor="#FFE16D" android:pathData="M38,123 C79,164 153,151 182,92 C183,90 186,91 186,94 C180,158 115,197 58,169 C35,158 22,139 16,118 C15,115 19,113 21,116 C26,122 31,126 38,123 Z"/>
-    <path android:fillColor="#FFF3B8" android:pathData="M53,133 C91,157 142,147 169,109 C151,156 92,176 53,133 Z"/>
-    <path android:fillColor="#FFF7E9" android:pathData="M75,89 C78,64 99,50 124,54 C149,58 165,79 162,104 C159,129 136,146 111,142 C87,138 72,114 75,89 Z"/>
-    <path android:fillColor="#FFB45A" android:pathData="M87,76 L85,43 L108,64 Z"/>
-    <path android:fillColor="#FFB45A" android:pathData="M148,78 L157,47 L132,64 Z"/>
-    <path android:fillColor="#6F4B3A" android:pathData="M105,94 m-5,0 a5,6 0,1 0,10 0 a5,6 0,1 0,-10 0"/>
-    <path android:fillColor="#6F4B3A" android:pathData="M135,94 m-5,0 a5,6 0,1 0,10 0 a5,6 0,1 0,-10 0"/>
-    <path android:fillColor="#F08B75" android:pathData="M118,104 L126,104 L122,110 Z"/>
-    <path android:strokeColor="#6F4B3A" android:strokeWidth="4" android:strokeLineCap="round" android:fillColor="@android:color/transparent" android:pathData="M111,117 C118,123 130,123 136,117"/>
-    <path android:fillColor="#FFE16D" android:pathData="M43,55 L49,68 L62,74 L49,80 L43,93 L37,80 L24,74 L37,68 Z"/>
-    <path android:fillColor="#FFF7C4" android:pathData="M177,48 L181,56 L190,60 L181,64 L177,73 L173,64 L164,60 L173,56 Z"/>
-    <path android:fillColor="#FFF7C4" android:pathData="M52,36 L55,42 L62,45 L55,48 L52,55 L49,48 L42,45 L49,42 Z"/>
+    android:width="260dp" android:height="260dp"
+    android:viewportWidth="260" android:viewportHeight="260">
+    <!-- A softly lit crescent and a sleeping tabby. -->
+    <path android:fillColor="@color/moon_glow" android:fillAlpha="0.065"
+        android:pathData="M130 16a114 114 0 1 1 0 228a114 114 0 1 1 0 -228"/>
+    <path android:fillColor="@color/moon_glow" android:fillAlpha="0.075"
+        android:pathData="M130 33a97 97 0 1 1 0 194a97 97 0 1 1 0 -194"/>
+    <path android:fillColor="@color/fur_gold"
+        android:pathData="M133 150C154 118 178 115 185 94C190 80 177 72 182 63C188 52 207 61 211 81C216 110 192 135 181 146Z"/>
+    <path android:fillColor="@color/fur_light" android:pathData="M185 87C185 77 177 72 182 63C188 52 206 61 210 78Q194 75 185 87Z"/>
+    <path android:fillColor="@color/fur_stripe" android:pathData="M211 96Q194 91 191 98Q189 102 207 108ZM201 119Q181 111 181 118Q181 122 194 128Z"/>
+    <path android:fillColor="@color/fur_gold" android:pathData="M83 147C106 91 190 89 199 154L115 193Z"/>
+    <path android:fillColor="@color/fur_light" android:pathData="M88 125C106 116 152 117 172 162L102 194Z"/>
+    <group android:rotation="-9" android:pivotX="108" android:pivotY="110">
+        <path android:fillColor="@color/fur_gold"
+            android:pathData="M48 95C48 75 48 44 57 42Q65 39 91 62Q109 58 128 63Q155 41 163 46Q171 50 167 97C195 149 143 166 103 165C51 164 25 134 48 95Z"/>
+        <path android:fillColor="@color/fur_pink" android:pathData="M56 83Q55 51 61 54L80 70Q64 75 56 83ZM140 69Q160 49 160 60L159 85Q150 74 140 69Z"/>
+        <path android:fillColor="@color/fur_stripe"
+            android:pathData="M100 61Q106 92 115 61ZM82 66Q97 88 94 62ZM121 62Q119 85 135 66ZM42 108Q65 117 40 119ZM175 109Q153 119 177 120Z"/>
+        <path android:fillColor="@color/fur_light"
+            android:pathData="M41 127C63 131 79 128 94 102Q110 75 125 103C139 126 154 132 175 128C169 157 135 167 105 165Q51 164 41 127Z"/>
+        <path android:fillColor="@color/fur_pink" android:fillAlpha="0.75"
+            android:pathData="M55 125a10 5 0 1 0 20 0a10 5 0 1 0 -20 0M142 125a10 5 0 1 0 20 0a10 5 0 1 0 -20 0"/>
+        <path android:strokeColor="@color/fur_ink" android:strokeLineCap="round" android:strokeWidth="4"
+            android:pathData="M68 108Q76 118 86 109M131 109Q141 118 149 108"/>
+        <path android:strokeColor="@color/fur_ink" android:strokeLineCap="round" android:strokeWidth="2.6"
+            android:pathData="M97 128Q104 135 109 126Q115 134 122 127"/>
+        <path android:fillColor="@color/fur_pink" android:pathData="M103 119Q109 116 115 119Q116 122 109 127Q101 122 103 119Z"/>
+        <path android:strokeColor="@color/fur_ink" android:strokeAlpha="0.6" android:strokeLineCap="round" android:strokeWidth="1.6"
+            android:pathData="M56 130L28 126M58 137L31 142M161 131L188 126M160 137L186 142"/>
+    </group>
+    <path android:fillColor="@color/moon_shadow"
+        android:pathData="M14 128C8 114 15 110 26 119C93 178 190 164 236 78Q243 65 246 81C256 240 66 286 14 128Z"/>
+    <path android:fillColor="@color/honey"
+        android:pathData="M13 125C9 112 16 111 26 119C93 178 190 164 236 78Q241 67 245 76C241 211 75 281 13 125Z"/>
+    <path android:fillColor="@color/moon_glow"
+        android:pathData="M14 122Q12 107 26 119C93 178 190 164 236 78Q241 67 245 76C223 181 76 218 14 122Z"/>
+    <path android:fillColor="@color/fur_shadow"
+        android:pathData="M66 149C67 132 99 132 100 152C100 177 64 172 66 149ZM131 150C125 131 157 121 163 141C171 163 139 174 131 150Z"/>
+    <path android:fillColor="@color/fur_light"
+        android:pathData="M66 148C66 129 100 128 100 149C100 170 64 167 66 148ZM131 148C125 128 157 118 163 138C171 158 137 169 131 148Z"/>
+    <path android:strokeColor="@color/fur_shadow" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M77 162L77 157M86 164L86 158M145 160L144 154M154 157L152 151"/>
+    <path android:fillColor="@color/moon_glow" android:pathData="M109 15Q110 30 121 31Q111 32 109 47Q108 32 97 31Q108 30 109 15ZM24 55Q25 70 36 71Q26 72 24 87Q23 72 12 71Q23 70 24 55ZM219 179Q221 198 235 200Q221 201 219 220Q217 201 203 200Q217 198 219 179Z"/>
 </vector>

@@ -3,8 +3,8 @@
     android:shape="rectangle">
     <gradient
         android:angle="270"
-        android:centerColor="@color/player_gradient_center"
-        android:endColor="@color/player_gradient_end"
-        android:startColor="@color/player_gradient_start"
+        android:centerColor="@color/meow_story_navy_middle"
+        android:endColor="@color/meow_story_navy_bottom"
+        android:startColor="@color/meow_story_navy_top"
         android:type="linear" />
 </shape>

@@ -7,6 +7,12 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_song_player_blue">
 
+    <com.android.musicplayer.presentation.songplayer.StarField
+        android:id="@+id/stars"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/song_player_content"
         android:layout_width="match_parent"
@@ -14,7 +20,7 @@
         android:paddingStart="@dimen/song_player_horizontal_padding"
         android:paddingEnd="@dimen/song_player_horizontal_padding"
         android:paddingTop="0dp"
-            android:paddingBottom="@dimen/song_player_content_bottom_padding">
+        android:paddingBottom="@dimen/song_player_queue_peek_height">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/song_player_toolbar"
@@ -34,7 +40,7 @@
             app:navigationIconTint="@android:color/white"
             app:title="@string/song_player_now_playing"
             app:titleTextColor="@android:color/white"
-            app:subtitleTextColor="#CCFFFFFF"
+            app:subtitleTextColor="@color/text_on_media_soft"
             app:titleCentered="true"
             app:subtitleCentered="true"
             tools:subtitle="Childrens" />
@@ -45,6 +51,8 @@
             android:layout_height="0dp"
             android:layout_marginTop="@dimen/song_player_artwork_top_margin"
             app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintBottom_toTopOf="@id/song_player_title_text_view"
+            app:layout_constraintVertical_chainStyle="packed"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/song_player_toolbar">
@@ -53,20 +61,23 @@
                 android:id="@+id/song_player_image_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:padding="10dp"
+                android:padding="8dp"
                 android:scaleType="fitCenter"
-                tools:src="@drawable/ic_meow_moon" />
+                tools:src="@drawable/meow_story_moon" />
 
         </FrameLayout>
 
         <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/song_player_title_text_view"
+            app:layout_constraintBottom_toTopOf="@id/song_player_singer_name_text_view"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/song_player_title_margin_top"
             android:gravity="center"
             android:textColor="@android:color/white"
-            android:textSize="@dimen/title"
+            android:textSize="@dimen/text_stat"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -75,11 +86,14 @@
 
         <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/song_player_singer_name_text_view"
+            app:layout_constraintBottom_toTopOf="@id/song_player_progress_seek_bar"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:textColor="#D8FFFFFF"
+            android:textColor="@color/text_on_media_soft"
             android:textSize="@dimen/body1"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -88,12 +102,14 @@
 
         <androidx.appcompat.widget.AppCompatSeekBar
             android:id="@+id/song_player_progress_seek_bar"
+            app:layout_constraintBottom_toTopOf="@id/song_player_total_time_text_view"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/song_player_seekbar_margin_top"
-            android:progressTint="@android:color/white"
-            android:progressBackgroundTint="#66FFFFFF"
-            android:thumbTint="@android:color/white"
+            android:minHeight="36dp"
+            android:progressTint="@color/honey"
+            android:progressBackgroundTint="@color/player_seekbar_track"
+            android:thumbTint="@color/honey"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/song_player_singer_name_text_view" />
@@ -102,19 +118,20 @@
             android:id="@+id/song_player_passed_time_text_view"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#D8FFFFFF"
+            android:layout_marginTop="0dp"
+            android:textColor="@color/text_on_media_soft"
             android:textSize="@dimen/caption"
             app:layout_constraintStart_toStartOf="@id/song_player_progress_seek_bar"
-            app:layout_constraintTop_toBottomOf="@id/song_player_progress_seek_bar"
+            app:layout_constraintBaseline_toBaselineOf="@id/song_player_total_time_text_view"
             tools:text="0:04" />
 
         <androidx.appcompat.widget.AppCompatTextView
             android:id="@+id/song_player_total_time_text_view"
+            app:layout_constraintBottom_toTopOf="@id/song_player_controls_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#D8FFFFFF"
+            android:layout_marginTop="0dp"
+            android:textColor="@color/text_on_media_soft"
             android:textSize="@dimen/caption"
             app:layout_constraintEnd_toEndOf="@id/song_player_progress_seek_bar"
             app:layout_constraintTop_toBottomOf="@id/song_player_progress_seek_bar"
@@ -123,9 +140,11 @@
         <!-- 播放控制按钮 -->
         <LinearLayout
             android:id="@+id/song_player_controls_container"
+            app:layout_constraintBottom_toBottomOf="parent"
+            android:layout_marginBottom="12dp"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/song_player_controls_margin_top"
+            android:layout_marginTop="12dp"
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingTop="4dp"
@@ -137,54 +156,68 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_shuffle_image_view"
-                android:layout_width="@dimen/song_player_control_button_size"
+                android:contentDescription="@string/control_mode"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:stateListAnimator="@animator/meow_press"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:padding="8dp"
                 app:tint="@android:color/white"
-                app:srcCompat="@drawable/ic_shuffle_black_vector"
-                tools:ignore="ContentDescription" />
+                app:srcCompat="@drawable/ic_shuffle_black_vector" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_skip_back_image_view"
-                android:layout_width="@dimen/song_player_control_button_size"
+                android:contentDescription="@string/control_previous"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:stateListAnimator="@animator/meow_press"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:layout_marginStart="@dimen/song_player_control_spacing"
                 android:padding="8dp"
                 app:tint="@android:color/white"
-                app:srcCompat="@drawable/ic_skip_back_vector"
-                tools:ignore="ContentDescription" />
+                app:srcCompat="@drawable/ic_skip_back_vector" />
 
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/song_player_toggle_image_view"
+                android:contentDescription="@string/control_toggle"
                 android:layout_width="@dimen/song_player_toggle_size"
                 android:layout_height="@dimen/song_player_toggle_size"
                 android:layout_marginStart="@dimen/song_player_control_spacing_large"
                 android:layout_marginEnd="@dimen/song_player_control_spacing_large"
-                app:backgroundTint="@android:color/white"
-                android:src="@drawable/ic_play_vector"
-                app:tint="@color/meowBlue"
+                app:backgroundTint="@color/honey"
+                app:maxImageSize="40dp"
+                android:src="@drawable/baseline_play_arrow_24"
+                app:tint="@color/on_honey"
                 app:fabCustomSize="@dimen/song_player_toggle_size"
                 app:useCompatPadding="false"
                 tools:ignore="ImageContrastCheck" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_skip_next_image_view"
-                android:layout_width="@dimen/song_player_control_button_size"
+                android:contentDescription="@string/control_next"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:stateListAnimator="@animator/meow_press"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:layout_marginEnd="@dimen/song_player_control_spacing"
                 android:padding="8dp"
                 app:tint="@android:color/white"
-                app:srcCompat="@drawable/ic_skip_next_vector"
-                tools:ignore="ContentDescription" />
+                app:srcCompat="@drawable/ic_skip_next_vector" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/song_player_favorite_image_view"
-                android:layout_width="@dimen/song_player_control_button_size"
+                android:contentDescription="@string/control_favorite"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:stateListAnimator="@animator/meow_press"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:layout_height="@dimen/song_player_control_button_size"
                 android:padding="8dp"
                 app:tint="@android:color/white"
-                app:srcCompat="@drawable/ic_heart_outline_24"
-                tools:ignore="ContentDescription" />
+                app:srcCompat="@drawable/ic_heart_outline_24" />
         </LinearLayout>
 
         <androidx.core.widget.ContentLoadingProgressBar
@@ -252,6 +285,10 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/song_player_queue_title"
+                    android:drawableStart="@drawable/ic_wave"
+                    android:drawableTint="@color/colorTextAccent"
+                    android:gravity="center_vertical"
+                    android:drawablePadding="10dp"
                     android:textColor="@color/colorTextPrimary"
                     android:textSize="@dimen/song_player_queue_title_text"
                     android:textStyle="bold" />

@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.playlist
 
+import com.android.musicplayer.presentation.bindStoryCover
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -63,19 +64,23 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
 
     inner class SongViewHolder(private val binding: HolderSongBinding) : RecyclerView.ViewHolder(binding.root) {
 
+        private var currentId: String? = null
+
         fun onBind(song: Song) {
+            currentId = song.id
+            binding.musicItemArtistTextView.text = song.artist.orEmpty()
             binding.musicItemNameTextView.text = song.title ?: ""
 
             // 先显示占位符
-            binding.musicItemAvatarImageView.setImageResource(R.drawable.ic_meow_cat)
+            val cover = binding.musicItemAvatarImageView.bindStoryCover(song)
 
             // 如果有已存在的封面，直接显示
             if (!song.albumArt.isNullOrEmpty()) {
                 val nonNullAlbumArt: String = song.albumArt ?: ""
                 binding.musicItemAvatarImageView.load(File(nonNullAlbumArt)) {
                     crossfade(true)
-                    placeholder(R.drawable.ic_meow_cat)
-                    error(R.drawable.ic_meow_cat)
+                    placeholder(cover)
+                    error(cover)
                     CachePolicy.ENABLED
                 }
             } else {
@@ -83,11 +88,11 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
                 val contentResolver: ContentResolver? = binding.root.context.contentResolver
                 AlbumArtLoader.loadAlbumArtAsync(song, contentResolver) { loadedSong, albumArtPath ->
                     // 确保还是当前绑定的歌曲（防止 RecyclerView 复用导致的问题）
-                    if (loadedSong.id == song.id && !albumArtPath.isNullOrEmpty()) {
+                    if (loadedSong.id == currentId && !albumArtPath.isNullOrEmpty()) {
                         binding.musicItemAvatarImageView.load(File(albumArtPath)) {
                             crossfade(true)
-                            placeholder(R.drawable.ic_meow_cat)
-                            error(R.drawable.ic_meow_cat)
+                            placeholder(cover)
+                            error(cover)
                             CachePolicy.ENABLED
                         }
                     }

@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.search
 
+import com.android.musicplayer.presentation.loadStoryCover
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -16,7 +17,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivitySearchBinding
@@ -26,7 +26,6 @@ import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.musicplayer.utils.ThemeManager
 import com.android.player.BaseSongPlayerActivity
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +62,7 @@ class SearchActivity : BaseSongPlayerActivity() {
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         )
 
+        binding.searchBanner.root.clipToOutline = true
         setupToolbar()
         setupSearchInput()
         setupResultsList()
@@ -185,15 +185,7 @@ class SearchActivity : BaseSongPlayerActivity() {
                 binding.musicItemArtistTextView.text = song.artist.orEmpty()
                 binding.songMore.visibility = View.GONE
 
-                if (!song.albumArt.isNullOrEmpty()) {
-                    binding.musicItemAvatarImageView.load(File(song.albumArt ?: "")) {
-                        placeholder(R.drawable.ic_launcher_cat_tile)
-                        error(R.drawable.ic_launcher_cat_tile)
-                    }
-                } else {
-                    binding.musicItemAvatarImageView.setImageResource(R.drawable.ic_launcher_cat_tile)
-                }
-
+                binding.musicItemAvatarImageView.loadStoryCover(song)
                 binding.root.setOnClickListener {
                     onSongClick(song)
                 }

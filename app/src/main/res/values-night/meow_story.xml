@@ -1,0 +1,11 @@
+<resources>
+    <color name="meow_story_scrim">#AD19172E</color>
+    <color name="meow_story_button">#AD3919</color>
+    <color name="meow_story_navy_top">#121E3A</color>
+    <color name="meow_story_navy_middle">#192D55</color>
+    <color name="meow_story_navy_bottom">#101B36</color>
+    <color name="meow_stat_scrim_top">#10211E26</color>
+    <color name="meow_stat_scrim_center">#E6211E26</color>
+    <color name="meow_stat_scrim_bottom">#99211E26</color>
+    <color name="meow_nav_selection">#55483B</color>
+</resources>

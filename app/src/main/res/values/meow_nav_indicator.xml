@@ -1,0 +1,8 @@
+<resources>
+    <style name="MeowStoryNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/meow_nav_selection</item>
+        <item name="android:width">62dp</item>
+        <item name="android:height">30dp</item>
+        <item name="marginHorizontal">5dp</item>
+    </style>
+</resources>

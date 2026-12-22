@@ -3,6 +3,7 @@ package com.android.musicplayer.presentation.genre
 import android.content.Intent
 import android.os.Bundle
 import androidx.lifecycle.Observer
+import com.android.musicplayer.presentation.bindCollection
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Genre
 import com.android.musicplayer.data.model.Song
@@ -45,7 +46,7 @@ class GenreActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
 
         genre?.let {
-            supportActionBar?.title = it.name
+            supportActionBar?.title = if (it.name == "Unknown Genre") getString(R.string.unknown_genre) else it.name
             viewModel.loadSongsByGenre(it.name)
         } ?: run {
             finish()
@@ -59,6 +60,7 @@ class GenreActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
         viewModel.songs.observe(this, Observer { songs ->
             adapter?.songs = songs
+            binding.contentGenre.collection.bindCollection(songs, ::playSong)
         })
     }
 
@@ -77,7 +79,7 @@ class GenreActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             song,
             songs,
             SongPlayerActivity.QUEUE_SOURCE_GENRE,
-            genre?.name
+            supportActionBar?.title?.toString()
         )
     }
 

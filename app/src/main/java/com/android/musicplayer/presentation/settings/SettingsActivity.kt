@@ -92,6 +92,7 @@ class SettingsActivity : AppCompatActivity() {
         bindRows()
         updateThemeToggle()
 
+        binding.lockIllustration.clipToOutline = true
         binding.lockedUnlockButton.setOnClickListener { showLockGate { finish() } }
         applyLockedState()
 
@@ -134,6 +135,19 @@ class SettingsActivity : AppCompatActivity() {
     // =====================================================================
 
     private fun bindRows() {
+        listOf(
+            binding.rowFolders.rowIcon to R.color.peach,
+            binding.rowSync.rowIcon to R.color.mint,
+            binding.rowSleep.rowIcon to R.color.lilac,
+            binding.rowListening.rowIcon to R.color.sky,
+            binding.rowParentalLock.rowIcon to R.color.surface_tint_cream,
+            binding.rowNoisyPause.rowIcon to R.color.peach,
+            binding.rowResumePosition.rowIcon to R.color.mint,
+            binding.rowPrune.rowIcon to R.color.destructive_container,
+            binding.rowAbout.rowIcon to R.color.sky
+        ).forEach { (icon, color) ->
+            icon.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(color))
+        }
         binding.rowFolders.rowIcon.setImageResource(R.drawable.ic_settings_library)
         binding.rowFolders.rowTitle.setText(R.string.settings_folders)
         binding.rowFolders.root.setOnClickListener {
@@ -339,10 +353,10 @@ class SettingsActivity : AppCompatActivity() {
             if (it == 0) getString(R.string.settings_sleep_timer_option_off)
             else getString(R.string.settings_sleep_timer_option, it)
         }.toTypedArray()
-        val selected = options.indexOfFirst { it > 0 && AppPreferences.getSleepRemainingMinutes(this) > 0 }
-            .let { if (it <= 0) 0 else it }
+        // Between presets the settings row shows the remaining time. Leave all choices unchecked.
+        val selected = options.indexOf(AppPreferences.getSleepRemainingMinutes(this))
 
-        AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+        AlertDialog.Builder(this, R.style.AppTheme_TimerDialog)
             .setTitle(R.string.settings_sleep_timer_pick)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 val minutes = options[which]

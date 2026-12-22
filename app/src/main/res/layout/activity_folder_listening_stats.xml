@@ -36,10 +36,11 @@
         android:paddingBottom="20dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <LinearLayout
+        <com.android.musicplayer.presentation.StorybookStatCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_meow_stat_card"
+            android:background="@drawable/bg_meow_story_stat_sky"
+            android:clipToOutline="true"
             android:orientation="vertical"
             android:padding="16dp">
 
@@ -62,7 +63,7 @@
                 android:textColor="@color/colorTextSecondary"
                 android:textSize="14sp"
                 tools:text="12 首歌 · 累计 1小时20分 · 24 次" />
-        </LinearLayout>
+        </com.android.musicplayer.presentation.StorybookStatCard>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/folder_song_stats_recycler_view"

@@ -4,9 +4,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
-    android:paddingEnd="4dp">
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
+    android:paddingEnd="6dp"
+    android:background="@drawable/bg_meow_queue_item">
 
     <androidx.appcompat.widget.AppCompatTextView
         android:id="@+id/song_queue_item_index_text_view"
@@ -27,19 +29,33 @@
         android:layout_marginEnd="4dp"
         android:alpha="0"
         android:contentDescription="@null"
-        android:src="@drawable/ic_play_vector"
-        android:tint="@color/colorPrimary"
+        android:src="@drawable/ic_wave"
+        android:tint="@color/colorTextAccent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         tools:alpha="1" />
+
+    <ImageView
+        android:id="@+id/song_queue_item_art"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_avatar_round"
+        android:clipToOutline="true"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        tools:src="@drawable/meow_story_cover_night"
+        app:layout_constraintStart_toEndOf="@id/song_queue_item_index_text_view"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/song_queue_item_text_container"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         app:layout_constraintEnd_toStartOf="@id/song_queue_item_current_indicator"
-        app:layout_constraintStart_toEndOf="@id/song_queue_item_index_text_view"
+        android:layout_marginStart="10dp"
+        app:layout_constraintStart_toEndOf="@id/song_queue_item_art"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent">
 
@@ -49,6 +65,8 @@
             android:layout_height="wrap_content"
             android:textColor="@color/colorTextPrimary"
             android:textSize="16sp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"

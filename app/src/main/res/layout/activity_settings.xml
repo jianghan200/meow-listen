@@ -26,50 +26,88 @@
             app:titleTextColor="@color/colorTextPrimary" />
     </com.google.android.material.appbar.AppBarLayout>
 
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
         android:id="@+id/settings_locked_state"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="@dimen/space_8"
+        android:fillViewport="true"
         android:visibility="gone"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <ImageView
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_settings_lock"
-            android:tint="@color/iconColor" />
-
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_4"
             android:gravity="center"
-            android:text="@string/parental_locked_title"
-            android:textColor="@color/colorTextPrimary"
-            android:textSize="@dimen/text_section_title"
-            android:textStyle="bold" />
+            android:orientation="vertical"
+            android:padding="@dimen/space_8">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_2"
-            android:gravity="center"
-            android:text="@string/parental_locked_body"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="@dimen/text_body" />
+            <FrameLayout
+                android:id="@+id/lock_illustration"
+                android:layout_width="match_parent"
+                android:layout_height="200dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/bg_meow_card"
+                android:importantForAccessibility="noHideDescendants">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/locked_unlock_button"
-            style="@style/MeowButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_5"
-            android:text="@string/parental_locked_unlock" />
-    </LinearLayout>
+                <ImageView
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:foreground="@color/meow_story_scrim"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/meow_story_folder_dawn" />
+
+                <ImageView
+                    android:contentDescription="@null"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="@dimen/space_2"
+                    android:src="@drawable/meow_story_folder_cat" />
+
+                <ImageView
+                    android:contentDescription="@null"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginBottom="@dimen/space_5"
+                    android:background="@drawable/bg_avatar_round"
+                    android:backgroundTint="@color/honey"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_settings_lock"
+                    app:tint="@color/on_honey" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:gravity="center"
+                android:text="@string/parental_locked_title"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="@dimen/text_page_title"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:gravity="center"
+                android:text="@string/parental_locked_body"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="@dimen/text_body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/locked_unlock_button"
+                style="@style/MeowButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_5"
+                android:minWidth="216dp"
+                android:text="@string/parental_locked_unlock"
+                android:textColor="@android:color/white"
+                app:backgroundTint="@color/meow_story_button" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/settings_scroll_container"
@@ -145,10 +183,10 @@
                 </LinearLayout>
 
                 <ImageView
-                    android:layout_width="84dp"
-                    android:layout_height="84dp"
+                    android:layout_width="100dp"
+                    android:layout_height="100dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_meow_headphones" />
+                    android:src="@drawable/meow_story_folder_cat" />
             </LinearLayout>
 
             <!-- ==================== 我的曲库 ==================== -->
@@ -167,7 +205,7 @@
                 app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -206,7 +244,7 @@
                 app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -245,7 +283,7 @@
                 app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -292,7 +330,7 @@
                 app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -358,7 +396,7 @@
                 app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"

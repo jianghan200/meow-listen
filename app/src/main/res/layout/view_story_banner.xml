@@ -1,0 +1,27 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/secondary_banner_height"
+    android:layout_marginStart="@dimen/screen_gutter"
+    android:layout_marginEnd="@dimen/screen_gutter"
+    android:background="@drawable/bg_meow_card"
+    android:foreground="@color/meow_story_scrim"
+    android:importantForAccessibility="noHideDescendants">
+
+    <ImageView
+        android:contentDescription="@null"
+        android:id="@+id/landscape"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:src="@drawable/meow_story_folder_dawn" />
+
+    <ImageView
+        android:contentDescription="@null"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:layout_marginStart="24dp"
+        android:adjustViewBounds="true"
+        android:padding="4dp"
+        android:src="@drawable/meow_story_folder_cat" />
+</FrameLayout>

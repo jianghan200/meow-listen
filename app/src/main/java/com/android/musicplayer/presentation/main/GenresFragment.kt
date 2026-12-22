@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.main
 
+import com.android.musicplayer.presentation.bindStoryCover
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -70,13 +71,15 @@ class GenresFragment : BaseTabFragment() {
             RecyclerView.ViewHolder(binding.root) {
 
             fun bind(genre: Genre) {
-                binding.genreName.text = genre.name
+                binding.genreName.text = if (genre.name == "Unknown Genre") {
+                    itemView.context.getString(R.string.unknown_genre)
+                } else genre.name
                 binding.genreSubtitle.text = requireContext().getString(
                     R.string.songs_count,
                     genre.songCount
                 )
 
-                binding.genreIcon.setImageResource(R.drawable.ic_meow_cat)
+                binding.genreIcon.bindStoryCover(genre.name)
 
                 binding.root.setOnClickListener {
                     com.android.musicplayer.presentation.genre.GenreActivity.start(

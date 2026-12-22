@@ -9,8 +9,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.fragment.app.FragmentManager
-import coil.load
-import coil.request.CachePolicy
+import com.android.musicplayer.presentation.loadStoryCover
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Song
 import com.android.player.SongPlayerViewModel
@@ -65,7 +64,9 @@ class SongPlayerDetailBottomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        albumArtView = view.findViewById(R.id.detail_album_art)
+        albumArtView = view.findViewById<ImageView>(R.id.detail_album_art).apply {
+            clipToOutline = true
+        }
         titleTextView = view.findViewById(R.id.detail_title)
         artistTextView = view.findViewById(R.id.detail_artist)
         albumTextView = view.findViewById(R.id.detail_album_text)
@@ -91,15 +92,7 @@ class SongPlayerDetailBottomSheet : BottomSheetDialogFragment() {
         titleTextView?.text = song.title ?: ""
         artistTextView?.text = song.artist ?: ""
 
-        if (!song.albumArt.isNullOrEmpty()) {
-            albumArtView?.load(File(song.albumArt!!)) {
-                placeholder(R.drawable.ic_meow_moon)
-                CachePolicy.ENABLED
-                error(R.drawable.ic_meow_moon)
-            }
-        } else {
-            albumArtView?.setImageResource(R.drawable.ic_meow_moon)
-        }
+        albumArtView?.loadStoryCover(song)
 
         albumTextView?.text = song.album ?: "-"
         genreTextView?.text = song.genre ?: "-"

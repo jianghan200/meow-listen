@@ -1,5 +1,8 @@
 package com.android.musicplayer.presentation.songplayer
 
+import java.io.File
+import coil.load
+import com.android.musicplayer.presentation.bindStoryCover
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -63,7 +66,7 @@ class SongQueueAdapter(
             val isPlayed = currentIndex != -1 && position < currentIndex
 
             val titleColorRes = when {
-                isCurrent -> R.color.colorPrimary
+                isCurrent -> R.color.colorTextAccent
                 isPlayed -> R.color.song_player_queue_item_past_text
                 else -> R.color.colorTextPrimary
             }
@@ -80,10 +83,20 @@ class SongQueueAdapter(
                 R.color.colorTextSecondary
             }
 
+            val art = binding.songQueueItemArt
+            val fallback = art.bindStoryCover(listOfNotNull(song.album, song.artist, song.title).joinToString(" "))
+            val localArt = song.albumArt?.takeIf(String::isNotBlank)?.let(::File)
+            // A null model also cancels outstanding work for a recycled ImageView.
+            art.load(localArt) {
+                placeholder(fallback)
+                fallback(fallback)
+                error(fallback)
+            }
+
             binding.songQueueItemTitleTextView.text =
                 song.title ?: context.getString(R.string.unknown_song)
 
-            val subtitleParts = listOfNotNull(song.artist, song.album).filter { it.isNotBlank() }
+            val subtitleParts = listOfNotNull(song.artist, song.album).filter { it.isNotBlank() }.distinct()
             binding.songQueueItemSubtitleTextView.text = if (subtitleParts.isNotEmpty()) {
                 subtitleParts.joinToString(" • ")
             } else {
@@ -103,7 +116,7 @@ class SongQueueAdapter(
             )
             binding.songQueueItemCurrentIndicator.alpha = if (isCurrent) 1f else 0f
 
-            binding.root.alpha = if (isPlayed) 0.6f else 1f
+            binding.root.isSelected = isCurrent
 
             binding.root.setOnClickListener {
                 onSongClick(song)

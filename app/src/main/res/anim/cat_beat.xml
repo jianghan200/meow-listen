@@ -1,0 +1,8 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/fast_out_slow_in">
+    <rotate android:pivotX="50%" android:pivotY="90%"
+        android:fromDegrees="0" android:toDegrees="-6"
+        android:repeatMode="reverse" android:repeatCount="1" android:duration="200" />
+    <translate android:fromYDelta="0%" android:toYDelta="-5%"
+        android:repeatMode="reverse" android:repeatCount="1" android:duration="200" />
+</set>
