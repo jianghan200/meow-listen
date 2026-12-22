@@ -41,7 +41,7 @@
             android:paddingEnd="20dp"
             android:paddingBottom="20dp">
 
-        <com.android.musicplayer.presentation.StorybookStatCard
+        <com.android.musicplayer.presentation.StorybookCard
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_meow_story_stat_sky"
@@ -64,10 +64,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textColor="@color/colorTextSecondary"
+                android:textColor="@color/colorTextPrimary"
                 android:textSize="14sp"
                 tools:text="12 首歌 · 累计 1小时20分 · 24 次" />
-        </com.android.musicplayer.presentation.StorybookStatCard>
+        </com.android.musicplayer.presentation.StorybookCard>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/folder_song_stats_recycler_view"

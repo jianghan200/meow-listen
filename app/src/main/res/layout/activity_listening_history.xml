@@ -52,7 +52,7 @@
                 android:baselineAligned="false"
                 android:orientation="horizontal">
 
-                <com.android.musicplayer.presentation.StorybookStatCard
+                <com.android.musicplayer.presentation.StorybookCard
                     android:layout_width="0dp"
                     android:layout_height="96dp"
                     android:layout_marginEnd="8dp"
@@ -78,9 +78,9 @@
                         android:textSize="22sp"
                         android:textStyle="bold"
                         tools:text="3小时20分" />
-                </com.android.musicplayer.presentation.StorybookStatCard>
+                </com.android.musicplayer.presentation.StorybookCard>
 
-                <com.android.musicplayer.presentation.StorybookStatCard
+                <com.android.musicplayer.presentation.StorybookCard
                     android:layout_width="0dp"
                     android:layout_height="96dp"
                     android:layout_marginStart="8dp"
@@ -106,7 +106,7 @@
                         android:textSize="22sp"
                         android:textStyle="bold"
                         tools:text="35分钟" />
-                </com.android.musicplayer.presentation.StorybookStatCard>
+                </com.android.musicplayer.presentation.StorybookCard>
             </LinearLayout>
 
             <TextView

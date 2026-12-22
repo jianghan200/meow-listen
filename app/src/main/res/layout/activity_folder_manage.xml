@@ -38,6 +38,19 @@
             android:paddingStart="@dimen/screen_gutter"
             android:paddingEnd="@dimen/screen_gutter">
 
+        <ImageView
+            android:id="@+id/folders_banner"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/story_folder_banner_height"
+            android:layout_marginTop="@dimen/space_2"
+            android:layout_marginBottom="@dimen/space_2"
+            android:background="@drawable/bg_meow_card"
+            android:contentDescription="@null"
+            android:foreground="@color/meow_story_scrim"
+            android:scaleType="centerCrop"
+            android:src="@drawable/meow_story_garden"
+            android:visibility="gone" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -67,7 +80,7 @@
                     android:layout_width="120dp"
                     android:layout_height="120dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_meow_folder_cat" />
+                    android:src="@drawable/meow_story_folder_cat" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -91,7 +104,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_add_folder"
-            style="@style/MeowButton"
+            style="@style/MeowButton.Story"
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="@dimen/space_2"
@@ -99,8 +112,7 @@
             android:text="@string/folder_manage_add"
             app:icon="@drawable/ic_add_white_vector"
             app:iconGravity="textStart"
-            app:iconSize="18dp"
-            app:iconTint="@color/colorTextPrimary" />
+            app:iconSize="18dp" />
         </LinearLayout>
     </com.android.musicplayer.widget.MaxWidthFrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

@@ -51,7 +51,6 @@ class ParentReportActivity : AppCompatActivity() {
         binding.reportRecentList.adapter = recentAdapter
         binding.reportRecentList.itemAnimator = null
 
-        binding.reportEmpty.emptyStateIcon.setImageResource(R.drawable.ic_meow_headphones)
         binding.reportEmpty.emptyStateAction.isVisible = true
         binding.reportEmpty.emptyStateAction.setText(R.string.report_empty_action)
         binding.reportEmpty.emptyStateAction.setOnClickListener { goToLibrary() }

@@ -168,6 +168,7 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
 
         mRemoteViews = RemoteViews(getPackageName(), R.layout.player_notification_view)
         notificationBuilder?.setCustomContentView(mRemoteViews)
+            ?.setCustomBigContentView(mRemoteViews)
         // To make sure that the notification can be dismissed by the user when we are not playing.
         notificationBuilder?.setOngoing(true)
         mRemoteViews?.let { createRemoteViews(it) }
@@ -207,6 +208,11 @@ constructor(private val mService: SongPlayerService) : BroadcastReceiver() {
     }
 
     private fun createRemoteViews(remoteViews: RemoteViews) {
+        remoteViews.setOnClickPendingIntent(R.id.expanded_notification_play_image_view, mPlayIntent)
+        remoteViews.setOnClickPendingIntent(R.id.expanded_notification_pause_image_view, mPauseIntent)
+        remoteViews.setOnClickPendingIntent(R.id.expanded_notification_skip_back_image_view, mPreviousIntent)
+        remoteViews.setOnClickPendingIntent(R.id.expanded_notification_skip_next_image_view, mNextIntent)
+        remoteViews.setOnClickPendingIntent(R.id.expanded_notification_clear_image_view, mStopIntent)
         remoteViews.setViewVisibility(
             R.id.expanded_notification_skip_next_image_view,
             View.VISIBLE

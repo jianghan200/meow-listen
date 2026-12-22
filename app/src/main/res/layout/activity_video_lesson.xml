@@ -643,7 +643,7 @@
                     android:layout_width="112dp"
                     android:layout_height="112dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_meow_headphones" />
+                    android:src="@drawable/meow_story_folder_cat" />
 
                 <TextView
                     android:layout_width="match_parent"

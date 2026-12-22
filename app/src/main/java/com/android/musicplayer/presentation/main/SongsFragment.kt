@@ -1,6 +1,6 @@
 package com.android.musicplayer.presentation.main
 
-import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindStoryCover
 import android.content.ContentResolver
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -85,7 +85,7 @@ class SongsFragment : BaseTabFragment() {
                 binding.musicItemArtistTextView.text = song.artist.displayArtist(binding.root.context)
 
                 // 先显示占位符
-                val cover = binding.musicItemAvatarImageView.bindCover(song.title)
+                val cover = binding.musicItemAvatarImageView.bindStoryCover(song)
 
                 // 如果有已存在的封面，直接显示
                 if (!song.albumArt.isNullOrEmpty()) {

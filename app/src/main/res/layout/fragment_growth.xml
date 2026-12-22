@@ -30,8 +30,7 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/meow_story_garden"
-                app:tint="@color/meow_story_scrim"
-                app:tintMode="src_atop" />
+                android:foreground="@drawable/bg_meow_story_shade" />
 
             <LinearLayout
                 android:layout_width="wrap_content"

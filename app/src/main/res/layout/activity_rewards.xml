@@ -50,10 +50,11 @@
                     android:paddingEnd="@dimen/screen_gutter"
                     android:paddingBottom="@dimen/space_8">
 
-                    <LinearLayout
+                    <com.android.musicplayer.presentation.StorybookCard
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_video_hero"
+                        android:background="@drawable/bg_meow_story_sunrise"
+                        android:minHeight="@dimen/story_banner_min_height"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:padding="@dimen/space_5">
@@ -68,7 +69,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/rewards_stars"
-                                android:textColor="@color/colorTextSecondary"
+                                android:textColor="@color/colorTextPrimary"
                                 android:textSize="@dimen/text_body" />
 
                             <TextView
@@ -97,12 +98,11 @@
                                 tools:text="徽章 2" />
                         </LinearLayout>
 
-                        <ImageView
-                            android:layout_width="100dp"
-                            android:layout_height="100dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_meow_cat" />
-                    </LinearLayout>
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="0.72" />
+                    </com.android.musicplayer.presentation.StorybookCard>
 
                     <TextView
                         android:layout_width="wrap_content"

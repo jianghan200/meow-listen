@@ -98,14 +98,12 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/locked_unlock_button"
-                style="@style/MeowButton"
+                style="@style/MeowButton.Story"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_5"
                 android:minWidth="216dp"
-                android:text="@string/parental_locked_unlock"
-                android:textColor="@android:color/white"
-                app:backgroundTint="@color/meow_story_button" />
+                android:text="@string/parental_locked_unlock" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
@@ -130,12 +128,13 @@
                 android:paddingBottom="@dimen/space_8">
 
             <!-- ==================== 状态卡 ==================== -->
-            <LinearLayout
+            <com.android.musicplayer.presentation.StorybookCard
                 android:id="@+id/status_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_3"
-                android:background="@drawable/bg_settings_hero"
+                android:background="@drawable/bg_meow_story_sunrise"
+                android:minHeight="@dimen/story_banner_min_height"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="@dimen/space_5">
@@ -160,7 +159,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_1"
-                        android:textColor="@color/colorTextSecondary"
+                        android:textColor="@color/colorTextPrimary"
                         android:textSize="@dimen/text_body"
                         tools:text="曲库 312 首 · 3 个文件夹" />
 
@@ -169,13 +168,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:textColor="@color/colorTextSecondary"
+                        android:textColor="@color/colorTextPrimary"
                         android:textSize="@dimen/text_caption"
                         tools:text="上次同步：今天 08:12" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/status_grant"
-                        style="@style/MeowButton"
+                        style="@style/MeowButton.Story"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_3"
@@ -187,12 +186,11 @@
                         tools:visibility="visible" />
                 </LinearLayout>
 
-                <ImageView
-                    android:layout_width="100dp"
-                    android:layout_height="100dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/meow_story_folder_cat" />
-            </LinearLayout>
+                <Space
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="0.72" />
+            </com.android.musicplayer.presentation.StorybookCard>
 
             <!-- ==================== 我的曲库 ==================== -->
             <TextView

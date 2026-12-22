@@ -28,8 +28,8 @@
             android:clipToOutline="true"
             android:background="@drawable/bg_avatar_round"
             android:contentDescription="@null"
-            android:padding="5dp"
-            android:src="@drawable/ic_meow_folder_cat"
+            android:scaleType="centerCrop"
+            android:src="@drawable/meow_story_cover_dawn"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />

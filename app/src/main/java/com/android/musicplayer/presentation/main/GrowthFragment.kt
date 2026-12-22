@@ -1,6 +1,6 @@
 package com.android.musicplayer.presentation.main
 
-import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindStoryCover
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -213,7 +213,7 @@ class GrowthFragment : Fragment() {
         ) : RecyclerView.ViewHolder(binding.root) {
 
             fun bind(item: FolderListeningStat) {
-                binding.folderStatIcon.bindCover(item.folderName, folder = true)
+                binding.folderStatIcon.bindStoryCover(item.folderName)
                 binding.folderStatName.text = item.folderName
                     ?: itemView.context.getString(R.string.home_folder_placeholder)
                 binding.folderStatCount.text = itemView.context.getString(

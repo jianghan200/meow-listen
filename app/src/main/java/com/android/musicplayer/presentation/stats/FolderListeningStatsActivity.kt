@@ -1,6 +1,6 @@
 package com.android.musicplayer.presentation.stats
 
-import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindStoryCover
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -120,7 +120,7 @@ class FolderListeningStatsActivity : AppCompatActivity() {
 
         class ViewHolder(private val binding: ItemSongListeningStatBinding) : RecyclerView.ViewHolder(binding.root) {
             fun bind(item: SongListeningStat) {
-                binding.songStatIcon.bindCover(item.title)
+                binding.songStatIcon.bindStoryCover(item.folderName ?: item.title)
                 binding.songStatTitle.text = item.title ?: itemView.context.getString(R.string.unknown_song)
                 binding.songStatSubtitle.text = itemView.context.getString(R.string.folder_listening_song_count, item.playCount)
                 binding.songStatTime.text = ListeningTimeFormatter.format(item.listenedMillis)

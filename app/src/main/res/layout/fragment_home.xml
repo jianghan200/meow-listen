@@ -30,8 +30,6 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/meow_story_sunrise"
-                app:tint="@color/meow_story_scrim"
-                app:tintMode="src_atop"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -104,19 +102,16 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/home_hero_play"
-                    style="@style/MeowButton"
+                    style="@style/MeowButton.Story"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_3"
                     android:text="@string/home_hero_cta_shuffle"
-                    android:textColor="@color/text_on_media"
                     android:paddingStart="14dp"
                     android:paddingEnd="18dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:stateListAnimator="@animator/meow_press"
-                    app:backgroundTint="@color/meow_story_button"
-                    app:iconTint="@android:color/white"
                     app:icon="@drawable/baseline_play_arrow_24"
                     app:iconGravity="textStart"
                     app:iconSize="24dp"
@@ -242,7 +237,7 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <com.android.musicplayer.presentation.StorybookStatCard
+            <com.android.musicplayer.presentation.StorybookCard
                 android:id="@+id/home_total_listening_card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -250,7 +245,6 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_meow_story_stat_sky"
-                    android:clipToOutline="true"
                 android:stateListAnimator="@animator/meow_press"
                 android:clickable="true"
                 android:focusable="true"
@@ -298,9 +292,9 @@
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_right"
                     app:tint="@color/colorTextSecondary" />
-            </com.android.musicplayer.presentation.StorybookStatCard>
+            </com.android.musicplayer.presentation.StorybookCard>
 
-            <com.android.musicplayer.presentation.StorybookStatCard
+            <com.android.musicplayer.presentation.StorybookCard
                 android:id="@+id/home_top_folder_card"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -308,7 +302,6 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_meow_story_stat_garden"
-                    android:clipToOutline="true"
                 android:stateListAnimator="@animator/meow_press"
                 android:clickable="true"
                 android:focusable="true"
@@ -357,7 +350,7 @@
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_right"
                     app:tint="@color/colorTextSecondary" />
-            </com.android.musicplayer.presentation.StorybookStatCard>
+            </com.android.musicplayer.presentation.StorybookCard>
         </LinearLayout>
 
         <!-- Most Listened section -->

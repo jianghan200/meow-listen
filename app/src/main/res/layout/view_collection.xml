@@ -19,15 +19,12 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/play_all"
-        style="@style/MeowButton"
+        style="@style/MeowButton.Story"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/play_collection"
         android:stateListAnimator="@animator/meow_press"
         app:icon="@drawable/baseline_play_arrow_24"
-        android:textColor="@android:color/white"
-        app:backgroundTint="@color/meow_story_button"
-        app:iconTint="@android:color/white"
         app:iconGravity="textStart"
         app:iconPadding="4dp" />
 </LinearLayout>

@@ -1,5 +1,6 @@
 package com.android.musicplayer.presentation.settings
 
+import com.android.musicplayer.presentation.bindStoryCover
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
@@ -103,6 +104,7 @@ class FolderManageActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
+        binding.foldersBanner.clipToOutline = true
         binding.foldersList.layoutManager = LinearLayoutManager(this)
         binding.foldersList.adapter = adapter
         binding.btnAddFolder.setOnClickListener { openFolderPicker() }
@@ -132,6 +134,7 @@ class FolderManageActivity : AppCompatActivity() {
             val isEmpty = folders.isEmpty()
             binding.emptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
             binding.foldersList.visibility = if (isEmpty) View.GONE else View.VISIBLE
+            binding.foldersBanner.visibility = binding.foldersList.visibility
         }
     }
 
@@ -459,6 +462,7 @@ class FolderManageActivity : AppCompatActivity() {
 
             fun bind(folder: MusicFolder) {
                 itemBinding.folderName.text = folder.name
+                itemBinding.folderIcon.bindStoryCover(folder.name)
                 itemBinding.folderPath.text = folder.path
                 itemBinding.folderSongCount.text =
                     getString(R.string.folder_manage_song_count, folder.songCount)

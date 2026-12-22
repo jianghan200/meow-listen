@@ -38,7 +38,7 @@
         android:layout_margin="@dimen/fab_margin"
         android:contentDescription="@string/playlist_add_songs_title"
         app:backgroundTint="@color/meow_story_button"
-        app:tint="@android:color/white"
+        app:tint="@color/meow_story_on_button"
         app:srcCompat="@drawable/ic_add_white_vector" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

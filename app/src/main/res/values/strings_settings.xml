@@ -67,9 +67,9 @@
     <string name="settings_delete">删除</string>
 
     <string name="settings_about">关于猫听听</string>
-    <string name="settings_about_summary">无广告、无信息流，完全离线</string>
+    <string name="settings_about_summary">本地播放、网盘与动画学习</string>
     <string name="settings_about_version">版本 %1$s</string>
-    <string name="settings_about_message">猫听听是给小朋友的本地音频学习播放器。\n\n· 完全离线，播放手机里的音频\n· 没有广告、没有信息流、没有社交\n· 按文件夹记录学习时长\n\n文件全部留在你自己的手机上。</string>
+    <string name="settings_about_message">猫听听陪小朋友听儿歌、听故事、看动画学英语。\n\n· 手机里的音乐可以离线播放\n· 连接百度网盘后，可以在线播放或下载音频\n· 在成长页查看收听时长，在学习报告里查看动画学习记录</string>
     <string name="settings_about_close">知道了</string>
 
     <string name="settings_theme_summary">选择浅色、深色或跟随系统</string>

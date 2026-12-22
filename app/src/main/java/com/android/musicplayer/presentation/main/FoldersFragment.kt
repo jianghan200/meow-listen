@@ -1,6 +1,6 @@
 package com.android.musicplayer.presentation.main
 
-import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindStoryCover
 import com.android.musicplayer.presentation.bindFolderIllustration
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -118,7 +118,7 @@ class FoldersFragment : BaseTabFragment() {
                 binding.folderPath.text = itemView.context.getString(R.string.songs_count, folder.songCount)
 
                 // Load folder cover art (like album) - get first song in folder
-                val cover = binding.folderIcon.bindCover(folder.name, folder = true)
+                val cover = binding.folderIcon.bindStoryCover(folder.name)
 
                 // Try to load cover art from first song in folder
                 val mainActivity = activity as? MainActivity

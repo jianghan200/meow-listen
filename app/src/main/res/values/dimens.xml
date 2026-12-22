@@ -104,4 +104,6 @@
     <dimen name="video_lesson_thumb_height">76dp</dimen>
     <dimen name="video_lesson_thumb_radius">16dp</dimen>
     <dimen name="secondary_banner_height">0dp</dimen>
+    <dimen name="story_folder_banner_height">0dp</dimen>
+    <dimen name="story_banner_min_height">152dp</dimen>
 </resources>

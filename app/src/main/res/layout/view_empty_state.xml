@@ -20,7 +20,7 @@
         android:layout_height="@dimen/empty_state_icon_size"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
-        android:src="@drawable/meow_song_placeholder" />
+        android:src="@drawable/meow_story_folder_cat" />
 
     <TextView
         android:id="@+id/empty_state_title"
@@ -39,6 +39,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_2"
         android:gravity="center"
+        android:breakStrategy="balanced"
         android:lineSpacingExtra="2dp"
         android:textColor="@color/colorTextSecondary"
         android:textSize="@dimen/text_body"

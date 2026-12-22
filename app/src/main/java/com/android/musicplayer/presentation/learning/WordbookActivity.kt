@@ -45,7 +45,6 @@ class WordbookActivity : AppCompatActivity() {
         binding.wordbookList.adapter = adapter
         binding.wordbookList.itemAnimator = null
 
-        binding.wordbookEmpty.emptyStateIcon.setImageResource(R.drawable.ic_meow_headphones)
         binding.wordbookEmpty.emptyStateTitle.setText(R.string.wordbook_empty_title)
         binding.wordbookEmpty.emptyStateDesc.setText(R.string.wordbook_empty_desc)
         binding.wordbookEmpty.emptyStateAction.isVisible = true

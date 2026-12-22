@@ -45,10 +45,11 @@
                 android:paddingEnd="@dimen/screen_gutter"
                 android:paddingBottom="@dimen/space_8">
 
-                <LinearLayout
+                <com.android.musicplayer.presentation.StorybookCard
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_video_hero"
+                    android:background="@drawable/bg_meow_story_garden"
+                    android:minHeight="@dimen/story_banner_min_height"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:padding="@dimen/space_5">
@@ -72,7 +73,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_1"
                             android:text="@string/wordbook_subtitle"
-                            android:textColor="@color/colorTextSecondary"
+                            android:breakStrategy="balanced"
+                            android:textColor="@color/colorTextPrimary"
                             android:textSize="@dimen/text_body" />
 
                         <TextView
@@ -92,19 +94,18 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/wordbook_review_button"
-                            style="@style/MeowButton"
+                            style="@style/MeowButton.Story"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_3"
                             android:text="@string/wordbook_review" />
                     </LinearLayout>
 
-                    <ImageView
-                        android:layout_width="96dp"
-                        android:layout_height="96dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_meow_cat" />
-                </LinearLayout>
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="0.72" />
+                </com.android.musicplayer.presentation.StorybookCard>
 
                 <TextView
                     android:id="@+id/wordbook_count"

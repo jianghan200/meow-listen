@@ -1,11 +1,15 @@
 <resources>
     <color name="meow_story_scrim">#00000000</color>
+    <color name="meow_story_on_button">@color/text_on_media</color>
     <color name="meow_story_button">#B64119</color>
     <color name="meow_story_navy_top">#182D53</color>
     <color name="meow_story_navy_middle">#1C3767</color>
     <color name="meow_story_navy_bottom">#112246</color>
-    <color name="meow_stat_scrim_top">#10FFF4E0</color>
-    <color name="meow_stat_scrim_center">#C9FFF7E8</color>
-    <color name="meow_stat_scrim_bottom">#00FFF4E0</color>
+    <color name="meow_stat_scrim_top">#FAFFF6E8</color>
+    <color name="meow_stat_scrim_center">#D9FFF6E8</color>
+    <color name="meow_stat_scrim_bottom">#10FFF4E0</color>
     <color name="meow_nav_selection">#FFE6C4</color>
+    <color name="meow_banner_start">#40FFF9EA</color>
+    <color name="meow_banner_middle">#30FFF9EA</color>
+    <color name="meow_banner_end">#00FFF9EA</color>
 </resources>

@@ -80,6 +80,7 @@ class VideoImportActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVideoImportBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.videoImportArt.clipToOutline = true
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.videoImportAppBar) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.statusBars())

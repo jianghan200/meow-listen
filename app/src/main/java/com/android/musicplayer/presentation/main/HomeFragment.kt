@@ -1,6 +1,6 @@
 package com.android.musicplayer.presentation.main
 
-import com.android.musicplayer.presentation.bindCover
+import com.android.musicplayer.presentation.bindStoryCover
 import android.content.ContentResolver
 import android.content.Intent
 import android.os.Bundle
@@ -360,7 +360,7 @@ class HomeFragment : Fragment() {
                 itemBinding.musicItemNameTextView.text = song.title ?: ""
                 itemBinding.musicItemArtistTextView.text = song.artist.displayArtist(itemView.context)
 
-                val cover = itemBinding.musicItemAvatarImageView.bindCover(song.title)
+                val cover = itemBinding.musicItemAvatarImageView.bindStoryCover(song)
 
                 if (!song.albumArt.isNullOrEmpty()) {
                     val nonNullAlbumArt: String = song.albumArt ?: ""

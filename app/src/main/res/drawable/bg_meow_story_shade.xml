@@ -1,0 +1,6 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="0"
+        android:startColor="@color/meow_banner_start"
+        android:centerColor="@color/meow_banner_middle"
+        android:endColor="@color/meow_banner_end" />
+</shape>

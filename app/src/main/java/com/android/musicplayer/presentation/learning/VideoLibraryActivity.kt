@@ -100,7 +100,6 @@ class VideoLibraryActivity : AppCompatActivity() {
         binding.videoLibraryList.adapter = adapter
         binding.videoLibraryList.itemAnimator = null
 
-        binding.videoLibraryEmpty.emptyStateIcon.setImageResource(R.drawable.ic_meow_headphones)
         binding.videoLibraryEmpty.emptyStateTitle.setText(R.string.video_library_empty_title)
         binding.videoLibraryEmpty.emptyStateDesc.setText(R.string.video_library_empty_desc)
         binding.videoLibraryEmpty.emptyStateAction.isVisible = true

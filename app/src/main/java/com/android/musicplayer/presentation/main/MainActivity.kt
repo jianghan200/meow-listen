@@ -400,11 +400,11 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             if (!avatarUrl.isNullOrBlank()) {
                 binding.toolbarAccountAvatar.load(avatarUrl) {
                     crossfade(true)
-                    placeholder(R.drawable.ic_meow_cat)
-                    error(R.drawable.ic_meow_cat)
+                    placeholder(R.drawable.meow_story_folder_cat)
+                    error(R.drawable.meow_story_folder_cat)
                 }
             } else {
-                binding.toolbarAccountAvatar.setImageResource(R.drawable.ic_meow_cat)
+                binding.toolbarAccountAvatar.setImageResource(R.drawable.meow_story_folder_cat)
             }
         }
     }

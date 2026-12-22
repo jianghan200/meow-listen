@@ -21,7 +21,6 @@
         android:scaleType="centerCrop"
         android:clipToOutline="true"
         android:background="@drawable/bg_avatar_round"
-        android:padding="4dp"
         android:src="@drawable/ic_meow_cat"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"

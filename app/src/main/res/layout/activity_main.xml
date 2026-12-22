@@ -70,7 +70,7 @@
                             android:contentDescription="@null"
                             android:padding="2dp"
                             android:scaleType="fitCenter"
-                            android:src="@drawable/meow_home_hero" />
+                            android:src="@drawable/meow_story_folder_cat" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -113,7 +113,7 @@
                                     android:contentDescription="@string/cloud_account_avatar_desc"
                                     android:padding="2dp"
                                     android:scaleType="centerCrop"
-                                    android:src="@drawable/ic_meow_cat" />
+                                    android:src="@drawable/meow_story_folder_cat" />
 
                                 <TextView
                                     android:id="@+id/toolbar_account_name"
@@ -177,9 +177,9 @@
                     android:layout_margin="@dimen/fab_margin"
                     android:visibility="gone"
                     android:contentDescription="@string/main_add_folder"
-                    app:backgroundTint="@color/colorPrimary"
+                    app:backgroundTint="@color/meow_story_button"
                     app:srcCompat="@drawable/ic_add_white_vector"
-                    app:tint="@color/on_honey" />
+                    app:tint="@color/meow_story_on_button" />
             </FrameLayout>
 
             <FrameLayout

@@ -1,3 +1,4 @@
 <resources>
     <dimen name="secondary_banner_height">108dp</dimen>
+    <dimen name="story_folder_banner_height">152dp</dimen>
 </resources>

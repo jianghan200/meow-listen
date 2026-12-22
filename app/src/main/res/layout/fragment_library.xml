@@ -36,6 +36,7 @@
 
     <LinearLayout
         android:id="@+id/library_playlists_header"
+        android:layout_marginTop="@dimen/space_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/screen_gutter"
@@ -71,12 +72,11 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/create_playlist"
-            style="@style/MeowButton"
+            style="@style/MeowButton.Story"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="wrap_content"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minHeight="40dp"
             android:paddingStart="@dimen/space_3"
             android:paddingEnd="@dimen/space_4"
             android:text="@string/main_create_playlist"

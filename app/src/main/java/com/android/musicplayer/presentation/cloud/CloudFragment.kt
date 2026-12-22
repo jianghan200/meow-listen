@@ -355,6 +355,7 @@ class CloudFragment : Fragment() {
 
     private fun setupLogin() {
         val login = binding.cloudBrowse.loginState
+        login.loginHeroImage.clipToOutline = true
         login.loginConnectButton.setOnClickListener { viewModel.startLogin() }
         login.loginRetryButton.setOnClickListener { viewModel.retryAuthorization() }
         login.loginReopenButton.setOnClickListener { viewModel.reopenAuthorization() }

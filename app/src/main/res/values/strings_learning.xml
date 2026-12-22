@@ -10,7 +10,7 @@
     <string name="video_home_entry_badge">新</string>
     <string name="video_library_title">看动画</string>
     <string name="video_library_hero_title">看动画学英语</string>
-    <string name="video_library_hero_subtitle">把喜欢的动画，变成每天的英语课</string>
+    <string name="video_library_hero_subtitle">每天看一集，跟着说英语</string>
     <string name="video_library_import">导入动画</string>
     <string name="video_library_my_lessons">我的动画</string>
     <string name="video_library_empty_title">还没有动画</string>
@@ -280,13 +280,13 @@
 
     <!-- ==================== 生词本 ==================== -->
     <string name="wordbook_title">生词本</string>
-    <string name="wordbook_subtitle">点过的词都会在这里等你复习</string>
+    <string name="wordbook_subtitle">来复习看动画时学过的词吧</string>
     <string name="wordbook_due_chip">今日待复习 %1$d</string>
     <string name="wordbook_review">开始复习</string>
     <string name="wordbook_all">全部</string>
     <string name="wordbook_due_only">待复习</string>
     <string name="wordbook_empty_title">生词本还是空的</string>
-    <string name="wordbook_empty_desc">看动画时点一点不认识的单词，就能把它收进生词本。</string>
+    <string name="wordbook_empty_desc">看动画时，点一下生词就能收藏。</string>
     <string name="wordbook_empty_action">去看动画</string>
     <string name="wordbook_no_due_title">今天没有要复习的词</string>
     <string name="wordbook_no_due_desc">可以看看全部单词，或者去看新动画。</string>
@@ -441,7 +441,7 @@
     <string name="rewards_game_linked">已绑定游戏玩家：%1$s</string>
     <string name="rewards_game_not_linked">还没有绑定游戏账号</string>
     <string name="rewards_game_webhook_hint">在网页游戏中输入这个绑定码即可完成绑定。</string>
-    <string name="rewards_game_backend_hint">游戏平台需要接入学习后端的奖励接口，具体说明见开发文档。</string>
+    <string name="rewards_game_backend_hint">只有支持学习奖励的游戏才能使用星星。</string>
     <string name="rewards_need_login">登录后才能绑定游戏账号</string>
     <string name="rewards_need_login_action">去登录</string>
     <string name="rewards_latest">最近的奖励</string>
