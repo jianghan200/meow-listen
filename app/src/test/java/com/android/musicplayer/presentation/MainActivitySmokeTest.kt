@@ -5,6 +5,7 @@ import android.os.Looper
 import android.widget.TextView
 import android.view.View
 import androidx.viewpager2.widget.ViewPager2
+import com.android.musicplayer.BuildConfig
 import com.android.musicplayer.MainApplication
 import com.android.musicplayer.R
 import com.android.musicplayer.presentation.cloud.CloudFragment
@@ -69,13 +70,19 @@ class MainActivitySmokeTest {
         )
         assertNotNull(activity.findViewById<View>(R.id.cloud_mode_tabs))
 
-        // 未部署后端（BuildConfig 为空）时必须展示“服务未配置”，而不是崩溃或空白。
+        // 按构建时是否配置了后端地址断言对应空态；测试不依赖本机是否传了 -P 参数。
+        val configured = BuildConfig.BAIDU_BACKEND_BASE_URL.isNotBlank()
         val loginTitle = activity.findViewById<TextView>(R.id.login_title)
         assertEquals(
-            activity.getString(R.string.cloud_login_unconfigured_title),
+            activity.getString(
+                if (configured) R.string.cloud_login_title else R.string.cloud_login_unconfigured_title
+            ),
             loginTitle.text.toString()
         )
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.login_connect_button).visibility)
+        assertEquals(
+            if (configured) View.VISIBLE else View.GONE,
+            activity.findViewById<View>(R.id.login_connect_button).visibility
+        )
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.cloud_browse).visibility)
 
         val cloudFragment = fragments.filterIsInstance<CloudFragment>().first()

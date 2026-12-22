@@ -9,6 +9,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
@@ -27,9 +30,10 @@ import com.android.musicplayer.utils.PlaylistPickerHelper
 import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.utils.NaturalNameComparator
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import com.android.musicplayer.learning.account.LearningSyncManager
+import com.android.musicplayer.learning.domain.LessonRepository
+import com.android.musicplayer.learning.model.LessonSummary
+import com.android.musicplayer.presentation.learning.VideoLibraryActivity
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -42,6 +46,8 @@ class HomeFragment : Fragment() {
     private var favoriteFoldersAdapter: HomeFavoriteFoldersAdapter? = null
     private val playlistRepository: PlaylistRepository by inject()
     private val folderProfileRepository: FolderProfileRepository by inject()
+    private val lessonRepository: LessonRepository by inject()
+    private val syncManager: LearningSyncManager by inject()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -109,6 +115,15 @@ class HomeFragment : Fragment() {
 
         binding?.homeTopFolderCard?.setOnClickListener { openTopFolder() }
 
+        binding?.homeVideoLearningCard?.setOnClickListener {
+            startActivity(Intent(requireContext(), VideoLibraryActivity::class.java))
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                lessonRepository.observeSummaries().collect { updateVideoLearningCard(it) }
+            }
+        }
+
         binding?.homeMostListenedMore?.setOnClickListener {
             startActivity(Intent(requireContext(), ListeningHistoryActivity::class.java))
         }
@@ -131,6 +146,7 @@ class HomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         loadData()
+        syncManager.requestSync()
     }
 
     fun updateMostListened(songs: List<Song>) {
@@ -151,6 +167,29 @@ class HomeFragment : Fragment() {
         binding?.homeLevelChip?.text = getString(R.string.home_growth_level, level)
         binding?.homeTotalTime?.text = ListeningTimeFormatter.format(totalMillis)
         binding?.homeTopFolder?.text = topFolderName ?: getString(R.string.pick_home_folder)
+    }
+
+    private fun updateVideoLearningCard(lessons: List<LessonSummary>) {
+        val b = binding ?: return
+        if (lessons.isEmpty()) {
+            b.homeVideoLearningSubtitle.setText(R.string.video_home_entry_subtitle_default)
+            b.homeVideoLearningBadge.isVisible = true
+            return
+        }
+        b.homeVideoLearningBadge.isVisible = false
+        val inProgress = lessons
+            .filter { it.lastOpenedAt != null && !it.completed }
+            .maxByOrNull { it.lastOpenedAt ?: 0L }
+        if (inProgress != null) {
+            b.homeVideoLearningSubtitle.text =
+                getString(R.string.video_home_entry_subtitle_continue, inProgress.title)
+        } else {
+            b.homeVideoLearningSubtitle.text = getString(
+                R.string.video_home_entry_subtitle_progress,
+                lessons.count { it.completed },
+                lessons.size
+            )
+        }
     }
 
     private fun loadData() {

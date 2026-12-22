@@ -358,3 +358,30 @@ player/DataSource 适配        CloudPlaybackDataSourceFactory → PlaybackEnvir
 - 后台下载必须有可见的前台通知，系统拒绝前台服务时任务转为明确可重试失败；
 - 纯 JVM 测试覆盖可脱离 Android 的账号、仓库、下载与网络逻辑；Robolectric 覆盖
   Koin 启动、主界面与前端跳转。
+
+
+## 视频学习（看动画学英语）
+
+- 代码边界：`learning.model/domain/data/account/media` 与 `presentation.learning`，播放器
+  新增 `player` 模块的 `VideoLessonPlayer`（Media3 ExoPlayer，独立于歌曲队列与前台服务）。
+- 用户数据：独立 Room 库 `VideoLearningApp.db`（version 2，含 1→2 迁移），表前缀
+  `learning_`，与 `AppDatabase` 的歌曲/歌单/统计/文件夹完全隔离；升级视频学习表结构时需单独迁移。
+- 资产：`assets/lexicon/kid_lexicon.tsv` 由 `tools/build_lexicon.py` 从 ECDICT 生成，
+  许可见 `assets/lexicon/ECDICT_LICENSE.txt`。
+- 账号与后端：`learning.account.LearningApiClient` 调用现有 Worker 的
+  `/v1/learning/*`；`LearningAccountRepository` 用现有 `SecureSecretStore` 保存会话 token；
+  `LearningSyncManager` 负责生词/奖励快照同步与奖励事件派发；`LearningAiRepository` 统一
+  做会员/同意前置检查和音频轨提取，服务端仍强制会员校验。
+- 存储位置：缩略图 `files/learning_thumbs/`，生词画面/原句音频 `files/learning_word_context/`，
+  跟读录音 `files/recordings/`，AI 临时音频 `cacheDir/ai_audio_*.m4a`（用完即删并在启动时清理）。
+- 导航：首页卡片 → `VideoLibraryActivity`；导入 → `VideoImportActivity`（可跳转
+  `CloudVideoPickerActivity` 选择网盘视频/字幕）；学习页 `VideoLessonActivity` →
+  `VideoQuizActivity`；UI 与状态由 `presentation.learning` 下的 ViewModel 持有，配置变更
+  后保留。
+- 百度网盘视频：`CloudMusicRepositoryImpl.listFiles/readFileBytes` 复用网盘授权范围和
+  token 刷新；课程保存 `sourceType=BAIDU`、`remoteFsId`、`remotePath` 与
+  `baidu://track/<fsId>?path=...`，播放复用 `CloudPlaybackDataSourceFactory`（`VideoLessonPlayer`
+  已通过 `PlaybackEnvironment` 使用同一 DataSource），字幕通过同一授权范围读取（≤2MB）。
+  视频文件不复制，也不上传学习后端；网盘视频 AI 字幕尚未支持。
+- 后端契约：[`LEARNING_BACKEND_API.md`](LEARNING_BACKEND_API.md)；实现与验证状态：
+  [`VIDEO_LEARNING.md`](VIDEO_LEARNING.md)。

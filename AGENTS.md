@@ -2,8 +2,10 @@
 
 ## 开发与验证
 
-- 使用 JDK 17 和项目自带的 Gradle Wrapper。
-- 构建：`./gradlew assembleDebug`
+- 使用 JDK 17 和项目自带的 Gradle Wrapper（如 `JAVA_HOME=/Users/Han/Library/Java/JavaVirtualMachines/corretto-17.0.13/Contents/Home`）。
+- 构建 debug 包固定带上百度后端地址：
+  `./gradlew -Pmeow.baiduApiBaseUrl="https://bazi.vencloud.cn/meow-baidu" assembleDebug`
+  （不要省略，否则 `BuildConfig.BAIDU_BACKEND_BASE_URL` 为空，App 会把网盘/账号显示为「服务未配置」并看起来像掉登录；本地授权文件其实没有被清除。）
 - 单元测试：`./gradlew test`
 - 设备测试：`./gradlew connectedAndroidTest`
 

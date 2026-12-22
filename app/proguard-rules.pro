@@ -75,3 +75,13 @@
 # The app targets API 23+ but still references some deprecated/optional classes.
 -dontwarn android.support.**
 -dontwarn androidx.**
+
+
+# ---------------------------------------------------------------------------
+# Video learning account / sync / AI wire models (Gson)
+# ---------------------------------------------------------------------------
+-keep class com.android.musicplayer.learning.account.** { *; }
+-keep class com.android.musicplayer.learning.model.WordbookItem { *; }
+-keep class com.android.musicplayer.learning.model.RewardItem { *; }
+-keep class com.android.musicplayer.learning.model.SubtitleCue { *; }
+-keep class com.android.musicplayer.learning.model.WordLearningState { *; }

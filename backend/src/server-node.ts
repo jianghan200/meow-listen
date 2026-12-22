@@ -1,63 +1,21 @@
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createApp } from './app';
 import type { Env } from './env';
+import { createD1Shim } from './node-d1';
 
-type SqlValue = string | number | null;
-
-/**
- * Minimal D1Database-compatible shim backed by Node's built-in SQLite.
- * Implements only the methods used by D1SessionStore.
- */
-function createD1Shim(db: DatabaseSync): D1Database {
-  return {
-    prepare(query: string) {
-      let params: SqlValue[] = [];
-      const statement = {
-        bind(...values: SqlValue[]) {
-          params = values;
-          return statement;
-        },
-        async first<T = unknown>(columnName?: string): Promise<T | null> {
-          const row = db.prepare(query).get(...params) as
-            | Record<string, unknown>
-            | undefined;
-          if (row === undefined) {
-            return null;
-          }
-          if (columnName !== undefined) {
-            return (row[columnName] ?? null) as T | null;
-          }
-          return { ...row } as T;
-        },
-        async run(): Promise<D1Result> {
-          const result = db.prepare(query).run(...params);
-          return {
-            success: true,
-            meta: { changes: Number(result.changes) },
-          } as unknown as D1Result;
-        },
-      };
-      return statement;
-    },
-  } as unknown as D1Database;
-}
-
-function requireEnv(name: string): string {
+function optionalEnv(name: string): string | undefined {
   const value = process.env[name];
-  if (value === undefined || value.length === 0) {
-    throw new Error(`Missing environment variable: ${name}`);
-  }
-  return value;
+  return value === undefined || value.length === 0 ? undefined : value;
 }
 
-const sqlitePath =
-  process.env.SQLITE_PATH ?? '/root/meow-listen-broker/data/sessions.sqlite';
-const migrationPath =
-  process.env.MIGRATION_SQL ??
-  '/root/meow-listen-broker/migrations/0001_init.sql';
+const sqlitePath = process.env.SQLITE_PATH ?? './data/sessions.sqlite';
+const migrationsDir =
+  process.env.MIGRATIONS_DIR ??
+  fileURLToPath(new URL('../migrations', import.meta.url));
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.PORT ?? '8787');
 
@@ -65,16 +23,41 @@ mkdirSync(dirname(sqlitePath), { recursive: true });
 const sqlite = new DatabaseSync(sqlitePath);
 sqlite.exec('PRAGMA journal_mode = WAL;');
 sqlite.exec('PRAGMA busy_timeout = 5000;');
-sqlite.exec(readFileSync(migrationPath, 'utf8'));
 
+// Apply every migration in filename order, so 0001_init.sql and
+// 0002_learning.sql are both present for the Baidu and learning routes.
+const migrationFiles = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith('.sql'))
+  .sort();
+if (migrationFiles.length === 0) {
+  throw new Error(`No migrations found in ${migrationsDir}`);
+}
+for (const migrationFile of migrationFiles) {
+  sqlite.exec(readFileSync(join(migrationsDir, migrationFile), 'utf8'));
+}
+
+// Baidu variables are optional here: when absent, the Baidu routes fail closed
+// with 503 server_misconfigured while the learning routes keep working.
 const env: Env = {
   DB: createD1Shim(sqlite),
-  BAIDU_CLIENT_ID: requireEnv('BAIDU_CLIENT_ID'),
-  BAIDU_CLIENT_SECRET: requireEnv('BAIDU_CLIENT_SECRET'),
-  BAIDU_REDIRECT_URI: requireEnv('BAIDU_REDIRECT_URI'),
-  PUBLIC_BASE_URL: requireEnv('PUBLIC_BASE_URL'),
-  APP_RESULT_DEEPLINK: requireEnv('APP_RESULT_DEEPLINK'),
-  TOKEN_ENCRYPTION_KEY: requireEnv('TOKEN_ENCRYPTION_KEY'),
+  BAIDU_CLIENT_ID: optionalEnv('BAIDU_CLIENT_ID'),
+  BAIDU_CLIENT_SECRET: optionalEnv('BAIDU_CLIENT_SECRET'),
+  BAIDU_REDIRECT_URI: optionalEnv('BAIDU_REDIRECT_URI'),
+  PUBLIC_BASE_URL: optionalEnv('PUBLIC_BASE_URL'),
+  APP_RESULT_DEEPLINK: optionalEnv('APP_RESULT_DEEPLINK'),
+  TOKEN_ENCRYPTION_KEY: optionalEnv('TOKEN_ENCRYPTION_KEY'),
+  ADMIN_API_KEY: optionalEnv('ADMIN_API_KEY'),
+  ASR_API_BASE_URL: optionalEnv('ASR_API_BASE_URL'),
+  ASR_API_KEY: optionalEnv('ASR_API_KEY'),
+  ASR_MODEL: optionalEnv('ASR_MODEL'),
+  LLM_API_BASE_URL: optionalEnv('LLM_API_BASE_URL'),
+  LLM_API_KEY: optionalEnv('LLM_API_KEY'),
+  LLM_MODEL: optionalEnv('LLM_MODEL'),
+  AZURE_SPEECH_KEY: optionalEnv('AZURE_SPEECH_KEY'),
+  AZURE_SPEECH_REGION: optionalEnv('AZURE_SPEECH_REGION'),
+  GAME_PLATFORM_SERVICE_KEY: optionalEnv('GAME_PLATFORM_SERVICE_KEY'),
+  GAME_PLATFORM_WEBHOOK_URL: optionalEnv('GAME_PLATFORM_WEBHOOK_URL'),
+  GAME_PLATFORM_WEBHOOK_SECRET: optionalEnv('GAME_PLATFORM_WEBHOOK_SECRET'),
 };
 
 const app = createApp(env);

@@ -61,6 +61,34 @@ data class CloudSearchResult(
     val hasMore: Boolean
 )
 
+/**
+ * Any non-directory file returned by the authorized Netdisk scope.
+ *
+ * Music browsing filters these to playable audio; video learning uses the same
+ * listing to offer videos and sidecar subtitles without adding another token or
+ * OAuth flow.
+ */
+data class CloudFile(
+    val fsId: Long,
+    val fileName: String,
+    val path: String,
+    val sizeBytes: Long,
+    val category: Int,
+    val modifiedAtSeconds: Long
+)
+
+data class CloudFilePage(
+    val folders: List<CloudFolder>,
+    val files: List<CloudFile>,
+    val hasMore: Boolean,
+    val nextStart: Int
+)
+
+data class CloudHlsPlaylist(
+    val content: String,
+    val requestUrl: String
+)
+
 enum class CloudDownloadState {
     QUEUED,
     DOWNLOADING,

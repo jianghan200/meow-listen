@@ -98,6 +98,18 @@ data class Song(
 
         fun cloudSongId(fsId: Long): String = "$CLOUD_ID_PREFIX$fsId"
 
+        /**
+         * URI consumed by CloudPlaybackDataSourceFactory. The same scheme is
+         * reused by video-learning lessons so ExoPlayer resolves a fresh
+         * Baidu dlink and refreshes it on 401/403 for both audio and video.
+         */
+        fun cloudUri(fsId: Long, remotePath: String): Uri = Uri.Builder()
+            .scheme(CLOUD_URI_SCHEME)
+            .authority(CLOUD_URI_HOST)
+            .appendPath(fsId.toString())
+            .appendQueryParameter("path", remotePath)
+            .build()
+
         fun Song.createMediaItem(): MediaItem {
             val resolvedMime = mimeType
                 ?: AudioFormats.infoForFileName(title.orEmpty())?.mimeType

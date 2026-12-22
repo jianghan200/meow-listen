@@ -14,6 +14,9 @@ import com.android.musicplayer.data.source.remote.baidu.xpanAudio
 import com.android.musicplayer.data.source.remote.baidu.xpanFolder
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -376,6 +379,169 @@ class CloudMusicRepositoryImplTest {
         }
         assertTrue(xpan.searchCalls.isEmpty())
     }
+
+    @Test
+    fun listFiles_returnsFoldersAndAllFileTypesWithinTheAuthorizedFolder() = runBlocking {
+        xpan.listHandler = { _, _, _, _ ->
+            XpanListResponse(
+                errno = 0,
+                list = listOf(
+                    xpanFolder(1, "/音乐/学习/动画", "动画"),
+                    xpanFolder(2, "/秘密/越权", "越权"),
+                    XpanFile(fsId = 301, path = "/音乐/学习/Peppa.mp4", fileName = "Peppa.mp4", size = 2048, isDir = 0, category = 1, serverMtime = 123),
+                    XpanFile(fsId = 302, path = "/音乐/学习/Peppa.srt", fileName = "Peppa.srt", size = 512, isDir = 0, category = 4, serverMtime = 124),
+                    xpanAudio(303, "/音乐/学习/song.mp3", "song.mp3"),
+                    XpanFile(fsId = 304, path = "/音乐/学习/../越权/x.mp4", fileName = "x.mp4", size = 1, isDir = 0, category = 1),
+                    XpanFile(fsId = 305, path = "/其他/out.mp4", fileName = "out.mp4", size = 1, isDir = 0, category = 1)
+                )
+            )
+        }
+
+        val page = repository.listFiles("/音乐/学习", 0, 10)
+
+        assertEquals(listOf("动画"), page.folders.map { it.name })
+        assertEquals(listOf("Peppa.mp4", "Peppa.srt", "song.mp3"), page.files.map { it.fileName })
+        assertEquals(listOf(301L, 302L, 303L), page.files.map { it.fsId })
+        assertEquals("/音乐/学习/Peppa.mp4", page.files.first().path)
+        assertEquals(1, page.files.first().category)
+        assertEquals(7, page.nextStart)
+        assertFalse(page.hasMore)
+        assertPermission { repository.listFiles("/秘密", 0, 10) }
+    }
+
+    @Test
+    fun readFileBytes_downloadsSignedDlinkWithUserAgentAndEnforcesLimit() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val body = "1\n00:00:00,000 --> 00:00:02,000\nHello!\n"
+            server.enqueue(MockResponse().setResponseCode(200).setBody(body))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("0123456789"))
+            xpan.metaHandler = { _, _ ->
+                listOf(XpanFile(fsId = 301, dlink = "https://d.pcs.baidu.com/file/sub.srt?sign=xyz"))
+            }
+            val downloader = CloudMusicRepositoryImpl(
+                api = xpan,
+                accountManager = accountManager,
+                fileHttpClient = redirectingClient(server),
+                clock = { now.get() }
+            )
+
+            val bytes = downloader.readFileBytes(301, "/音乐/sub.srt", 4096L)
+            assertEquals(body, bytes.toString(Charsets.UTF_8))
+            val request = server.takeRequest()
+            assertEquals("/file/sub.srt", request.requestUrl?.encodedPath)
+            assertEquals("xyz", request.requestUrl?.queryParameter("sign"))
+            assertEquals("access-1", request.requestUrl?.queryParameter("access_token"))
+            assertEquals("pan.baidu.com", request.getHeader("User-Agent"))
+
+            val tooLarge = runCatching {
+                downloader.readFileBytes(301, "/音乐/sub.srt", 4L)
+            }.exceptionOrNull() as CloudException
+            assertEquals("file_too_large", tooLarge.apiMessage)
+            assertEquals(2, server.requestCount)
+
+            assertPermission { downloader.readFileBytes(301, "/秘密/sub.srt", 4L) }
+            assertEquals(2, server.requestCount)
+            assertEquals(1, xpan.metaCalls.size)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun readFileBytes_refreshesDlinkOnceAfterHttp401() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(401))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
+            xpan.metaHandler = { _, _ ->
+                listOf(XpanFile(fsId = 301, dlink = "https://d.pcs.baidu.com/file/sub.srt?sign=1"))
+            }
+            val downloader = CloudMusicRepositoryImpl(
+                api = xpan,
+                accountManager = accountManager,
+                fileHttpClient = redirectingClient(server),
+                clock = { now.get() }
+            )
+
+            val bytes = downloader.readFileBytes(301, "/音乐/sub.srt", 16L)
+
+            assertEquals("ok", bytes.toString(Charsets.UTF_8))
+            assertEquals(2, xpan.metaCalls.size)
+            assertEquals(2, server.requestCount)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun resolveHlsPlaylist_requestsQualityAndPollsUntilEndList() = runBlocking {
+        var calls = 0
+        xpan.streamingHandler = { _, _, _, _ ->
+            calls++
+            val body = if (calls < 2) {
+                "#EXTM3U\n#EXTINF:4,\nseg1.ts\n"
+            } else {
+                "#EXTM3U\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST\n"
+            }
+            com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                playlist = body,
+                requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?access_token=access-1&method=streaming"
+            )
+        }
+
+        val playlist = repository.resolveHlsPlaylist(501, "/音乐/动画.mp4", "M3U8_AUTO_720")
+
+        assertEquals(2, calls)
+        assertEquals(2, xpan.streamingCalls.size)
+        assertTrue(xpan.streamingCalls.all { it.third == "M3U8_AUTO_720" })
+        assertEquals("access-1", xpan.streamingCalls.first().first)
+        assertTrue(playlist.content.contains("#EXT-X-ENDLIST"))
+    }
+
+    @Test
+    fun resolveHlsPlaylist_handlesAdTokenChallenge() = runBlocking {
+        var calls = 0
+        var retriedAdToken: String? = null
+        xpan.streamingHandler = { _, _, _, adToken ->
+            calls++
+            if (calls == 1) {
+                com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                    playlist = "",
+                    requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?method=streaming",
+                    errno = 133,
+                    adToken = "ad-token",
+                    adTimeSeconds = 8,
+                    waitSeconds = 0
+                )
+            } else {
+                retriedAdToken = adToken
+                com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                    playlist = "#EXTM3U\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST\n",
+                    requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?method=streaming"
+                )
+            }
+        }
+
+        val playlist = repository.resolveHlsPlaylist(502, "/音乐/动画.mp4", "M3U8_AUTO_480")
+
+        assertEquals(2, calls)
+        assertEquals("ad-token", retriedAdToken)
+        assertTrue(playlist.content.contains("#EXT-X-ENDLIST"))
+    }
+
+    private fun redirectingClient(server: MockWebServer): OkHttpClient =
+        OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val rewritten = request.url.newBuilder()
+                .scheme("http")
+                .host(server.hostName)
+                .port(server.port)
+                .build()
+            chain.proceed(request.newBuilder().url(rewritten).build())
+        }.build()
 
     private suspend fun assertPermission(block: suspend () -> Unit) {
         assertCloudFailure(CloudFailureReason.PERMISSION, block)

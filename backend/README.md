@@ -6,7 +6,14 @@ client secret or refresh token in the APK.
 
 The broker is a stateless Cloudflare Worker backed by D1 (SQLite):
 
-- creates an anonymous login session for a device,
+- provides the app's own parent accounts (email + password), membership
+  entitlements and activation-code redemption for the video-learning feature,
+- stores revisioned wordbook/reward snapshots for cloud sync,
+- proxies membership-gated AI subtitle, word-coach and pronunciation requests to
+  configured providers without exposing provider keys to the APK,
+- pairs a learning account with a game-platform player id and forwards reward
+  events to the game webhook,
+- and, for Baidu Netdisk, creates an anonymous login session for a device,
 - sends the browser through Baidu's directory authorization flow,
 - exchanges the authorization code server-side,
 - encrypts and stores the Baidu access/refresh tokens with AES-256-GCM,
@@ -37,10 +44,25 @@ API is a small TypeScript `fetch` router on Workers.
 | `PUBLIC_BASE_URL` | var | `https://api.example.com` | Public URL of this Worker. A trailing slash is removed when the authorize URL is built. |
 | `APP_RESULT_DEEPLINK` | var | `meowlisten://baidu-oauth/complete` | Android deep link, including the `/complete` path. The Worker appends the query string. |
 | `TOKEN_ENCRYPTION_KEY` | secret | output of `openssl rand -base64 32` | Exactly 32 random bytes, standard base64. Used for AES-256-GCM at rest. |
+| `ADMIN_API_KEY` | secret | long random string | `X-Meow-Admin-Key` for `admin/codes` and `admin/grant`. Missing → 503 `server_misconfigured` on admin routes only. |
+| `ASR_API_BASE_URL` | var | `https://api.openai.com/v1` | OpenAI-compatible base for `/audio/transcriptions`. |
+| `ASR_API_KEY` | secret | — | ASR provider key. Missing → AI routes 503 `ai_not_configured`. |
+| `ASR_MODEL` | var | `whisper-1` | ASR model name. |
+| `LLM_API_BASE_URL` | var | `https://api.deepseek.com/v1` | OpenAI-compatible base for chat completions. |
+| `LLM_API_KEY` | secret | — | LLM provider key. Missing → AI routes 503 `ai_not_configured`. |
+| `LLM_MODEL` | var | `deepseek-chat` | LLM model name. |
+| `AZURE_SPEECH_KEY` | secret | — | Azure Speech key for pronunciation assessment. |
+| `AZURE_SPEECH_REGION` | var | `eastasia` | Azure Speech region. |
+| `GAME_PLATFORM_SERVICE_KEY` | secret | — | `X-Meow-Service-Key` for `integration/pair`. |
+| `GAME_PLATFORM_WEBHOOK_URL` | var | `https://game.example/webhooks/rewards` | Optional reward webhook. |
+| `GAME_PLATFORM_WEBHOOK_SECRET` | secret | — | HMAC-SHA256 signing secret for the webhook. |
 
-Missing or malformed configuration fails closed: every API route except
-`/health` returns `503 {"error":"server_misconfigured"}`. Configuration errors
-name only the broken variable, never its value.
+Baidu routes fail closed when their variables are missing or malformed. The
+learning routes depend only on `DB`: a missing Baidu configuration never makes
+account/sync/AI/game routes unavailable. Admin routes need `ADMIN_API_KEY`; AI
+routes additionally need both provider variables for the endpoint; game routes
+need their own service key/webhook variables. Missing configuration returns a
+fixed error (never a variable value).
 
 ## Production setup
 
@@ -196,6 +218,90 @@ Common errors:
 The OAuth callback always redirects to a fixed app result and never includes
 Baidu's `errno`, `errmsg`, `code`, state, tokens, or an internal exception.
 The fixed reasons are `invalid_state`, `access_denied`, and `exchange_failed`.
+
+## Video-learning extension
+
+The learning feature reuses this Worker and its `DB` binding. Migrations
+`0001_init.sql` and `0002_learning.sql` are applied in filename order by both
+`wrangler d1 migrations apply` and the local Node server (`server-node.ts`).
+The Android app is the only learning client; no CORS headers are required.
+
+### Configuration and secrets
+
+`wrangler.toml` contains non-secret defaults for the ASR/LLM endpoints, model
+names, Azure region and admin/game notes. Set the secrets once per Worker:
+
+```sh
+npx wrangler secret put ADMIN_API_KEY
+npx wrangler secret put ASR_API_KEY
+npx wrangler secret put LLM_API_KEY
+npx wrangler secret put AZURE_SPEECH_KEY
+npx wrangler secret put GAME_PLATFORM_SERVICE_KEY
+npx wrangler secret put GAME_PLATFORM_WEBHOOK_SECRET
+```
+
+Set `GAME_PLATFORM_WEBHOOK_URL` in `[vars]` (or the dashboard) only after the
+game platform has given you a real endpoint. AI keys never ship in the Android
+app. AI endpoints require a valid learning session **and** an active membership;
+the server returns `402 membership_required` otherwise. See
+[`../docs/LEARNING_BACKEND_API.md`](../docs/LEARNING_BACKEND_API.md) for the
+complete request/response contract.
+
+### Membership operations
+
+Membership is the single `premium` tier. The backend does not process payments;
+it provides idempotent redemption codes and a server-to-server grant callback:
+
+```sh
+# Generate five 30-day gift codes for a payment channel. The plaintext codes are
+# returned once; only their hashes are stored.
+curl -X POST "https://YOUR_WORKER/v1/learning/admin/codes" \
+  -H "X-Meow-Admin-Key: $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"durationDays":30,"count":5,"tier":"premium"}'
+
+# Grant/extend a membership after a verified web payment.
+curl -X POST "https://YOUR_WORKER/v1/learning/admin/grant" \
+  -H "X-Meow-Admin-Key: $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"parent@example.com","durationDays":30,"source":"web_payment"}'
+```
+
+The parent redeems a code in the app (`POST /v1/learning/membership/redeem`).
+Do not log admin keys, codes, passwords, tokens, audio or AI prompt content.
+The Worker does not log these by design; Cloudflare access logs should be
+reviewed with the same care.
+
+### Game platform integration
+
+The learning account is **not** a game account. A parent generates an
+eight-character pairing code in the app (`POST /v1/learning/integration/pair-code`,
+10-minute TTL). The game platform server calls `POST /v1/learning/integration/pair`
+with `X-Meow-Service-Key` and `{code, gamePlayerId}`; the app can read its own
+link state at `GET /v1/learning/integration/status`.
+
+When a linked parent earns a reward, the app sends idempotent events to
+`POST /v1/learning/rewards/emit`. If both `GAME_PLATFORM_WEBHOOK_URL` and
+`GAME_PLATFORM_WEBHOOK_SECRET` are configured, the Worker forwards undispatched
+events with an HMAC-SHA256 signature (`X-Meow-Signature: sha256=<hex>` over the
+raw JSON body). Delivery failures are non-fatal and are retried by the next
+emit that has pending events. Game webhook consumers must verify the signature
+and deduplicate by event `id`.
+
+### Learning data and cleanup
+
+- Account/session/membership/snapshot/pair-code/reward-event tables live in the
+  same D1 database, with their own `learning_` prefix; Baidu tables are untouched.
+- `DELETE /v1/learning/me` removes the account, sessions, membership, snapshot,
+  pair codes and reward events for that user. Local Android data remains.
+- Pair codes expire after 10 minutes; sessions expire after 30 days. There is no
+  background cleanup job. Old rows can be pruned with SQL in operations.
+- The sync snapshot is opaque JSON owned by the Android client (currently
+  wordbook + rewards, `schemaVersion: 1`). The server only enforces a 1 MiB
+  limit and conditional updates by revision.
+- The AI endpoints do not persist audio, prompts or model responses; they only
+  call the configured provider and return the normalized result. Temporary
+  audio extracted on the phone for subtitle generation is deleted after use.
 
 ## Android integration contract
 
@@ -378,14 +484,25 @@ The suite runs without network access and covers:
 - logout and post-logout invalidation;
 - no token/code/secret leakage in deeplinks, headers, stored rows, or console;
 - AES-GCM round trips, IV uniqueness, tamper/wrong-context rejection, and
-  secret-hash validation.
+  secret-hash validation;
+- learning accounts: registration normalization, PBKDF2 hashes, session
+  expiry/logout/delete, no credential leakage, and the Baidu-independent DB gate;
+- memberships: code generation/redeem idempotency, admin grants, expiry
+  extension, admin key enforcement, and active-member AI gating;
+- sync: revision checks, 409 conflict data, 1 MiB limit, and snapshot merge;
+- AI: multipart validation, provider config fail-closed, upstream error mapping,
+  transcript normalization, child-safety prompt constraints, pronunciation
+  score/word normalization, and no prompt/audio logging;
+- game integration: pair-code hashing/TTL, single-player binding, service-key
+  checks, reward idempotency, HMAC webhook signing, and best-effort delivery.
 
 Unit tests inject an in-memory store, a fake fetch, a deterministic clock, and
-a deterministic random source. `tests/d1-store.test.ts` additionally runs the
-production SQL and `migrations/0001_init.sql` against real SQLite through a
-small D1 shim and Node's built-in `node:sqlite`. Node may print an experimental
-warning for `node:sqlite` if the test runner is started without the
-`--disable-warning=ExperimentalWarning` flag; the tests still pass.
+a deterministic random source. `tests/d1-store.test.ts` and
+`tests/learning-*.test.ts` additionally run the production SQL and both
+migrations (`migrations/0001_init.sql`, `migrations/0002_learning.sql`) against
+real SQLite through a small D1 shim and Node's built-in `node:sqlite`. Node may
+print an experimental warning for `node:sqlite` if the test runner is started
+without the `--disable-warning=ExperimentalWarning` flag; the tests still pass.
 
 ## Operations and cleanup
 
@@ -415,8 +532,30 @@ UX, and expect users to authorize again.
   expiry; the app is responsible for calling `/refresh`. The broker does not
   auto-refresh inside `/token`.
 - No rate limiting is built in. Add Cloudflare Rate Limiting/WAF rules for
-  `/v1/sessions` and `/oauth/*` before a public launch, and monitor 429/503
-  responses.
+  `/v1/sessions`, `/oauth/*` and the learning auth/AI routes before a public
+  launch, and monitor 429/503 responses. AI routes can be expensive; rate-limit
+  them per account/IP in addition to the membership gate.
+- Learning sessions are 30 days and are validated against D1 on every call.
+  There is no token-refresh endpoint; an expired session returns
+  `401 session_unauthorized` and the app asks the parent to sign in again.
+- Learning AI routes require active membership and a configured provider but do
+  not independently persist or verify the parent's consent version; consent is
+  recorded at registration (`consent_version` / `consent_accepted_at`) and the
+  app also gates AI locally. A future server-side consent gate should check the
+  stored version for the account on every AI call.
+- The Cloudflare Worker request body is limited by the runtime. The AI
+  transcribe route accepts audio up to 25 MiB and pronunciation audio up to
+  5 MiB; larger requests should be rejected with 413 before providers are
+  called. Hosted provider quotas/timeouts are not surfaced beyond
+  `502 ai_upstream_error`.
+- `GAME_PLATFORM_WEBHOOK_URL` delivery is best-effort within the emit request.
+  Failed dispatches remain pending and are retried on a later emit; there is no
+  scheduled retry worker. Verify `GAME_PLATFORM_WEBHOOK_SECRET` and deduplicate
+  by event id on the game side.
+- Learning routes do not implement CORS or browser CSRF tokens; they are
+  consumed by the native app and the game platform server-to-server. Admin
+  endpoints require the shared `ADMIN_API_KEY`; consider putting them behind
+  Cloudflare Access or a private network in production.
 - Refresh tokens are single-use at Baidu. If a refresh request is in flight
   longer than the 30-second lock timeout, another request may take over the
   stale lock by design. The fork condition protects the newer success from a

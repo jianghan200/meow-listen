@@ -63,7 +63,7 @@
             android:contentDescription="@string/close"
             android:padding="10dp"
             android:src="@drawable/baseline_clear_black_24"
-            android:tint="@color/iconColor"
+            app:tint="@color/iconColor"
             app:layout_constraintBottom_toBottomOf="@id/search_dialog_icon"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="@id/search_dialog_icon" />

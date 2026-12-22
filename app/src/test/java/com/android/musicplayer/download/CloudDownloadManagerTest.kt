@@ -6,6 +6,8 @@ import com.android.musicplayer.data.model.CloudSearchResult
 import com.android.musicplayer.data.model.CloudDownload
 import com.android.musicplayer.data.model.CloudDownloadState
 import com.android.musicplayer.data.model.CloudException
+import com.android.musicplayer.data.model.CloudFilePage
+import com.android.musicplayer.data.model.CloudHlsPlaylist
 import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.dao.CloudDownloadDao
@@ -470,10 +472,23 @@ private class FakeCloudRepository : CloudMusicRepository {
         foldersOnly: Boolean
     ): CloudSearchResult = throw UnsupportedOperationException()
 
+    override suspend fun listFiles(path: String, start: Int, limit: Int): CloudFilePage =
+        throw UnsupportedOperationException()
+
+    override suspend fun readFileBytes(fsId: Long, remotePath: String, maxBytes: Long): ByteArray =
+        throw UnsupportedOperationException()
+
     override suspend fun resolveStreamUrl(fsId: Long, remotePath: String, forceRefresh: Boolean): String {
         resolveCalls += ResolveCall(fsId, remotePath, forceRefresh)
         return resolver(fsId, remotePath, forceRefresh)
     }
+
+    override suspend fun resolveHlsPlaylist(
+        fsId: Long,
+        remotePath: String,
+        transcodeType: String,
+        forceRefresh: Boolean
+    ): CloudHlsPlaylist = throw UnsupportedOperationException()
 }
 
 private class FakeCloudDownloadDao : CloudDownloadDao {

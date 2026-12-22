@@ -76,7 +76,7 @@
                         android:contentDescription="@string/close"
                         android:padding="9dp"
                         android:src="@drawable/baseline_clear_black_24"
-                        android:tint="@color/iconColor"
+                        app:tint="@color/iconColor"
                         android:visibility="gone"
                         tools:visibility="visible" />
                 </LinearLayout>
