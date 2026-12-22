@@ -223,8 +223,12 @@ class CloudVideoPickerViewModel(
     }
 
     private fun openPath(rawPath: String) {
+        // activeRoots is only non-empty for a connected session. Do not check
+        // _state.connected here: the first call arrives from applyAccount()
+        // before the state flips from its initial disconnected value (this
+        // matters for full-disk accounts, which open "/" immediately).
         val roots = activeRoots
-        if (!_state.value.connected || roots.isEmpty()) return
+        if (roots.isEmpty()) return
         val normalized = CloudPathPolicy.normalize(rawPath)
         if (!CloudPathPolicy.isWithin(normalized, roots)) return
         loadJob?.cancel()
