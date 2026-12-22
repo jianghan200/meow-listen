@@ -14,79 +14,6 @@
         tools:visibility="visible">
 
         <LinearLayout
-            android:id="@+id/account_card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/screen_gutter"
-            android:layout_marginTop="2dp"
-            android:layout_marginEnd="@dimen/screen_gutter"
-            android:background="@drawable/bg_cloud_account"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:gravity="center_vertical"
-            android:minHeight="64dp"
-            android:orientation="horizontal"
-            android:paddingStart="@dimen/space_3"
-            android:paddingTop="@dimen/space_2"
-            android:paddingEnd="@dimen/space_1"
-            android:paddingBottom="@dimen/space_2">
-
-            <ImageView
-                android:id="@+id/account_avatar"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/bg_avatar_round"
-                android:clipToOutline="true"
-                android:contentDescription="@string/cloud_account_avatar_desc"
-                android:padding="3dp"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_meow_cat" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/space_3"
-                android:layout_marginEnd="@dimen/space_1"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/account_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/colorTextPrimary"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    tools:text="小橘的百度网盘" />
-
-                <TextView
-                    android:id="@+id/account_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/colorTextSecondary"
-                    android:textSize="12sp"
-                    tools:text="已连接百度网盘 · 全盘已授权" />
-            </LinearLayout>
-
-            <ImageButton
-                android:id="@+id/account_more"
-                android:layout_width="@dimen/touch_target_min"
-                android:layout_height="@dimen/touch_target_min"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/cloud_account_more_desc"
-                android:padding="12dp"
-                android:scaleType="center"
-                android:src="@drawable/ic_meow_more"
-                app:tint="@color/iconColor" />
-        </LinearLayout>
-
-        <LinearLayout
             android:id="@+id/browser_nav"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -159,15 +86,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/screen_gutter"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:layout_marginEnd="@dimen/screen_gutter"
-            android:layout_marginBottom="4dp"
-            android:background="@drawable/bg_cloud_account"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_meow_card"
             android:orientation="vertical"
-            android:paddingStart="@dimen/space_3"
+            android:paddingStart="@dimen/space_2"
             android:paddingTop="@dimen/space_2"
-            android:paddingEnd="@dimen/space_3"
-            android:paddingBottom="@dimen/space_2">
+            android:paddingEnd="@dimen/space_1"
+            android:paddingBottom="@dimen/space_2"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -175,79 +103,122 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <EditText
-                    android:id="@+id/browser_search_input"
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="40dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_search_field"
-                    android:hint="@string/cloud_search_hint"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:maxLines="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
                     android:paddingStart="@dimen/space_3"
-                    android:paddingEnd="@dimen/space_3"
-                    android:singleLine="true"
-                    android:textColor="@color/colorTextPrimary"
-                    android:textColorHint="@color/colorTextHint"
-                    android:textSize="14sp" />
+                    android:paddingEnd="0dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/browser_search_button"
-                    style="@style/MeowButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="@dimen/space_2"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="40dp"
-                    android:paddingStart="@dimen/space_4"
-                    android:paddingEnd="@dimen/space_4"
-                    android:text="@string/cloud_search_action"
-                    android:textSize="13sp" />
+                    <EditText
+                        android:id="@+id/browser_search_input"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="@string/cloud_search_hint_current"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="@dimen/space_1"
+                        android:singleLine="true"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textColorHint="@color/colorTextHint"
+                        android:textSize="14sp" />
+
+                    <ImageButton
+                        android:id="@+id/browser_search_button"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/cloud_search_action"
+                        android:padding="10dp"
+                        android:scaleType="center"
+                        android:src="@drawable/ic_meow_search"
+                        app:tint="@color/colorTextAccent" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/browser_search_filter"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/cloud_search_filter_desc"
+                    android:padding="13dp"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_tune_24"
+                    app:tint="@color/colorTextSecondary" />
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/browser_search_options"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                <CheckBox
-                    android:id="@+id/browser_search_folders_only"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="36dp"
-                    android:text="@string/cloud_search_folders_only"
-                    android:textColor="@color/colorTextSecondary"
-                    android:textSize="12sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <CheckBox
-                    android:id="@+id/browser_search_recursive"
-                    android:layout_width="wrap_content"
+                    <CheckBox
+                        android:id="@+id/browser_search_folders_only"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:buttonTint="@color/colorTextAccent"
+                        android:minHeight="34dp"
+                        android:text="@string/cloud_search_folders_only"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp" />
+
+                    <CheckBox
+                        android:id="@+id/browser_search_recursive"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/space_2"
+                        android:buttonTint="@color/colorTextAccent"
+                        android:checked="true"
+                        android:minHeight="34dp"
+                        android:text="@string/cloud_search_recursive"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/browser_search_scope"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/space_1"
-                    android:checked="true"
-                    android:minHeight="36dp"
-                    android:text="@string/cloud_search_recursive"
-                    android:textColor="@color/colorTextSecondary"
-                    android:textSize="12sp" />
+                    android:layout_marginBottom="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/colorTextHint"
+                    android:textSize="11sp"
+                    tools:text="搜索范围：当前文件夹" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/browser_search_scope"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="2dp"
-                android:layout_marginBottom="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/colorTextHint"
-                android:textSize="11sp"
-                tools:text="搜索范围：全部已授权文件夹" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/browser_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/screen_gutter"
+            android:layout_marginTop="@dimen/space_1"
+            android:layout_marginEnd="@dimen/screen_gutter"
+            android:layout_marginBottom="@dimen/space_1"
+            android:paddingStart="4dp"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="@dimen/text_caption"
+            android:visibility="gone"
+            tools:text="4 个文件夹"
+            tools:visibility="visible" />
 
         <FrameLayout
             android:id="@+id/browser_body"

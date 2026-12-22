@@ -35,6 +35,7 @@ import com.android.musicplayer.data.model.CloudFolder
 import com.android.musicplayer.data.model.FolderCategory
 import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.source.remote.baidu.CloudPathPolicy
+import com.android.musicplayer.databinding.DialogCloudAccountBinding
 import com.android.musicplayer.databinding.FragmentCloudBinding
 import com.android.musicplayer.presentation.main.MainActivity
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
@@ -56,6 +57,7 @@ class CloudFragment : Fragment() {
     private lateinit var entriesAdapter: CloudEntriesAdapter
     private lateinit var footerAdapter: CloudFooterAdapter
     private lateinit var offlineAdapter: CloudOfflineAdapter
+    private lateinit var favoritesAdapter: CloudEntriesAdapter
 
     private var currentAccount: CloudAccountState = CloudAccountState.Unconfigured
     private var currentBrowser: CloudBrowserState = CloudBrowserState()
@@ -67,6 +69,8 @@ class CloudFragment : Fragment() {
     private var renderedCrumbsSignature: String? = null
     private var lastScrollKey: String? = null
     private var lastBrowserMode: CloudBrowseMode = CloudBrowseMode.NONE
+    private var searchOptionsExpanded = false
+    private var searchPanelVisible = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -81,6 +85,7 @@ class CloudFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupTabs()
         setupBrowser()
+        setupFavorites()
         setupOffline()
         setupLogin()
         collectState()
@@ -103,16 +108,66 @@ class CloudFragment : Fragment() {
         viewModel.openFolderByPath(path)
     }
 
+    /** 顶栏账号胶囊点击：查看账号详情与账号相关操作。 */
+    fun showAccountDetails() {
+        if (!isAdded) return
+        showAccountDetailsDialog()
+    }
+
     /** 通知点击等场景直接切换到指定子页。 */
     fun applySection(section: CloudSection) {
         if (!isAdded) return
         viewModel.setSection(section)
     }
 
-    /** 接住系统返回键：离线页返回网盘页，下一级目录返回上一级。 */
+    /** 顶栏搜索按钮：在网盘页优先触发当前目录搜索，避免页面内再放重复入口。 */
+    fun handleToolbarSearch(): Boolean {
+        if (!isAdded) return false
+        if (currentAccount !is CloudAccountState.Connected) return false
+        viewModel.setSection(CloudSection.BROWSE)
+        if (searchPanelVisible) {
+            hideSearchKeyboard()
+            setSearchOptionsExpanded(false)
+            searchPanelVisible = false
+            if (viewModel.browser.value.mode == CloudBrowseMode.SEARCH) {
+                viewModel.navigateUp()
+            }
+            _binding?.cloudBrowse?.browserSearchPanel?.isVisible = false
+        } else {
+            searchPanelVisible = true
+            val browse = _binding?.cloudBrowse ?: return true
+            browse.browserSearchPanel.isVisible = true
+            browse.browserSearchInput.requestFocus()
+            browse.browserSearchInput.post {
+                val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(browse.browserSearchInput, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        return true
+    }
+
+    private fun hideSearchKeyboard() {
+        val input = _binding?.cloudBrowse?.browserSearchInput ?: return
+        val imm = context?.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(input.windowToken, 0)
+        input.clearFocus()
+    }
+
+    /** 接住系统返回键：子页返回网盘页，下一级目录返回上一级。 */
     fun handleBackPressed(): Boolean {
-        if (viewModel.section.value == CloudSection.OFFLINE) {
+        val section = viewModel.section.value
+        if (section != CloudSection.BROWSE) {
             viewModel.setSection(CloudSection.BROWSE)
+            return true
+        }
+        if (searchPanelVisible) {
+            hideSearchKeyboard()
+            setSearchOptionsExpanded(false)
+            searchPanelVisible = false
+            _binding?.cloudBrowse?.browserSearchPanel?.isVisible = false
+            if (viewModel.browser.value.mode == CloudBrowseMode.SEARCH) {
+                viewModel.navigateUp()
+            }
             return true
         }
         return viewModel.navigateUp()
@@ -124,11 +179,12 @@ class CloudFragment : Fragment() {
 
     private fun setupTabs() {
         binding.cloudModeTabs.addTab(binding.cloudModeTabs.newTab().setText(R.string.cloud_tab_browse))
+        binding.cloudModeTabs.addTab(binding.cloudModeTabs.newTab().setText(R.string.cloud_tab_favorites))
         binding.cloudModeTabs.addTab(binding.cloudModeTabs.newTab().setText(R.string.cloud_tab_offline))
         binding.cloudModeTabs.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
                 if (syncingTabs) return
-                viewModel.setSection(if (tab.position == 0) CloudSection.BROWSE else CloudSection.OFFLINE)
+                viewModel.setSection(CloudSection.values().getOrElse(tab.position) { CloudSection.BROWSE })
             }
 
             override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) = Unit
@@ -184,9 +240,10 @@ class CloudFragment : Fragment() {
         binding.cloudBrowse.browserBack.setOnClickListener { viewModel.navigateUp() }
         binding.cloudBrowse.browserPlayAll.setOnClickListener { viewModel.playAllInCurrentFolder() }
         binding.cloudBrowse.browserFavorite.setOnClickListener { viewModel.toggleFavoriteCurrentFolder() }
-        binding.cloudBrowse.accountCard.setOnClickListener { showScopeDialog() }
-        binding.cloudBrowse.accountMore.setOnClickListener { anchor -> showAccountMenu(anchor) }
         binding.cloudBrowse.browserSearchButton.setOnClickListener { runSearch() }
+        binding.cloudBrowse.browserSearchFilter.setOnClickListener {
+            setSearchOptionsExpanded(!searchOptionsExpanded)
+        }
         binding.cloudBrowse.browserSearchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 runSearch()
@@ -194,6 +251,49 @@ class CloudFragment : Fragment() {
             } else {
                 false
             }
+        }
+    }
+
+    private fun setSearchOptionsExpanded(expanded: Boolean) {
+        searchOptionsExpanded = expanded
+        binding.cloudBrowse.browserSearchOptions.isVisible = expanded
+        binding.cloudBrowse.browserSearchFilter.setColorFilter(
+            ContextCompat.getColor(
+                requireContext(),
+                if (expanded) R.color.colorTextAccent else R.color.colorTextSecondary
+            )
+        )
+    }
+
+    private fun setupFavorites() {
+        favoritesAdapter = CloudEntriesAdapter(object : CloudEntriesAdapter.Listener {
+            override fun onFolderClick(folder: CloudFolder) {
+                viewModel.setSection(CloudSection.BROWSE)
+                viewModel.openFolder(folder)
+            }
+
+            override fun onFolderLongClick(folder: CloudFolder) {
+                showFolderActions(folder)
+            }
+
+            override fun onFolderFavoriteClick(folder: CloudFolder) {
+                viewModel.toggleFavoriteFolder(folder)
+            }
+
+            override fun onTrackClick(row: CloudRow.Track) = Unit
+
+            override fun onTrackDownloadClick(row: CloudRow.Track) = Unit
+        })
+        binding.cloudFavorites.favoritesList.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = favoritesAdapter
+        }
+        binding.cloudFavorites.favoritesEmpty.apply {
+            emptyStateTitle.setText(R.string.cloud_favorites_empty_title)
+            emptyStateDesc.setText(R.string.cloud_favorites_empty_body)
+            emptyStateAction.isVisible = true
+            emptyStateAction.setText(R.string.cloud_favorites_go_browse)
+            emptyStateAction.setOnClickListener { viewModel.setSection(CloudSection.BROWSE) }
         }
     }
 
@@ -283,11 +383,15 @@ class CloudFragment : Fragment() {
     private fun renderSection(section: CloudSection) {
         syncTabs(section)
         binding.cloudBrowse.root.isVisible = section == CloudSection.BROWSE
+        binding.cloudFavorites.root.isVisible = section == CloudSection.FAVORITES
         binding.cloudOffline.root.isVisible = section == CloudSection.OFFLINE
+        if (section == CloudSection.FAVORITES) {
+            renderFavorites(currentProfiles)
+        }
     }
 
     private fun syncTabs(section: CloudSection) {
-        val index = if (section == CloudSection.BROWSE) 0 else 1
+        val index = CloudSection.values().indexOf(section).coerceAtLeast(0)
         if (binding.cloudModeTabs.selectedTabPosition == index) return
         syncingTabs = true
         binding.cloudModeTabs.getTabAt(index)?.select()
@@ -300,42 +404,13 @@ class CloudFragment : Fragment() {
         binding.cloudBrowse.browserContent.isVisible = connected
         binding.cloudBrowse.loginState.root.isVisible = !connected
         if (connected) {
-            renderConnectedAccount(state as CloudAccountState.Connected)
             // 账号状态与目录状态来自两条 StateFlow；连接瞬间即使目录状态先到，也要重新渲染一次。
             renderBrowser(currentBrowser)
         } else {
             renderLoginState(state)
         }
+        renderFavorites(currentProfiles)
         renderOfflineAuthBanner()
-    }
-
-    private fun renderConnectedAccount(state: CloudAccountState.Connected) {
-        val browse = binding.cloudBrowse
-        val name = state.profile?.name?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.cloud_account_default_name)
-        val roots = CloudPathPolicy.normalizeRoots(state.authorizedPaths)
-        val exposed = currentProfiles.filter { it.isExposed }
-            .map { it.path }
-            .filter { CloudPathPolicy.isWithin(it, roots) }
-        val scope = when {
-            exposed.isNotEmpty() -> getString(R.string.cloud_account_scope_exposed, exposed.size)
-            CloudPathPolicy.isFullDisk(roots) -> getString(R.string.cloud_account_scope_all)
-            roots.isEmpty() -> getString(R.string.cloud_account_scope_unknown)
-            else -> getString(R.string.cloud_account_scope_count, roots.size)
-        }
-        browse.accountName.text = name
-        browse.accountStatus.text = getString(R.string.cloud_account_connected) + " · " + scope
-
-        val avatarUrl = state.profile?.avatarUrl
-        if (!avatarUrl.isNullOrBlank()) {
-            browse.accountAvatar.load(avatarUrl) {
-                crossfade(true)
-                placeholder(R.drawable.ic_meow_cat)
-                error(R.drawable.ic_meow_cat)
-            }
-        } else {
-            browse.accountAvatar.setImageResource(R.drawable.ic_meow_cat)
-        }
     }
 
     private fun renderLoginState(state: CloudAccountState) {
@@ -384,11 +459,15 @@ class CloudFragment : Fragment() {
         val mode = state.mode
         if (lastBrowserMode == CloudBrowseMode.SEARCH && mode != CloudBrowseMode.SEARCH) {
             browse.browserSearchInput.setText("")
+            searchPanelVisible = false
         }
+        if (mode == CloudBrowseMode.SEARCH) searchPanelVisible = true
         lastBrowserMode = mode
         val navVisible = mode != CloudBrowseMode.NONE
-        browse.browserNav.isVisible = navVisible
-        browse.browserSearchPanel.isVisible = mode != CloudBrowseMode.NONE
+        val hideRootNav = mode == CloudBrowseMode.ROOTS ||
+            (mode == CloudBrowseMode.FOLDER && state.fullDisk && state.path == "/")
+        browse.browserNav.isVisible = navVisible && !hideRootNav
+        browse.browserSearchPanel.isVisible = mode != CloudBrowseMode.NONE && searchPanelVisible
         val canGoUp = (mode == CloudBrowseMode.FOLDER && !(state.fullDisk && state.path == "/")) ||
             mode == CloudBrowseMode.SEARCH
         browse.browserBack.visibility = if (canGoUp) View.VISIBLE else View.INVISIBLE
@@ -414,17 +493,28 @@ class CloudFragment : Fragment() {
                 if (favorite) R.string.cloud_action_unfavorite else R.string.cloud_action_favorite
             )
         }
+        browse.browserSearchInput.hint = getString(
+            when (mode) {
+                CloudBrowseMode.FOLDER -> R.string.cloud_search_hint_current
+                CloudBrowseMode.ROOTS -> R.string.cloud_search_hint_roots
+                CloudBrowseMode.SEARCH -> R.string.cloud_search_hint_search
+                else -> R.string.cloud_search_hint_current
+            }
+        )
         browse.browserSearchScope.text = when (mode) {
-            CloudBrowseMode.FOLDER -> getString(
-                R.string.cloud_search_scope_current,
-                state.crumbs.lastOrNull()?.label ?: state.path.orEmpty()
-            )
+            CloudBrowseMode.FOLDER -> getString(R.string.cloud_search_scope_current)
             CloudBrowseMode.SEARCH -> getString(
                 R.string.cloud_search_scope_result,
                 state.searchScopeLabel.orEmpty()
             )
-            else -> getString(R.string.cloud_search_scope_roots)
+            else -> getString(
+                R.string.cloud_search_scope_roots,
+                getString(R.string.cloud_search_scope_all)
+            )
         }
+        val summary = buildBrowserSummary(state)
+        browse.browserSummary.isVisible = summary != null
+        browse.browserSummary.text = summary.orEmpty()
 
         renderCrumbs(state)
 
@@ -487,6 +577,22 @@ class CloudFragment : Fragment() {
         }
     }
 
+    private fun buildBrowserSummary(state: CloudBrowserState): String? {
+        if (state.loading || state.items.isEmpty()) return null
+        val folders = state.items.count { it is CloudRow.Folder }
+        val tracks = state.items.count { it is CloudRow.Track }
+        val parts = mutableListOf<String>()
+        if (folders > 0) parts += getString(R.string.cloud_summary_folders, folders)
+        if (tracks > 0) parts += getString(R.string.cloud_summary_tracks, tracks)
+        if (parts.isEmpty()) return null
+        val joined = parts.joinToString(" · ")
+        return if (state.mode == CloudBrowseMode.SEARCH) {
+            getString(R.string.cloud_summary_search, joined)
+        } else {
+            joined
+        }
+    }
+
     private fun renderCrumbs(state: CloudBrowserState) {
         val browse = binding.cloudBrowse
         val signature = "${state.mode}:${state.crumbs.joinToString(">") { "${it.label}|${it.path}" }}"
@@ -496,37 +602,10 @@ class CloudFragment : Fragment() {
         container.removeAllViews()
         if (state.mode == CloudBrowseMode.ROOTS) {
             container.addView(crumbLabel(getString(R.string.cloud_root_authorized), isCurrent = true, clickable = false))
-        } else if (state.mode == CloudBrowseMode.SEARCH) {
-            state.crumbs.forEach { crumb ->
-                container.addView(crumbLabel(crumb.label, isCurrent = true, clickable = false))
-            }
         } else {
-            state.crumbs.forEachIndexed { index, crumb ->
-                val isLast = index == state.crumbs.lastIndex
-                if (index > 0) {
-                    val chevron = ImageView(requireContext()).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
-                            marginStart = dp(2)
-                            marginEnd = dp(2)
-                            gravity = android.view.Gravity.CENTER_VERTICAL
-                        }
-                        setImageResource(R.drawable.ic_chevron_right)
-                        setColorFilter(ContextCompat.getColor(requireContext(), R.color.colorTextHint))
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }
-                    container.addView(chevron)
-                }
-                container.addView(
-                    crumbLabel(
-                        label = crumb.label,
-                        isCurrent = isLast,
-                        clickable = !isLast
-                    ).apply {
-                        if (!isLast) {
-                            setOnClickListener { viewModel.navigateToCrumb(crumb) }
-                        }
-                    }
-                )
+            // 返回上一级由左侧返回键承担；导航行只展示当前文件夹/搜索词，避免长路径把标题挤没。
+            state.crumbs.lastOrNull()?.let { crumb ->
+                container.addView(crumbLabel(crumb.label, isCurrent = true, clickable = false))
             }
         }
         browse.browserCrumbScroll.post { browse.browserCrumbScroll.fullScroll(View.FOCUS_RIGHT) }
@@ -642,10 +721,43 @@ class CloudFragment : Fragment() {
     private fun renderProfiles(profiles: List<FolderProfile>) {
         currentProfiles = profiles
         entriesAdapter.submitProfiles(profiles.associateBy { it.path })
+        renderFavorites(profiles)
         if (currentAccount is CloudAccountState.Connected) {
-            renderConnectedAccount(currentAccount as CloudAccountState.Connected)
             renderBrowser(currentBrowser)
         }
+    }
+
+    private fun renderFavorites(profiles: List<FolderProfile>) {
+        if (!::favoritesAdapter.isInitialized) return
+        val exposedRoots = profiles.filter { it.isExposed }.map { it.path }
+        val favorites = profiles.asSequence()
+            .filter { it.isFavorite }
+            .filter { profile ->
+                exposedRoots.isEmpty() || exposedRoots.any { root ->
+                    profile.path == root || profile.path.startsWith("$root/")
+                }
+            }
+            .sortedWith { a, b ->
+                NaturalNameComparator.compare(
+                    a.name ?: a.path.substringAfterLast('/'),
+                    b.name ?: b.path.substringAfterLast('/')
+                )
+            }
+            .toList()
+        val rows = favorites.map { profile ->
+            CloudRow.Folder(
+                CloudFolder(
+                    name = profile.name?.takeIf { it.isNotBlank() }
+                        ?: profile.path.substringAfterLast('/').ifBlank { profile.path },
+                    path = profile.path
+                )
+            )
+        }
+        favoritesAdapter.submitList(rows)
+        favoritesAdapter.submitProfiles(profiles.associateBy { it.path })
+        val binding = _binding ?: return
+        binding.cloudFavorites.favoritesList.isVisible = rows.isNotEmpty()
+        binding.cloudFavorites.favoritesEmpty.root.isVisible = rows.isEmpty()
     }
 
     private fun renderOfflineAuthBanner() {
@@ -728,70 +840,6 @@ class CloudFragment : Fragment() {
             .show()
     }
 
-    private fun showAccountMenu(anchor: View) {
-        val popup = PopupMenu(requireContext(), anchor)
-        val folder = currentFolder()
-        if (folder != null && !currentBrowser.loading) {
-            val profile = currentProfiles.firstOrNull { it.path == folder.path }
-            val favorite = profile?.isFavorite == true
-            popup.menu.add(
-                0,
-                MENU_FAVORITE_CURRENT,
-                0,
-                if (favorite) R.string.cloud_account_menu_unfavorite else R.string.cloud_account_menu_favorite
-            )
-            popup.menu.add(0, MENU_MARK_CURRENT, 1, R.string.cloud_account_menu_mark)
-            popup.menu.add(
-                0,
-                MENU_EXPOSE_CURRENT,
-                2,
-                if (profile?.isExposed == true) R.string.cloud_account_menu_unexpose
-                else R.string.cloud_account_menu_expose
-            )
-            popup.menu.add(0, MENU_REFRESH, 3, R.string.cloud_account_menu_refresh)
-        }
-        if (currentBrowser.mode == CloudBrowseMode.FOLDER && currentBrowser.path != null && !currentBrowser.loading) {
-            popup.menu.add(0, MENU_DOWNLOAD_ALL, 4, R.string.cloud_account_menu_download_all).isEnabled =
-                !currentBrowser.downloadAllPreparing
-        }
-        popup.menu.add(0, MENU_MANAGE_EXPOSED, 5, R.string.cloud_account_menu_manage_exposed)
-        popup.menu.add(0, MENU_LOGOUT, 6, R.string.cloud_account_menu_logout)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                MENU_FAVORITE_CURRENT -> {
-                    viewModel.toggleFavoriteCurrentFolder()
-                    true
-                }
-                MENU_MARK_CURRENT -> {
-                    folder?.let { showFolderProfileDialog(it) }
-                    true
-                }
-                MENU_EXPOSE_CURRENT -> {
-                    folder?.let { viewModel.toggleFolderExposed(it) }
-                    true
-                }
-                MENU_REFRESH -> {
-                    viewModel.refreshCurrentFolder()
-                    true
-                }
-                MENU_DOWNLOAD_ALL -> {
-                    viewModel.requestDownloadCurrentFolder()
-                    true
-                }
-                MENU_MANAGE_EXPOSED -> {
-                    showExposureDialog()
-                    true
-                }
-                MENU_LOGOUT -> {
-                    confirmLogout()
-                    true
-                }
-                else -> false
-            }
-        }
-        popup.show()
-    }
-
     private fun currentFolder(): CloudFolder? {
         val state = currentBrowser
         if (state.mode != CloudBrowseMode.FOLDER) return null
@@ -868,19 +916,61 @@ class CloudFragment : Fragment() {
             .show()
     }
 
-    private fun showScopeDialog() {
+    private fun showAccountDetailsDialog() {
         val state = currentAccount as? CloudAccountState.Connected ?: return
+        val name = state.profile?.name?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.cloud_account_default_name)
         val roots = CloudPathPolicy.normalizeRoots(state.authorizedPaths)
-        val message = when {
-            CloudPathPolicy.isFullDisk(roots) -> getString(R.string.cloud_scope_dialog_all)
-            roots.isEmpty() -> getString(R.string.cloud_no_roots_body)
-            else -> getString(R.string.cloud_scope_dialog_paths, roots.joinToString("\n"))
+        val exposed = currentProfiles.filter { it.isExposed }
+            .map { it.path }
+            .filter { CloudPathPolicy.isWithin(it, roots) }
+        val scopeText = when {
+            exposed.isNotEmpty() -> getString(R.string.cloud_account_scope_exposed, exposed.size)
+            CloudPathPolicy.isFullDisk(roots) -> getString(R.string.cloud_account_scope_all)
+            roots.isEmpty() -> getString(R.string.cloud_account_scope_unknown)
+            else -> getString(R.string.cloud_account_scope_count, roots.size)
         }
-        AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
-            .setTitle(R.string.cloud_scope_dialog_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.close, null)
-            .show()
+        val exposedText = if (exposed.isEmpty()) {
+            getString(R.string.cloud_account_detail_exposed_all)
+        } else {
+            exposed.joinToString("\n")
+        }
+        val binding = DialogCloudAccountBinding.inflate(layoutInflater)
+        binding.accountDetailSummary.text = getString(
+            R.string.cloud_account_detail_summary,
+            name,
+            getString(R.string.cloud_account_connected),
+            scopeText,
+            exposedText
+        )
+        val folder = currentFolder()
+        val dialog = AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
+            .setTitle(R.string.cloud_account_detail_title)
+            .setView(binding.root)
+            .setNegativeButton(R.string.close, null)
+            .create()
+
+        binding.accountDetailActionExposed.setOnClickListener {
+            dialog.dismiss()
+            showExposureDialog()
+        }
+        if (folder != null && !currentBrowser.loading) {
+            binding.accountDetailActionCurrent.isVisible = true
+            binding.accountDetailActionCurrent.setOnClickListener {
+                dialog.dismiss()
+                showFolderActions(folder)
+            }
+            binding.accountDetailActionRefresh.isVisible = true
+            binding.accountDetailActionRefresh.setOnClickListener {
+                dialog.dismiss()
+                viewModel.refreshCurrentFolder()
+            }
+        }
+        binding.accountDetailActionLogout.setOnClickListener {
+            dialog.dismiss()
+            confirmLogout()
+        }
+        dialog.show()
     }
 
     private fun showTaskMenu(download: CloudDownload, anchor: View) {

@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentManager
 import coil.load
 import coil.request.CachePolicy
 import com.android.musicplayer.R
+import com.android.musicplayer.utils.displayArtist
 import com.android.musicplayer.data.model.Song
 import com.android.player.SongPlayerViewModel
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -102,7 +103,7 @@ class SongPlayerDetailBottomSheet : BottomSheetDialogFragment() {
 
     private fun updateUI(song: Song) {
         titleTextView?.text = song.title ?: ""
-        artistTextView?.text = song.artist ?: ""
+        artistTextView?.text = song.artist.displayArtist(requireContext())
 
         if (!song.albumArt.isNullOrEmpty()) {
             albumArtView?.load(File(song.albumArt!!)) {

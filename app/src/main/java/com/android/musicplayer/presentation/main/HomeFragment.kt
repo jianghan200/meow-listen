@@ -30,6 +30,7 @@ import com.android.musicplayer.utils.PlaylistPickerHelper
 import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.utils.NaturalNameComparator
+import com.android.musicplayer.utils.displayArtist
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.model.LessonSummary
@@ -356,7 +357,7 @@ class HomeFragment : Fragment() {
             fun bind(song: Song) {
                 boundSongId = song.id
                 itemBinding.musicItemNameTextView.text = song.title ?: ""
-                itemBinding.musicItemArtistTextView.text = song.artist ?: ""
+                itemBinding.musicItemArtistTextView.text = song.artist.displayArtist(itemView.context)
 
                 val cover = itemBinding.musicItemAvatarImageView.bindCover(song.title)
 

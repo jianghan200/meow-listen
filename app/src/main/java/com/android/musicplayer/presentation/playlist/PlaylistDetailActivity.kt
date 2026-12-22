@@ -7,6 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import com.android.musicplayer.presentation.bindCover
 import coil.load
 import com.android.musicplayer.R
+import com.android.musicplayer.utils.displayArtist
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityPlaylistBinding
@@ -200,7 +201,7 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             
             fun bind(song: Song) {
                 binding.musicItemNameTextView.text = song.title ?: ""
-                binding.musicItemArtistTextView.text = song.artist ?: ""
+                binding.musicItemArtistTextView.text = song.artist.displayArtist(binding.root.context)
                 
                 val cover = binding.musicItemAvatarImageView.bindCover(song.title)
                 song.albumArt?.let { path ->

@@ -791,7 +791,11 @@ class CloudViewModel(
         lastSearchScopePath = scopePath
         val searchDirs = if (scopePath != null) listOf(scopePath) else roots
         cancelBrowserJobs()
-        val scopeLabel = scopePath ?: appContext.getString(R.string.cloud_search_scope_all)
+        val scopeLabel = when {
+            scopePath == null -> appContext.getString(R.string.cloud_search_scope_all)
+            scopePath == "/" -> appContext.getString(R.string.cloud_root_my_netdisk)
+            else -> scopePath.substringAfterLast('/').ifBlank { scopePath }
+        }
         _browser.value = CloudBrowserState(
             mode = CloudBrowseMode.SEARCH,
             fullDisk = CloudPathPolicy.isFullDisk(roots),

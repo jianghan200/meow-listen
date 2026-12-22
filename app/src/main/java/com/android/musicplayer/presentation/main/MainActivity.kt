@@ -16,6 +16,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Observer
 import coil.load
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.CloudAccountState
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ActivityMainBinding
@@ -36,6 +37,7 @@ import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.displayArtist
 import android.text.InputType
 import android.widget.EditText
 import androidx.appcompat.app.AlertDialog
@@ -80,6 +82,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private val executorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingCloudSection: CloudSection? = null
+    private var cloudAccountState: CloudAccountState? = null
     
     companion object {
         const val EXTRA_OPEN_CLOUD = "extra_open_cloud"
@@ -366,12 +369,43 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         setSupportActionBar(binding.toolbar)
 
         binding.searchButton.setOnClickListener {
+            if (binding.viewPager.currentItem == TabPosition.CLOUD.position) {
+                val cloud = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment
+                if (cloud?.handleToolbarSearch() == true) return@setOnClickListener
+            }
             SearchActivity.start(this)
         }
 
         binding.moreOptionsButton.setOnClickListener {
             val intent = Intent(this, SettingsActivity::class.java)
             startActivity(intent)
+        }
+
+        binding.toolbarAccountCapsule.setOnClickListener {
+            val cloud = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment
+            cloud?.showAccountDetails()
+        }
+    }
+
+    private fun updateToolbarAccountCapsule() {
+        val state = cloudAccountState
+        val connected = state is CloudAccountState.Connected
+        val onCloudTab = binding.viewPager.currentItem == TabPosition.CLOUD.position
+        binding.toolbarAccountCapsule.visibility = if (connected && onCloudTab) View.VISIBLE else View.GONE
+        if (state is CloudAccountState.Connected) {
+            val name = state.profile?.name?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.cloud_account_default_name)
+            binding.toolbarAccountName.text = name
+            val avatarUrl = state.profile?.avatarUrl
+            if (!avatarUrl.isNullOrBlank()) {
+                binding.toolbarAccountAvatar.load(avatarUrl) {
+                    crossfade(true)
+                    placeholder(R.drawable.ic_meow_cat)
+                    error(R.drawable.ic_meow_cat)
+                }
+            } else {
+                binding.toolbarAccountAvatar.setImageResource(R.drawable.ic_meow_cat)
+            }
         }
     }
 
@@ -466,6 +500,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             TabPosition.GROWTH -> R.string.nav_growth
         })
         if (tab == TabPosition.FOLDERS) binding.fabShuffle.show() else binding.fabShuffle.hide()
+        updateToolbarAccountCapsule()
     }
 
     internal fun shuffleAllSongs() {
@@ -594,6 +629,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun setupObservers() {
+        lifecycleScope.launch {
+            baiduAccountManager.state.collect { state ->
+                cloudAccountState = state
+                updateToolbarAccountCapsule()
+            }
+        }
         viewModel.songs.observe(this, Observer { songs ->
             android.util.Log.d("MainActivity", "Songs updated: ${songs.size} songs")
             updateFragments(songs)
@@ -783,8 +824,8 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
             
             // Update song title and artist
             binding.miniPlayer.miniPlayerTitle.text = song.title ?: mediaItem.mediaMetadata.title?.toString() ?: ""
-            binding.miniPlayer.miniPlayerArtist.text = song.artist ?: mediaItem.mediaMetadata.artist?.toString() 
-                ?: getString(R.string.unknown_artist)
+            binding.miniPlayer.miniPlayerArtist.text =
+                (song.artist ?: mediaItem.mediaMetadata.artist?.toString()).displayArtist(this)
             
             // Load album art
             loadMiniPlayerAlbumArt(song)

@@ -70,7 +70,7 @@ class LibraryFragment : Fragment() {
 
     private fun switchTo(index: Int) {
         if (!isAdded) return
-        binding.createPlaylist.visibility =
+        binding.libraryPlaylistsHeader.visibility =
             if (index == Section.PLAYLISTS.index) View.VISIBLE else View.GONE
         val targetTag = tagFor(index)
         val transaction = childFragmentManager.beginTransaction()

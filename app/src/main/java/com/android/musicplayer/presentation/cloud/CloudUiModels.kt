@@ -6,7 +6,7 @@ import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.CloudFolder
 import com.android.musicplayer.data.model.Song
 
-enum class CloudSection { BROWSE, OFFLINE }
+enum class CloudSection { BROWSE, FAVORITES, OFFLINE }
 
 enum class CloudBrowseMode { NONE, ROOTS, FOLDER, SEARCH }
 

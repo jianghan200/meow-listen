@@ -5,6 +5,7 @@ import com.android.musicplayer.data.model.ListeningSession
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.AppDatabase
 import com.android.musicplayer.data.model.FolderCategory
+import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.FolderProfileMatcher
 import com.android.musicplayer.data.source.local.dao.CategoryListeningStat
 import com.android.musicplayer.data.source.local.dao.DailyListeningStat
@@ -136,17 +137,10 @@ class ListeningStatsRepositoryImp(
 
     override suspend fun getCategoryStats(): List<CategoryListeningStat> = withContext(Dispatchers.IO) {
         val profiles = appDatabase.folderProfileDao.loadAll()
-        val totals = LinkedHashMap<String, Long>()
-        val sessions = LinkedHashMap<String, Int>()
-        appDatabase.listeningStatDao.listeningAttributionRows().forEach { row ->
-            val profile = FolderProfileMatcher.nearest(profiles, row.folderPath)
-            val category = (profile?.categoryValue ?: FolderCategory.fromStored(row.category)).name
-            totals[category] = (totals[category] ?: 0L) + row.listenedMillis
-            sessions[category] = (sessions[category] ?: 0) + 1
-        }
-        totals.map { (category, millis) ->
-            CategoryListeningStat(category, millis, sessions[category] ?: 0)
-        }.sortedByDescending { it.listenedMillis }
+        aggregateCategoryListeningStats(
+            appDatabase.listeningStatDao.listeningAttributionRows(),
+            profiles
+        )
     }
 
     override suspend fun getTagStats(): List<TagListeningStat> = withContext(Dispatchers.IO) {
@@ -170,4 +164,26 @@ class ListeningStatsRepositoryImp(
     override suspend fun getRecentlyPlayedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {
         appDatabase.listeningStatDao.loadRecentlyPlayed(limit)
     }
+}
+
+
+/**
+ * 进度广播会持续写入同一 sessionId 的多条片段；统计“次数”必须按 sessionId 去重，
+ * 否则一次播放会被算成几百上千次。
+ */
+internal fun aggregateCategoryListeningStats(
+    rows: List<ListeningAttributionRow>,
+    profiles: List<FolderProfile>
+): List<CategoryListeningStat> {
+    val totals = LinkedHashMap<String, Long>()
+    val sessionIds = LinkedHashMap<String, MutableSet<String>>()
+    rows.forEach { row ->
+        val profile = FolderProfileMatcher.nearest(profiles, row.folderPath)
+        val category = (profile?.categoryValue ?: FolderCategory.fromStored(row.category)).name
+        totals[category] = (totals[category] ?: 0L) + row.listenedMillis
+        sessionIds.getOrPut(category) { mutableSetOf() }.add(row.sessionId)
+    }
+    return totals.map { (category, millis) ->
+        CategoryListeningStat(category, millis, sessionIds[category]?.size ?: 0)
+    }.sortedByDescending { it.listenedMillis }
 }

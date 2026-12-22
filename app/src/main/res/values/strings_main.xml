@@ -18,6 +18,10 @@
     <string name="main_add_folder">添加音乐文件夹</string>
     <string name="main_no_songs">还没有歌曲，先到设置里添加音乐文件夹</string>
     <string name="main_create_playlist">新建歌单</string>
+    <string name="playlists_header_title">我的歌单</string>
+    <string name="playlists_header_subtitle">把喜欢的故事和歌曲收进来</string>
+    <string name="playlist_hint_title">把喜欢的歌收进歌单</string>
+    <string name="playlist_hint_body">打开任意歌曲，点右侧“…”就能添加到歌单。</string>
     <string name="main_playlist_name_hint">歌单名称</string>
     <string name="main_create">创建</string>
     <string name="main_cancel">取消</string>

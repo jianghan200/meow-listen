@@ -77,16 +77,57 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/space_2"
                             android:layout_weight="1"
-                            android:orientation="vertical">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
                             <TextView
                                 android:id="@+id/app_name_text"
-                                android:layout_width="match_parent"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/app_name"
                                 android:textColor="@color/colorTextPrimary"
                                 android:textSize="@dimen/text_page_title"
                                 android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:id="@+id/toolbar_account_capsule"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:layout_marginStart="10dp"
+                                android:background="@drawable/bg_cloud_account"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="?attr/selectableItemBackground"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingStart="3dp"
+                                android:paddingEnd="9dp"
+                                android:visibility="gone">
+
+                                <ImageView
+                                    android:id="@+id/toolbar_account_avatar"
+                                    android:layout_width="26dp"
+                                    android:layout_height="26dp"
+                                    android:background="@drawable/bg_avatar_round"
+                                    android:clipToOutline="true"
+                                    android:contentDescription="@string/cloud_account_avatar_desc"
+                                    android:padding="2dp"
+                                    android:scaleType="centerCrop"
+                                    android:src="@drawable/ic_meow_cat" />
+
+                                <TextView
+                                    android:id="@+id/toolbar_account_name"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:maxWidth="80dp"
+                                    android:textColor="@color/colorTextPrimary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold"
+                                    tools:text="jaitch" />
+                            </LinearLayout>
 
                         </LinearLayout>
 

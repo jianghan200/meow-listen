@@ -42,6 +42,12 @@
             android:layout_height="match_parent" />
 
         <include
+            android:id="@+id/cloud_favorites"
+            layout="@layout/view_cloud_favorites"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <include
             android:id="@+id/cloud_offline"
             layout="@layout/view_cloud_offline"
             android:layout_width="match_parent"

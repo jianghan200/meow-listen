@@ -9,7 +9,7 @@
     <string name="empty_genres_desc">歌曲扫描完成后，流派会自动出现在这里。</string>
     <string name="empty_playlists_title">还没有歌单</string>
     <string name="empty_playlists_desc">新建一个歌单，把喜欢的歌放进来一起听。</string>
-    <string name="empty_playlist_subtitle">空播放列表</string>
+    <string name="empty_playlist_subtitle">空歌单 · 点开添加歌曲</string>
     <string name="empty_home_most_title">还没有播放记录</string>
     <string name="empty_home_most_desc">听过的音乐和故事会出现在这里。</string>
     <string name="empty_home_recent_title">最近还没有听歌</string>

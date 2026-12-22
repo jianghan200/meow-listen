@@ -12,6 +12,7 @@ import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.HolderSongBinding
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter.SongViewHolder
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.displayArtist
 import java.io.File
 import kotlin.properties.Delegates
 
@@ -68,7 +69,7 @@ internal class PlaylistAdapter(val mListener: OnPlaylistAdapterListener) :
 
         fun onBind(song: Song) {
             currentId = song.id
-            binding.musicItemArtistTextView.text = song.artist.orEmpty()
+            binding.musicItemArtistTextView.text = song.artist.displayArtist(binding.root.context)
             binding.musicItemNameTextView.text = song.title ?: ""
 
             // 先显示占位符

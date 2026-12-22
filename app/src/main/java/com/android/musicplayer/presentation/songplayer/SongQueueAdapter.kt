@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
+import com.android.musicplayer.utils.displayArtist
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ItemSongQueueBinding
 import java.util.Locale
@@ -87,7 +88,7 @@ class SongQueueAdapter(
             binding.songQueueItemSubtitleTextView.text = if (subtitleParts.isNotEmpty()) {
                 subtitleParts.joinToString(" • ")
             } else {
-                song.artist ?: context.getString(R.string.unknown_artist)
+                song.artist.displayArtist(context)
             }
 
             binding.songQueueItemIndexTextView.text =
