@@ -80,7 +80,7 @@ class LibraryFragment : Fragment() {
                 else -> R.drawable.meow_story_folder_dawn
             }
         )
-        binding.createPlaylist.visibility =
+        binding.libraryPlaylistsHeader.visibility =
             if (index == Section.PLAYLISTS.index) View.VISIBLE else View.GONE
         val targetTag = tagFor(index)
         val transaction = childFragmentManager.beginTransaction()

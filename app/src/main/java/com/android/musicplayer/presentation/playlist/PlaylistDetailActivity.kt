@@ -1,6 +1,7 @@
 package com.android.musicplayer.presentation.playlist
 
 import android.content.Intent
+import com.android.musicplayer.utils.displayArtist
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.core.view.isVisible
@@ -155,10 +156,11 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
                 setBackgroundDrawableResource(android.R.color.transparent)
                 setGravity(Gravity.BOTTOM)
                 setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
+                    minOf(resources.displayMetrics.widthPixels, resources.getDimensionPixelSize(R.dimen.search_dialog_max_width)),
                     WindowManager.LayoutParams.WRAP_CONTENT
                 )
-                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                picker.searchEditText.requestFocus()
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
             }
         }
     }
@@ -194,7 +196,7 @@ class PlaylistDetailActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListen
             
             fun bind(song: Song) {
                 binding.musicItemNameTextView.text = song.title ?: ""
-                binding.musicItemArtistTextView.text = song.artist ?: ""
+                binding.musicItemArtistTextView.text = song.artist.displayArtist(binding.root.context)
                 
                 binding.musicItemAvatarImageView.loadStoryCover(song)
                 binding.songMore.apply {

@@ -10,7 +10,9 @@ import com.android.player.exo.OnExoPlayerManagerCallback
 import com.android.player.notification.PlayerNotificationManager
 import com.android.player.util.PlayerPreferences
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.android.player.exo.findPlaybackUserMessage
 import java.util.*
 
 class SongPlayerService : Service(), OnExoPlayerManagerCallback {
@@ -127,6 +129,12 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         mCallback?.onIsPlayingChanged(isPlaying)
     }
 
+    override fun onPlaybackError(mediaItem: MediaItem?, error: PlaybackException) {
+        // 只上报错误码和可选的用户提示，不把媒体 URI 或 HTTP 细节发给界面。
+        android.util.Log.w("SongPlayerService", "Playback failed: ${error.errorCodeName}")
+        mCallback?.onPlaybackError(mediaItem, error.errorCode, error.findPlaybackUserMessage())
+    }
+
     override fun onUpdateProgress(duration: Long, position: Long) {
         recordListeningProgress(position)
         mCallback?.updateSongProgress(duration, position)
@@ -148,6 +156,7 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         if (delta <= 0L || delta > MAX_PROGRESS_DELTA_MILLIS) return
 
         val metadata = mediaItem.mediaMetadata
+        val extras = metadata.extras
         val intent = Intent(ACTION_LISTENING_PROGRESS).apply {
             setPackage(packageName)
             putExtra(EXTRA_LISTENED_MILLIS, delta)
@@ -158,6 +167,9 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
             putExtra(EXTRA_SONG_ARTWORK, metadata.artworkUri?.path)
             putExtra(EXTRA_SONG_ALBUM, metadata.albumTitle?.toString())
             putExtra(EXTRA_SONG_GENRE, metadata.genre?.toString())
+            putExtra(EXTRA_SONG_SOURCE, extras?.getString(EXTRA_META_SOURCE))
+            putExtra(EXTRA_SONG_REMOTE_PATH, extras?.getString(EXTRA_META_REMOTE_PATH))
+            putExtra(EXTRA_SONG_LOCAL_PATH, extras?.getString(EXTRA_META_LOCAL_PATH))
             putExtra(EXTRA_SESSION_ID, currentSessionId)
         }
         sendBroadcast(intent)
@@ -215,6 +227,12 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         private const val EXTRA_SONG_ARTWORK = "extra_song_artwork"
         private const val EXTRA_SONG_ALBUM = "extra_song_album"
         private const val EXTRA_SONG_GENRE = "extra_song_genre"
+        private const val EXTRA_SONG_SOURCE = "extra_song_source"
+        private const val EXTRA_SONG_REMOTE_PATH = "extra_song_remote_path"
+        private const val EXTRA_SONG_LOCAL_PATH = "extra_song_local_path"
         private const val EXTRA_SESSION_ID = "extra_session_id"
+        private const val EXTRA_META_SOURCE = "meow.source"
+        private const val EXTRA_META_REMOTE_PATH = "meow.remotePath"
+        private const val EXTRA_META_LOCAL_PATH = "meow.localFilePath"
     }
 }

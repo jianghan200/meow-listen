@@ -1,0 +1,26 @@
+{
+  "name": "meow-listen-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OAuth token broker for the 猫听听 Android app's Baidu Netdisk integration",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate:local": "wrangler d1 migrations apply meow-listen-oauth --local",
+    "db:migrate:remote": "wrangler d1 migrations apply meow-listen-oauth --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "wrangler": "4.173.1"
+  }
+}

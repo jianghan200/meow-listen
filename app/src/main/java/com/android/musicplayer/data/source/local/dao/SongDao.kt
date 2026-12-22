@@ -21,6 +21,9 @@ interface SongDao {
     @Query("DELETE FROM Song")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM Song WHERE id = :songId")
+    suspend fun deleteById(songId: String): Int
+
     @Query("SELECT * FROM Song where id = :songId")
     suspend fun loadOneBySongId(songId: Long): Song?
 

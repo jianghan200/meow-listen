@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import com.android.musicplayer.data.repository.ListeningStatsRepositoryImp
 import com.android.musicplayer.data.repository.PlaylistRepositoryImp
+import com.android.musicplayer.data.source.local.dao.CloudDownloadDao
+import com.android.musicplayer.data.source.local.dao.FolderProfileDao
 import com.android.musicplayer.data.source.local.AppDatabase
 import com.android.musicplayer.data.source.local.dao.MusicFolderDao
 import com.android.musicplayer.data.source.local.dao.SongDao
@@ -16,7 +18,8 @@ val DatabaseModule = module {
     single { createAppDatabase(get()) }
     single { createSongDao(get()) }
     single { createMusicFolderDao(get()) }
-    single { createPlaylistRepository(get()) }
+    single { createCloudDownloadDao(get()) }
+    single { createFolderProfileDao(get()) }
     single { createListeningStatsRepository(get()) }
 }
 
@@ -26,7 +29,15 @@ internal fun createAppDatabase(application: Application): AppDatabase {
         AppDatabase::class.java,
         AppDatabase.DB_NAME
     )
-        .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        .addMigrations(
+            MIGRATION_2_3,
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8,
+            MIGRATION_8_9
+        )
         .fallbackToDestructiveMigration(true) // allows database to be cleared after upgrading version
         .build()
 }
@@ -105,6 +116,60 @@ val MIGRATION_6_7 = androidx.room.migration.Migration(6, 7) {
     it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_sessionId ON listening_sessions(sessionId)")
     it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_folderPath ON listening_sessions(folderPath)")
     it.execSQL("CREATE INDEX IF NOT EXISTS index_listening_sessions_listenedAt ON listening_sessions(listenedAt)")
+}
+
+val MIGRATION_7_8 = androidx.room.migration.Migration(7, 8) {
+    it.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS cloud_downloads (
+            songId TEXT NOT NULL,
+            fsId INTEGER NOT NULL,
+            remotePath TEXT NOT NULL,
+            title TEXT NOT NULL,
+            mimeType TEXT,
+            sizeBytes INTEGER NOT NULL,
+            fileName TEXT NOT NULL,
+            state TEXT NOT NULL,
+            errorReason TEXT,
+            downloadedBytes INTEGER NOT NULL,
+            createdAt INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            completedAt INTEGER,
+            PRIMARY KEY(songId)
+        )
+        """.trimIndent()
+    )
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_downloads_state ON cloud_downloads(state)")
+    it.execSQL("CREATE INDEX IF NOT EXISTS index_cloud_downloads_fsId ON cloud_downloads(fsId)")
+}
+
+val MIGRATION_8_9 = androidx.room.migration.Migration(8, 9) {
+    it.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS folder_profiles (
+            path TEXT NOT NULL,
+            name TEXT,
+            category TEXT NOT NULL,
+            tags TEXT NOT NULL,
+            isFavorite INTEGER NOT NULL,
+            isExposed INTEGER NOT NULL,
+            updatedAt INTEGER NOT NULL,
+            PRIMARY KEY(path)
+        )
+        """.trimIndent()
+    )
+    it.execSQL("ALTER TABLE listening_stats ADD COLUMN category TEXT")
+    it.execSQL("ALTER TABLE listening_stats ADD COLUMN tags TEXT")
+    it.execSQL("ALTER TABLE listening_sessions ADD COLUMN category TEXT")
+    it.execSQL("ALTER TABLE listening_sessions ADD COLUMN tags TEXT")
+}
+
+fun createFolderProfileDao(appDatabase: AppDatabase): FolderProfileDao {
+    return appDatabase.folderProfileDao
+}
+
+fun createCloudDownloadDao(appDatabase: AppDatabase): CloudDownloadDao {
+    return appDatabase.cloudDownloadDao
 }
 
 fun createSongDao(appDatabase: AppDatabase): SongDao {

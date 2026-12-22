@@ -16,7 +16,10 @@ import com.android.player.SongPlayerViewModel.Companion.getPlayerViewModelInstan
 import com.android.player.service.OnPlayerServiceCallback
 import com.android.player.service.SongPlayerService
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import android.widget.Toast
+import com.android.player.exo.findPlaybackUserMessage
 
 open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback {
     
@@ -239,7 +242,26 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
         songPlayerViewModel.updateMediaItem(mediaItem)
     }
 
+    override fun onPlaybackError(mediaItem: MediaItem?, errorCode: Int, userMessage: String?) {
+        if (isFinishing || isDestroyed) return
+        val message = userMessage?.takeIf { it.isNotBlank() } ?: when (errorCode) {
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> getString(R.string.playback_error_network)
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+            PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> getString(R.string.playback_error_source)
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> getString(R.string.playback_error_format)
+            else -> getString(R.string.playback_error_generic)
+        }
+        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+    }
+
     private fun unbindService() {
+        mService?.removeListener()
         if (mBound) {
             unbindService(mConnection)
             mBound = false
@@ -247,6 +269,8 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     override fun onDestroy() {
+        // 先解除回调再解绑，避免单例 Service 继续持有已销毁的 Activity。
+        mHandler.removeCallbacksAndMessages(null)
         unbindService()
         mService = null
         super.onDestroy()

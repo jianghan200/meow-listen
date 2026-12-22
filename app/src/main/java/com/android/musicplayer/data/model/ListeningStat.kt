@@ -12,5 +12,7 @@ data class ListeningStat(
     val folderPath: String?,
     val folderName: String?,
     val listenedMillis: Long = 0L,
-    val lastListenedAt: Long = 0L
+    val lastListenedAt: Long = 0L,
+    val category: String? = null,
+    val tags: String? = null
 )

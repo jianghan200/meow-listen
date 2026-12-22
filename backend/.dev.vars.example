@@ -1,0 +1,34 @@
+# Copy this file to .dev.vars and fill in real local values.
+# .dev.vars is gitignored. Never commit real client secrets or encryption keys.
+#
+# Generate the encryption key with: openssl rand -base64 32
+
+BAIDU_CLIENT_ID=REPLACE_WITH_BAIDU_CLIENT_ID
+BAIDU_CLIENT_SECRET=REPLACE_WITH_BAIDU_CLIENT_SECRET
+BAIDU_REDIRECT_URI=http://localhost:8787/oauth/baidu/callback
+PUBLIC_BASE_URL=http://localhost:8787
+APP_RESULT_DEEPLINK=meowlisten://baidu-oauth/complete
+TOKEN_ENCRYPTION_KEY=REPLACE_WITH_BASE64_32_BYTE_KEY
+
+# --- Video learning extension (see README.md) ------------------------------
+# Administrative API key used for X-Meow-Admin-Key (membership codes / grants).
+ADMIN_API_KEY=REPLACE_WITH_LONG_RANDOM_ADMIN_KEY
+
+# OpenAI-compatible ASR provider used by POST /v1/learning/ai/transcribe.
+ASR_API_BASE_URL=https://api.openai.com/v1
+ASR_API_KEY=REPLACE_WITH_ASR_API_KEY
+ASR_MODEL=whisper-1
+
+# OpenAI-compatible LLM provider used by POST /v1/learning/ai/word.
+LLM_API_BASE_URL=https://api.deepseek.com/v1
+LLM_API_KEY=REPLACE_WITH_LLM_API_KEY
+LLM_MODEL=deepseek-chat
+
+# Azure Speech pronunciation assessment (POST /v1/learning/ai/pronunciation).
+AZURE_SPEECH_KEY=REPLACE_WITH_AZURE_SPEECH_KEY
+AZURE_SPEECH_REGION=eastasia
+
+# Optional game-platform integration. Leave blank to disable webhook delivery.
+GAME_PLATFORM_SERVICE_KEY=REPLACE_WITH_GAME_SERVICE_KEY
+GAME_PLATFORM_WEBHOOK_URL=https://REPLACE_WITH_GAME_HOST/webhooks/rewards
+GAME_PLATFORM_WEBHOOK_SECRET=REPLACE_WITH_WEBHOOK_HMAC_SECRET

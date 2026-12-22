@@ -59,3 +59,32 @@
 - 资源：内存泄漏（LeakCanary）、文件句柄、播放器释放
 
 
+
+
+---
+
+## 当前自动化测试覆盖（2026-12）
+
+- 后端：`cd backend && npm test`（Vitest，71 个用例）与 `npm run typecheck`。覆盖匿名会话、OAuth 回调/幂等、token 刷新轮换、D1 锁、AES-GCM、登出与错误码。
+- App 单元测试：纯 JVM + Robolectric；重点覆盖：
+  - `CloudPathPolicyTest`、`AudioFormatsTest`：授权边界与音频扩展名；
+  - `BaiduAccountManagerTest`：登录、取消、拒绝、pending 恢复、刷新窗口/单飞/并发/429 重试、reauth、logout、存储失败；
+  - `BaiduCloudApiClientTest`：百度请求参数、响应解析、errno/HTTP 错误映射；
+  - `BaiduBackendClientTest`：Broker 协议、会话 secret 头、HTTPS 配置校验、错误码；
+  - `CloudMusicRepositoryImplTest`：目录过滤/排序/分页、授权路径拒绝、dlink 签名/缓存/会话隔离、401/403 强制刷新重试、永久授权失败；
+  - `CloudDownloadManagerTest`：真实 OkHttp + MockWebServer 的 200 下载、Range 续传、403 刷新、等待 Wi-Fi、暂停保留 `.part`、授权失败批量标记、取消与删除、前台服务被拒绝；
+  - `MainActivitySmokeTest`（Robolectric）：Koin 启动、五个底部 Tab、未配置后端的登录页、离线页切换、下载通知深链；
+  - `BaiduOAuthCallbackActivityTest`（Robolectric）：深链仅转发 status/reason 并打开云盘页；
+  - `KoinModuleTest` 与原有仓库/播放器测试继续保留。
+- Player：Mockito 5（兼容 JDK 17/21）下的原有 `ExoPlayerManagerTest`。
+
+### 仍需真机/真实环境的验证
+
+- 真实百度 OAuth（授权页展示、选择文件夹/全盘、拒绝/取消）、真实 `list`/`filemetas`/dlink；
+- 真实音频流在 ExoPlayer 中的播放、切歌、缓冲、后台与系统通知；
+- 真实文件系统在低存储、SD 卡、权限/通知被拒绝、Doze/厂商后台限制下的行为；
+- Android 13+ 通知权限运行时流程、Android 15 dataSync 配额到点后的暂停与重试；
+- 覆盖升级安装的 Room 7→8 迁移（保留所有本地数据）；
+- 深浅色、字体放大、TalkBack 与多尺寸屏幕的 UI 人工验收。
+
+在配置真实 AppKey/SecretKey、公网 HTTPS 回调与审核通过前，不应把上述链路标记为已验证。

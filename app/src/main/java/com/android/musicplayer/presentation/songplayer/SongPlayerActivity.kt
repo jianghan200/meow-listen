@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
@@ -26,6 +27,7 @@ import com.android.musicplayer.utils.NaturalNameComparator
 import com.android.musicplayer.utils.StatusBarUtils
 import com.android.player.BaseSongPlayerActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.ActivityOptionsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
@@ -53,7 +55,27 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent, fromRecreation = false)
+    }
+
+    /**
+     * 处理启动 / 新 Intent。屏幕旋转等重建场景只恢复队列快照，不按启动 Intent 里的
+     * 原始歌曲重新播放：当前曲目与进度归 ViewModel / 播放服务所有。
+     */
+    private fun handleIntent(intent: Intent?, fromRecreation: Boolean) {
         intent?.extras?.apply {
+            if (containsKey(EXTRA_QUEUE_READY)) {
+                val snapshot = PlaybackQueueStore.current()
+                if (snapshot != null) {
+                    mSongList = snapshot.songs.toMutableList()
+                    queueSource = snapshot.queueSource
+                    queueName = snapshot.queueName
+                    updateQueueSongs()
+                    updateQueueMetadata()
+                }
+            }
+
             if (containsKey(PLAY_LIST_KEY)) {
                 mSongList = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     getParcelableArrayList(PLAY_LIST_KEY, Song::class.java)
@@ -74,21 +96,37 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 updateQueueMetadata()
             }
 
-            if (containsKey(Song::class.java.name)) {
-                mSong = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    getParcelable(Song::class.java.name, Song::class.java)
-                } else {
-                    @Suppress("DEPRECATION")
-                    getParcelable<Song>(Song::class.java.name)
+            // 进程死亡重建时 ViewModel 里没有当前曲目，仍需要消费启动 Intent 恢复播放。
+            val hasActiveMedia = songPlayerViewModel.mediaItemData.value != null
+            if (!fromRecreation || !hasActiveMedia) {
+                if (containsKey(Song::class.java.name)) {
+                    mSong = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        getParcelable(Song::class.java.name, Song::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        getParcelable<Song>(Song::class.java.name)
+                    }
+                    setData(mSong)
                 }
-                setData(mSong)
-            }
 
-            if (containsKey(MEDIA_ITEM_KEY)) {
-                mSong = Gson().fromJson(getString(MEDIA_ITEM_KEY), Song::class.java)
-                setData(mSong)
+                if (containsKey(MEDIA_ITEM_KEY)) {
+                    mSong = Gson().fromJson(getString(MEDIA_ITEM_KEY), Song::class.java)
+                    setData(mSong)
+                }
             }
         }
+    }
+
+    /** 平板：播放队列以居中悬浮面板显示，避免整行横跨 1280dp 屏幕。 */
+    private fun setupTabletPlayerLayout() {
+        if (!resources.getBoolean(R.bool.is_tablet)) return
+        val maxWidth = resources.getDimensionPixelSize(R.dimen.queue_sheet_max_width)
+        val screenWidth = resources.displayMetrics.widthPixels
+        val sheet = binding.songPlayerQueueBottomSheet
+        val lp = sheet.layoutParams as CoordinatorLayout.LayoutParams
+        lp.width = minOf(screenWidth, maxWidth)
+        lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        sheet.layoutParams = lp
     }
 
     fun setData(song : Song?){
@@ -126,7 +164,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
 
         setupQueueUi()
-        onNewIntent(intent)
+        setupTabletPlayerLayout()
+        handleIntent(intent, fromRecreation = savedInstanceState != null)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -333,6 +372,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             NaturalNameComparator.compare(left.title.orEmpty(), right.title.orEmpty())
         }
         mSongList = songs.toMutableList()
+        PlaybackQueueStore.updateSongs(songs)
         queueAdapter.submitSongs(songs)
         binding.songPlayerQueueCountTextView.text = getString(R.string.songs_count, songs.size)
         scrollQueueToCurrent(animated = false)
@@ -347,12 +387,14 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             QUEUE_SOURCE_GENRE -> R.string.song_player_queue_source_genre
             QUEUE_SOURCE_FOLDER -> R.string.song_player_queue_source_folder
             QUEUE_SOURCE_PLAYLIST -> R.string.song_player_queue_source_playlist
+            QUEUE_SOURCE_CLOUD -> R.string.song_player_queue_source_cloud
             else -> R.string.song_player_queue_source_all
         }
 
         val displayName = when {
+            source == QUEUE_SOURCE_CLOUD && !queueName.isNullOrBlank() ->
+                getString(sourceRes) + " · " + queueName
             !queueName.isNullOrBlank() -> queueName
-            source == QUEUE_SOURCE_ALL -> getString(sourceRes)
             else -> getString(sourceRes)
         }
         binding.songPlayerToolbar.subtitle = displayName
@@ -387,7 +429,8 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         }
         binding.songPlayerTitleTextView.text = aSong.title
         binding.songPlayerSingerNameTextView.text = aSong.artist
-
+        // v1 网盘歌曲不写入本地歌曲表，因此不提供“喜欢”；避免把远程路径写入本地曲库。
+        binding.songPlayerFavoriteImageView.visibility = if (aSong.isCloud) View.GONE else View.VISIBLE
         checkFavoriteStatus()
 
         // 先显示占位符
@@ -402,7 +445,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
                 CachePolicy.ENABLED
                 error(R.drawable.meow_story_moon)
             }
-        } else {
+        } else if (!aSong.isCloud) {
             // 异步加载专辑封面
             val contentResolver: ContentResolver? = contentResolver
             AlbumArtLoader.loadAlbumArtAsync(aSong, contentResolver) { song, albumArtPath ->
@@ -436,9 +479,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
             queueSource: String = QUEUE_SOURCE_ALL,
             queueName: String? = null
         ) {
+            // 队列放在进程内快照，不进入 Intent；避免大文件夹触发 Binder 大小限制。
+            PlaybackQueueStore.set(songList, queueSource, queueName)
             val intent = Intent(context, SongPlayerActivity::class.java).apply {
                 putExtra(Song::class.java.name, song)
-                putExtra(PLAY_LIST_KEY, songList)
+                putExtra(EXTRA_QUEUE_READY, true)
                 putExtra(EXTRA_QUEUE_SOURCE, queueSource)
                 queueName?.let { putExtra(EXTRA_QUEUE_NAME, it) }
             }
@@ -456,6 +501,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
         const val EXTRA_QUEUE_SOURCE = "EXTRA_QUEUE_SOURCE"
         const val EXTRA_QUEUE_NAME = "EXTRA_QUEUE_NAME"
+        private const val EXTRA_QUEUE_READY = "EXTRA_QUEUE_READY"
 
         const val QUEUE_SOURCE_ALL = "ALL"
         const val QUEUE_SOURCE_ALBUM = "ALBUM"
@@ -463,6 +509,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
         const val QUEUE_SOURCE_GENRE = "GENRE"
         const val QUEUE_SOURCE_FOLDER = "FOLDER"
         const val QUEUE_SOURCE_PLAYLIST = "PLAYLIST"
+        const val QUEUE_SOURCE_CLOUD = "CLOUD"
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -482,6 +529,7 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun toggleFavorite() {
         val song = mSong ?: return
+        if (song.isCloud) return
         lifecycleScope.launch {
             try {
                 if (favoritePlaylistId == -1L) {
@@ -514,6 +562,11 @@ class SongPlayerActivity : BaseSongPlayerActivity() {
 
     private fun checkFavoriteStatus() {
         val song = mSong ?: return
+        if (song.isCloud) {
+            isFavorite = false
+            updateFavoriteIcon()
+            return
+        }
         lifecycleScope.launch {
             try {
                 if (favoritePlaylistId == -1L) {

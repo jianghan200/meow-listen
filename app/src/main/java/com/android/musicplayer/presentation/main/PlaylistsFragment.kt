@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.Playlist
 import com.android.musicplayer.databinding.ItemPlaylistBinding
+import com.android.musicplayer.databinding.ItemPlaylistHintBinding
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.presentation.playlist.PlaylistDetailActivity
 import kotlinx.coroutines.launch
@@ -18,6 +19,11 @@ import org.koin.android.ext.android.inject
 class PlaylistsFragment : BaseTabFragment() {
 
     private var adapter: PlaylistsAdapter? = null
+
+    sealed interface PlaylistRow {
+        data class Entry(val playlist: Playlist) : PlaylistRow
+        data object Hint : PlaylistRow
+    }
     private val playlistRepository: PlaylistRepository by inject()
 
     override fun emptyStateText(): Pair<Int, Int> =
@@ -32,7 +38,13 @@ class PlaylistsFragment : BaseTabFragment() {
         // Load playlists from repository
         lifecycleScope.launch {
             val playlists = playlistRepository.getAllPlaylists()
-            adapter?.submitList(playlists)
+            val rows = buildList {
+                playlists.forEach { add(PlaylistRow.Entry(it)) }
+                if (playlists.isNotEmpty() && playlists.all { it.songCount == 0 }) {
+                    add(PlaylistRow.Hint)
+                }
+            }
+            adapter?.submitList(rows)
         }
     }
 
@@ -41,19 +53,27 @@ class PlaylistsFragment : BaseTabFragment() {
     }
 
     inner class PlaylistsAdapter :
-        ListAdapter<Playlist, PlaylistsAdapter.PlaylistViewHolder>(PlaylistDiff) {
+        ListAdapter<PlaylistRow, RecyclerView.ViewHolder>(PlaylistDiff) {
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PlaylistViewHolder {
-            val binding = ItemPlaylistBinding.inflate(
-                LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
-            return PlaylistViewHolder(binding)
+        override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+            is PlaylistRow.Entry -> TYPE_ENTRY
+            PlaylistRow.Hint -> TYPE_HINT
         }
 
-        override fun onBindViewHolder(holder: PlaylistViewHolder, position: Int) {
-            holder.bind(getItem(position))
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(parent.context)
+            return if (viewType == TYPE_HINT) {
+                HintViewHolder(ItemPlaylistHintBinding.inflate(inflater, parent, false))
+            } else {
+                PlaylistViewHolder(ItemPlaylistBinding.inflate(inflater, parent, false))
+            }
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = getItem(position)) {
+                is PlaylistRow.Entry -> (holder as PlaylistViewHolder).bind(row.playlist)
+                PlaylistRow.Hint -> (holder as HintViewHolder).bind()
+            }
         }
 
         inner class PlaylistViewHolder(private val binding: ItemPlaylistBinding) :
@@ -75,6 +95,15 @@ class PlaylistsFragment : BaseTabFragment() {
 
                 binding.playlistMore.setOnClickListener {
                     showPlaylistOptionsMenu(playlist)
+                }
+            }
+        }
+
+        inner class HintViewHolder(private val binding: ItemPlaylistHintBinding) :
+            RecyclerView.ViewHolder(binding.root) {
+            fun bind() {
+                binding.playlistHintRoot.setOnClickListener {
+                    (activity as? MainActivity)?.showCreatePlaylistDialog()
                 }
             }
         }
@@ -129,11 +158,19 @@ class PlaylistsFragment : BaseTabFragment() {
             .show()
     }
 
-    private object PlaylistDiff : DiffUtil.ItemCallback<Playlist>() {
-        override fun areItemsTheSame(oldItem: Playlist, newItem: Playlist): Boolean =
-            oldItem.id == newItem.id
+    private object PlaylistDiff : DiffUtil.ItemCallback<PlaylistRow>() {
+        override fun areItemsTheSame(oldItem: PlaylistRow, newItem: PlaylistRow): Boolean = when {
+            oldItem is PlaylistRow.Entry && newItem is PlaylistRow.Entry -> oldItem.playlist.id == newItem.playlist.id
+            oldItem is PlaylistRow.Hint && newItem is PlaylistRow.Hint -> true
+            else -> false
+        }
 
-        override fun areContentsTheSame(oldItem: Playlist, newItem: Playlist): Boolean =
+        override fun areContentsTheSame(oldItem: PlaylistRow, newItem: PlaylistRow): Boolean =
             oldItem == newItem
+    }
+
+    private companion object {
+        const val TYPE_ENTRY = 0
+        const val TYPE_HINT = 1
     }
 }

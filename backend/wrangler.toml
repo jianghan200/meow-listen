@@ -1,0 +1,38 @@
+name = "meow-listen-backend"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# D1 binding used by the Worker. Create the database with:
+#   npx wrangler d1 create meow-listen-oauth
+# and paste the returned database_id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "meow-listen-oauth"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Non-secret configuration. Replace these values before deploying, or override
+# them with `wrangler secret put` / the Cloudflare dashboard.
+#
+# BAIDU_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY are deliberately NOT stored here;
+# set them with `wrangler secret put`. Wrangler can only attach secrets to a
+# Worker that has already been deployed once; see README.md production setup.
+[vars]
+BAIDU_CLIENT_ID = "REPLACE_WITH_BAIDU_CLIENT_ID"
+BAIDU_REDIRECT_URI = "https://api.example.com/oauth/baidu/callback"
+PUBLIC_BASE_URL = "https://api.example.com"
+APP_RESULT_DEEPLINK = "meowlisten://baidu-oauth/complete"
+
+# ---------------------------------------------------------------------------
+# Learning / video-lesson extension. Secrets (ADMIN_API_KEY, ASR_API_KEY,
+# LLM_API_KEY, AZURE_SPEECH_KEY, GAME_PLATFORM_SERVICE_KEY,
+# GAME_PLATFORM_WEBHOOK_SECRET) must be set with `wrangler secret put`; see
+# README.md. The AI values below are non-secret defaults and can be changed.
+# ---------------------------------------------------------------------------
+ASR_API_BASE_URL = "https://api.openai.com/v1"
+ASR_MODEL = "whisper-1"
+LLM_API_BASE_URL = "https://api.deepseek.com/v1"
+LLM_MODEL = "deepseek-chat"
+AZURE_SPEECH_REGION = "eastasia"
+# Set this to the game platform webhook before linking game players.
+# GAME_PLATFORM_WEBHOOK_URL = "https://REPLACE_WITH_GAME_HOST/webhooks/rewards"

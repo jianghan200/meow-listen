@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_queue_sheet"
+    android:orientation="vertical"
+    android:paddingTop="12dp"
+    android:paddingBottom="24dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_song_player_drag_handle" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/space_5"
+            android:paddingEnd="@dimen/space_5">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:id="@+id/word_image_frame"
+                    android:layout_width="@dimen/video_word_image_size"
+                    android:layout_height="@dimen/video_word_image_size"
+                    android:background="@drawable/bg_video_word_image">
+
+                    <TextView
+                        android:id="@+id/word_emoji"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:textSize="58sp"
+                        tools:text="🍎" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_4"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/word_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="28sp"
+                        android:textStyle="bold"
+                        tools:text="apple" />
+
+                    <TextView
+                        android:id="@+id/word_phonetic"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_body"
+                        tools:text="/ˈæpl/" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/word_level_chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_meow_chip"
+                            android:paddingStart="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="4dp"
+                            android:textColor="@color/colorTextPrimary"
+                            android:textSize="@dimen/text_caption"
+                            android:textStyle="bold"
+                            tools:text="启蒙" />
+
+                        <TextView
+                            android:id="@+id/word_pos_chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/space_2"
+                            android:background="@drawable/bg_meow_chip"
+                            android:paddingStart="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="4dp"
+                            android:textColor="@color/colorTextPrimary"
+                            android:textSize="@dimen/text_caption"
+                            android:textStyle="bold"
+                            tools:text="n." />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/word_meaning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:lineSpacingExtra="3dp"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="@dimen/text_section_title"
+                android:textStyle="bold"
+                tools:text="苹果" />
+
+            <LinearLayout
+                android:id="@+id/word_en_definition_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/word_english_definition_label"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <TextView
+                    android:id="@+id/word_en_definition"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_body"
+                    tools:text="n. fruit with red or yellow or green skin and sweet to tart crisp whitish flesh" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/word_context_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@drawable/bg_video_sentence"
+                android:orientation="vertical"
+                android:padding="@dimen/space_4"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/word_context_label"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <ImageView
+                    android:id="@+id/word_context_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="156dp"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:background="@drawable/bg_video_thumb"
+                    android:clipToOutline="true"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    tools:src="@drawable/scene_sunrise"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/word_context_video"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="@dimen/text_body"
+                    android:textStyle="bold"
+                    tools:text="《Peppa Pig S01E01》 · 0:12" />
+
+                <LinearLayout
+                    android:id="@+id/word_context_actions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/word_context_audio"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:minHeight="44dp"
+                        android:text="@string/word_context_audio"
+                        app:icon="@drawable/ic_volume"
+                        app:iconGravity="textStart"
+                        app:iconPadding="4dp"
+                        app:iconSize="18dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/word_context_jump"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:minHeight="44dp"
+                        android:text="@string/word_context_jump" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/word_context_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/word_context_hint"
+                    android:textColor="@color/colorTextHint"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/word_example_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@drawable/bg_video_sentence"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="@dimen/space_4"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/word_example_label"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <TextView
+                    android:id="@+id/word_example_en"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="@dimen/text_card_title"
+                    android:textStyle="bold"
+                    tools:text="I eat an apple every day." />
+
+                <TextView
+                    android:id="@+id/word_example_zh"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_body"
+                    tools:text="我每天吃一个苹果。" />
+
+                <TextView
+                    android:id="@+id/word_example_audio_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2"
+                    android:drawableStart="@drawable/ic_volume"
+                    android:drawablePadding="4dp"
+                    android:drawableTint="@color/colorTextAccent"
+                    android:gravity="center_vertical"
+                    android:text="@string/word_example_audio_hint"
+                    android:textColor="@color/colorTextAccent"
+                    android:textSize="@dimen/text_caption"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/word_ai_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:background="@drawable/bg_video_sentence"
+                android:orientation="vertical"
+                android:padding="@dimen/space_4"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/word_ai_meaning_label"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <TextView
+                    android:id="@+id/word_ai_meaning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="@dimen/text_card_title"
+                    android:textStyle="bold"
+                    tools:text="苹果是一种圆形的水果。" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:text="@string/word_ai_example_label"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+
+                <TextView
+                    android:id="@+id/word_ai_example"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:lineSpacingExtra="3dp"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="@dimen/text_body"
+                    tools:text="I eat an apple every day.\n我每天吃一个苹果。" />
+
+                <TextView
+                    android:id="@+id/word_ai_tip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_3"
+                    android:background="@drawable/bg_meow_chip"
+                    android:lineSpacingExtra="2dp"
+                    android:padding="@dimen/space_3"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption"
+                    tools:text="小提示：圆圆的、甜甜的水果。" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/word_ai_button"
+                style="@style/MeowButton.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:text="@string/word_ai"
+                app:icon="@drawable/ic_sparkle"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="18dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/word_add_button"
+                style="@style/MeowButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_3"
+                android:text="@string/word_add" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/word_remove_button"
+                style="@style/MeowButton.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:text="@string/word_remove"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/word_close_button"
+                style="@style/MeowButton.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_1"
+                android:text="@string/word_close" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

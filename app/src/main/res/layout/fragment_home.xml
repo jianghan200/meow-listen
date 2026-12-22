@@ -20,7 +20,7 @@
             android:id="@+id/home_hero_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="200dp"
+            android:minHeight="@dimen/home_hero_min_height"
             android:background="@drawable/bg_meow_card_yellow"
             android:clipToOutline="true">
 
@@ -30,8 +30,8 @@
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
                 android:src="@drawable/meow_story_sunrise"
-                android:tint="@color/meow_story_scrim"
-                android:tintMode="src_atop"
+                app:tint="@color/meow_story_scrim"
+                app:tintMode="src_atop"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -61,7 +61,7 @@
                 android:contentDescription="@null"
                 android:alpha="0"
                 android:src="@drawable/ic_nav_library"
-                android:tint="@color/colorTextAccent"
+                app:tint="@color/colorTextAccent"
                 android:rotation="-18"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="@id/home_cat" />
@@ -125,6 +125,117 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
 
         <LinearLayout
+            android:id="@+id/home_favorites_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/home_favorite_folders"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="@dimen/text_section_title"
+                android:textStyle="bold" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/home_favorite_folders"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_2"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                tools:itemCount="3"
+                tools:listitem="@layout/item_home_favorite_folder" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/home_video_learning_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:background="@drawable/bg_video_hero"
+            android:clipToOutline="true"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:minHeight="76dp"
+            android:orientation="horizontal"
+            android:padding="@dimen/space_4">
+
+            <FrameLayout
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_circle_icon">
+
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_play_circle"
+                    app:tint="@color/colorTextAccent" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_3"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/home_video_learning_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/video_home_entry_title"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="@dimen/text_list_title"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/home_video_learning_subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/video_home_entry_subtitle_default"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/home_video_learning_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_2"
+                android:background="@drawable/bg_meow_chip"
+                android:paddingStart="8dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="3dp"
+                android:text="@string/video_home_entry_badge"
+                android:textColor="@color/colorTextAccent"
+                android:textSize="@dimen/text_caption"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="@dimen/space_2"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_chevron_right"
+                app:tint="@color/iconColor" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
@@ -186,7 +297,7 @@
                     android:layout_height="20dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_right"
-                    android:tint="@color/colorTextSecondary" />
+                    app:tint="@color/colorTextSecondary" />
             </com.android.musicplayer.presentation.StorybookStatCard>
 
             <com.android.musicplayer.presentation.StorybookStatCard
@@ -245,7 +356,7 @@
                     android:layout_height="20dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_right"
-                    android:tint="@color/colorTextSecondary" />
+                    app:tint="@color/colorTextSecondary" />
             </com.android.musicplayer.presentation.StorybookStatCard>
         </LinearLayout>
 
@@ -273,7 +384,7 @@
                 android:contentDescription="@string/main_shuffle_all"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_shuffle_white"
-                android:tint="@color/iconColor" />
+                app:tint="@color/iconColor" />
 
             <TextView
                 android:id="@+id/home_most_listened_more"

@@ -23,6 +23,7 @@ import com.android.musicplayer.databinding.ItemListeningBarBinding
 import com.android.musicplayer.databinding.ItemListeningHistoryBinding
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
+import com.android.musicplayer.utils.AudioFormats
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,13 +128,20 @@ class ListeningHistoryActivity : AppCompatActivity() {
         )
     }
 
-    private fun ListeningHistoryItem.toSong(): Song = Song(
-        id = songId,
-        title = title,
-        artist = artist ?: getString(R.string.unknown_artist),
-        path = path,
-        albumArt = null
-    )
+    private fun ListeningHistoryItem.toSong(): Song {
+        val isCloud = songId.startsWith(Song.CLOUD_ID_PREFIX)
+        return Song(
+            id = songId,
+            title = title,
+            artist = artist ?: getString(R.string.unknown_artist),
+            path = path,
+            albumArt = null,
+            source = if (isCloud) Song.SOURCE_BAIDU else Song.SOURCE_LOCAL,
+            remoteFsId = if (isCloud) songId.removePrefix(Song.CLOUD_ID_PREFIX).toLongOrNull() else null,
+            remotePath = if (isCloud) path else null,
+            mimeType = if (isCloud) AudioFormats.infoForFileName(path)?.mimeType else null
+        )
+    }
 
     private fun buildHourlyItems(stats: List<HourlyListeningStat>): List<BarItem> {
         val map = stats.associate { it.hour.toIntOrNull().orZero() to it.listenedMillis }

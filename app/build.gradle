@@ -10,6 +10,16 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// 百度网盘登录由公网 Token Broker 完成；这里只配置服务地址，客户端不保存 AppKey/SecretKey。
+def meowBaiduApiBaseUrl = (
+        project.findProperty("meow.baiduApiBaseUrl")
+                ?: System.getenv("MEOW_BAIDU_API_BASE_URL")
+                ?: ""
+).toString().trim()
+def escapedBaiduApiBaseUrl = meowBaiduApiBaseUrl
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+
 android {
     namespace "com.android.musicplayer"
     compileSdkVersion 36
@@ -17,11 +27,12 @@ android {
         applicationId "com.android.musicplayer"
         minSdkVersion 23
         targetSdkVersion 35
-        versionCode 11
-        versionName "1.1"
+        versionCode 12
+        versionName "1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         multiDexEnabled true
+        buildConfigField "String", "BAIDU_BACKEND_BASE_URL", "\"${escapedBaiduApiBaseUrl}\""
         dataBinding {
             enabled = true
         }
@@ -58,6 +69,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     lintOptions {
@@ -72,6 +84,12 @@ android {
             arg("room.schemaLocation", "$projectDir/schemas")
             arg("room.incremental", "true")
             arg("room.expandProjection", "true")
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
         }
     }
 }
@@ -110,16 +128,26 @@ dependencies {
     implementation 'io.coil-kt:coil:1.0.0'
 
     implementation 'com.google.code.gson:gson:2.9.0'
+    implementation "androidx.media3:media3-exoplayer:$media3_version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3_version"
+    implementation "androidx.media3:media3-ui:$media3_version"
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'androidx.browser:browser:1.8.0'
 
     //Test libs
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3'
     androidTestImplementation 'androidx.test.ext:junit:1.1.3'
     androidTestImplementation 'androidx.test:runner:1.4.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.4.0'
-    testImplementation 'org.mockito:mockito-core:4.11.0'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core:1.6.1'
 
     // debugImplementation because LeakCanary should only run in debug builds.
     debugImplementation('com.squareup.leakcanary:leakcanary-android:2.12'){
         because("debugImplementation because LeakCanary should only run in debug builds.")
     }
+
 }

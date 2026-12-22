@@ -13,8 +13,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
+import com.android.musicplayer.data.source.local.dao.CategoryListeningStat
 import com.android.musicplayer.data.source.local.dao.FolderListeningStat
+import com.android.musicplayer.data.source.local.dao.TagListeningStat
 import com.android.musicplayer.databinding.FragmentGrowthBinding
+import com.android.musicplayer.databinding.ItemCategoryStatBinding
 import com.android.musicplayer.databinding.ItemFolderStatBinding
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.presentation.stats.FolderListeningStatsActivity
@@ -29,6 +32,7 @@ class GrowthFragment : Fragment() {
     private val listeningStatsRepository: ListeningStatsRepository by inject()
     private var binding: FragmentGrowthBinding? = null
     private var adapter: FolderStatsAdapter? = null
+    private var categoryAdapter: CategoryStatsAdapter? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -60,6 +64,12 @@ class GrowthFragment : Fragment() {
             adapter = this@GrowthFragment.adapter
             isNestedScrollingEnabled = false
         }
+        categoryAdapter = CategoryStatsAdapter()
+        binding?.growthCategoryStatsRecyclerView?.apply {
+            layoutManager = LinearLayoutManager(requireContext())
+            adapter = this@GrowthFragment.categoryAdapter
+            isNestedScrollingEnabled = false
+        }
         loadStats()
     }
 
@@ -80,6 +90,12 @@ class GrowthFragment : Fragment() {
             val folders = withContext(Dispatchers.IO) {
                 listeningStatsRepository.getFolderStats()
             }
+            val categories = withContext(Dispatchers.IO) {
+                listeningStatsRepository.getCategoryStats()
+            }
+            val tagStats = withContext(Dispatchers.IO) {
+                listeningStatsRepository.getTagStats()
+            }
             val level = ListeningTimeFormatter.levelFor(totalMillis)
             binding?.growthLevelText?.text = getString(R.string.home_growth_level, level)
             binding?.growthTotalText?.text = getString(
@@ -96,12 +112,82 @@ class GrowthFragment : Fragment() {
             )
             binding?.growthFolderStatsEmpty?.root?.isVisible = folders.isEmpty()
             adapter?.submitList(folders)
+            renderCategoryStats(categories, tagStats)
         }
     }
 
+    private fun renderCategoryStats(
+        categories: List<CategoryListeningStat>,
+        tagStats: List<TagListeningStat>
+    ) {
+        val context = requireContext()
+        val items = categories
+            .filter { it.listenedMillis > 0L }
+            .map { stat ->
+                val label = when (stat.category) {
+                    "CHINESE" -> context.getString(R.string.growth_category_chinese)
+                    "ENGLISH" -> context.getString(R.string.growth_category_english)
+                    else -> context.getString(R.string.growth_category_unspecified)
+                }
+                CategoryStatItem(label, stat.listenedMillis, stat.sessionCount)
+            }
+            .sortedByDescending { it.listenedMillis }
+        binding?.growthCategoryStatsRecyclerView?.isVisible = items.isNotEmpty()
+        binding?.growthCategoryEmpty?.isVisible = items.isEmpty()
+        categoryAdapter?.submitList(items)
+        val tagLines = tagStats.filter { it.listenedMillis > 0L }.map { stat ->
+            context.getString(
+                R.string.growth_tag_line,
+                stat.tags,
+                ListeningTimeFormatter.format(stat.listenedMillis)
+            )
+        }
+        binding?.growthTagTitle?.isVisible = tagLines.isNotEmpty()
+        binding?.growthTagStatsText?.isVisible = tagLines.isNotEmpty()
+        binding?.growthTagStatsText?.text = tagLines.joinToString("\n")
+    }
+
     override fun onDestroyView() {
+        categoryAdapter = null
         binding = null
         super.onDestroyView()
+    }
+
+    private data class CategoryStatItem(
+        val label: String,
+        val listenedMillis: Long,
+        val sessionCount: Int
+    )
+
+    private class CategoryStatsAdapter :
+        ListAdapter<CategoryStatItem, CategoryStatsAdapter.ViewHolder>(CategoryDiff) {
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+            ViewHolder(ItemCategoryStatBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            holder.bind(getItem(position))
+        }
+
+        class ViewHolder(private val binding: ItemCategoryStatBinding) :
+            RecyclerView.ViewHolder(binding.root) {
+            fun bind(item: CategoryStatItem) {
+                binding.categoryStatName.text = item.label
+                binding.categoryStatSummary.text = itemView.context.getString(
+                    R.string.growth_category_summary,
+                    item.sessionCount
+                )
+                binding.categoryStatTime.text = ListeningTimeFormatter.format(item.listenedMillis)
+            }
+        }
+    }
+
+    private object CategoryDiff : DiffUtil.ItemCallback<CategoryStatItem>() {
+        override fun areItemsTheSame(oldItem: CategoryStatItem, newItem: CategoryStatItem): Boolean =
+            oldItem.label == newItem.label
+
+        override fun areContentsTheSame(oldItem: CategoryStatItem, newItem: CategoryStatItem): Boolean =
+            oldItem == newItem
     }
 
     private class FolderStatsAdapter(

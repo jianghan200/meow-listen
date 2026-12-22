@@ -15,6 +15,7 @@ import com.android.musicplayer.utils.PlaylistPickerHelper
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import org.koin.android.ext.android.inject
 import com.android.musicplayer.utils.AlbumArtLoader
+import com.android.musicplayer.utils.displayArtist
 import coil.load
 import java.io.File
 
@@ -81,7 +82,7 @@ class SongsFragment : BaseTabFragment() {
             fun bind(song: Song) {
                 boundSongId = song.id
                 binding.musicItemNameTextView.text = song.title ?: ""
-                binding.musicItemArtistTextView.text = song.artist ?: ""
+                binding.musicItemArtistTextView.text = song.artist.displayArtist(binding.root.context)
 
                 // 先显示占位符
                 val cover = binding.musicItemAvatarImageView.bindCover(song.title)

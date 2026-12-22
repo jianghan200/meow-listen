@@ -12,4 +12,5 @@ interface OnPlayerServiceCallback {
     fun updateSongProgress(duration: Long, position: Long)
     fun onIsPlayingChanged(isPlaying: Boolean)
     fun updateUiForPlayingMediaItem(mediaItem: MediaItem?)
+    fun onPlaybackError(mediaItem: MediaItem?, errorCode: Int, userMessage: String?) {}
 }

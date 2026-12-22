@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_lesson_subtitle"
+        android:title="@string/video_lesson_menu_change_subtitle"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lesson_cloud_subtitle"
+        android:title="@string/video_lesson_menu_cloud_subtitle"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lesson_ai_subtitle"
+        android:title="@string/video_lesson_menu_ai_subtitle"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lesson_rename"
+        android:title="@string/video_lesson_menu_rename"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lesson_delete"
+        android:title="@string/video_lesson_menu_delete"
+        app:showAsAction="never" />
+</menu>

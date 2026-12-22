@@ -72,3 +72,74 @@
 - 列表为空：检查权限是否授予、`MusicScanner` 是否执行、DAO 查询是否正确
 - 崩溃：查看崩溃堆栈，优先定位到 player 服务/Exo 回调/Room 迁移
 
+
+---
+
+## 百度网盘 / 离线下载维护
+
+### 配置项
+
+- Android 构建：`meow.baiduApiBaseUrl` Gradle property 或 `MEOW_BAIDU_API_BASE_URL`
+  环境变量 → `BuildConfig.BAIDU_BACKEND_BASE_URL`。release 只接受 HTTPS。
+- Worker：`BAIDU_CLIENT_ID`、`BAIDU_REDIRECT_URI`、`PUBLIC_BASE_URL`、
+  `APP_RESULT_DEEPLINK`（vars）；`BAIDU_CLIENT_SECRET`、`TOKEN_ENCRYPTION_KEY`（secrets）。
+  详细部署顺序见 `backend/README.md`。
+- 构建配置里不要写入 AppKey/SecretKey/refresh_token/Keystore 密码。`.dev.vars`、`keystore/`
+  已在 `.gitignore` 中。
+
+### 必须保持一致的配置
+
+1. Android 清单里的 deep link scheme/host/path
+   `meowlisten://baidu-oauth/complete` ↔ Worker 的 `APP_RESULT_DEEPLINK`。
+2. Worker 的 `BAIDU_REDIRECT_URI` ↔ 百度开放平台后台登记的授权回调地址（精确匹配）。
+3. Worker 的 `PUBLIC_BASE_URL` ↔ App 的 `BAIDU_BACKEND_BASE_URL` 主机部分（可带路径前缀时
+   以 Worker 实际路由为准，当前路由根路径固定为 `/v1` 和 `/oauth`）。
+
+### 后端运维与注意事项
+
+- 运行 `npm run typecheck`、`npm test`；修改 D1 表结构时新增 migration，不要修改已应用
+  的 `0001_init.sql`。
+- `TOKEN_ENCRYPTION_KEY` 丢失将导致所有已有会话无法解密，需要用户重新授权；目前不支持
+  在线轮换/多密钥。密钥应保存在可恢复的密码管理器中。
+- 暂无内置限流与自动过期清理；上线前按 `backend/README.md` 配置 Cloudflare 限流，并
+  定期清理长期 pending/needs_reauth 的会话。
+- 不要打开会记录完整查询串的访问日志：`/oauth/baidu/callback?code=...` 可能包含一次性
+  授权码。
+- Koin 中 `BaiduAccountManager` 是单例，进程内状态与 session 缓存以此为准；不要创建多个
+  实例。`CloudDownloadManager` 同理，前台服务与 ViewModel 通过同一个单例协作。
+
+### 数据库迁移
+
+- 当前 `AppDatabase` 版本 8，`MIGRATION_7_8` 新增 `cloud_downloads` 表及两个索引。
+  发布前需用上一个正式版的数据库副本验证升级安装，确认本地歌曲、歌单、统计仍在。
+- 数据库生成代码位于 `app/build/generated/source/kapt/.../AppDatabase_Impl.java`，可用于
+  核对实际 schema 与迁移 SQL。
+- 云下载记录与本地文件是两份状态：`reconcileOnAppOpen` 会删除文件缺失的 COMPLETED 记录、
+  清理孤儿 `.part`、重置中断任务。删除数据库只会在下次启动时按规则修复，不会自动保留
+  孤儿文件。
+
+### 离线下载常见问题
+
+- **下载停在排队/等待**：先解锁 Wi-Fi、确认仅 Wi-Fi 开关、确认通知渠道未被禁用；Android 15
+  的 dataSync 每日配额用尽时会转为「系统暂时限制了后台下载」，需要等系统额度恢复或前
+  台重试。
+- **进度条/通知不更新**：确认 `CloudDownloadService` 是前台服务、通知权限已授予；
+  下载调度器运行在应用进程内，系统杀进程后任务会在下次打开 App 时恢复。
+- **暂停后恢复从头开始**：检查服务器是否支持 Range（百度 CDN 支持）；若 CDN 返回 200 或
+  Content-Range 不匹配，安全策略是从头下载，不能拼接错误数据。
+- **本地文件与记录不一致**：运行一次 App 即可触发 reconcile；不要手动只删文件不改数据库。
+- **重新登录后旧任务仍显示授权失败**：重连时会把 `AUTH_REQUIRED`、`NOT_CONNECTED`、
+  `NOT_CONFIGURED` 的 QUEUED 失败任务自动重新排队；其他失败需要在离线页手动重试。
+
+### 播放常见问题
+
+- 云盘歌曲无法播放/提示来源错误：查看 `BaiduCloudApiClient` 与网络请求；dlink 过期时
+  应强制刷新。不要为了排查把 access_token 或 dlink 完整打印到 logcat。
+- 队列被替换/小播放器展开后顺序错误：检查 `PlaybackQueueStore` 与
+  `SongPlayerActivity.start`/`onNewIntent`；队列同步必须走 store，不要再把歌曲列表塞进
+  Intent。
+- 收藏按钮在云盘歌曲上隐藏、听歌统计不计入云盘歌曲属于 v1 的明确设计，不是故障。
+- 播放失败 Toast 文案来自 `BaseSongPlayerActivity` 与 `PlaybackMessageException` 通道；
+  新增错误类型时同步更新 `player` 模块的 `Strings` 与错误映射。
+- 通知栏大/小布局的 `RelativeLayout` 引用必须使用本布局中存在的 ID；发布前运行
+  `./gradlew :app:lintVitalRelease`，避免 `UnknownId` 导致布局预览与实际位置异常。

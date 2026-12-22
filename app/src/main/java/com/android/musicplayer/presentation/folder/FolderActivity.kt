@@ -13,10 +13,12 @@ import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.presentation.playlist.OnPlaylistAdapterListener
 import com.android.musicplayer.presentation.playlist.PlaylistAdapter
 import com.android.player.BaseSongPlayerActivity
+import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.utils.NaturalNameComparator
 import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.presentation.cloud.FolderProfileUi
 import org.koin.android.ext.android.inject
 import java.io.File
 import androidx.lifecycle.lifecycleScope
@@ -35,6 +37,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private var currentFolderName: String = ""
     private val folderRepository: FolderRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
+    private val folderProfileRepository: FolderProfileRepository by inject()
 
     /**
      * 曲库已经记录过的「路径 → songId」。
@@ -429,7 +432,8 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 arrayOf(
                     getString(R.string.folder_action_add_to_playlist),
                     getString(R.string.folder_action_add_shortcut),
-                    getString(R.string.folder_action_open)
+                    getString(R.string.folder_action_open),
+                    getString(R.string.folder_action_mark)
                 )
             ) { _, which ->
                 when (which) {
@@ -445,9 +449,24 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                         // Open folder - navigate within same activity
                         navigateToFolder(folderPath, folderName)
                     }
+                    3 -> editFolderProfile(folderPath, folderName)
                 }
             }
             .show()
+    }
+
+    private fun editFolderProfile(folderPath: String, folderName: String) {
+        lifecycleScope.launch {
+            val profile = withContext(Dispatchers.IO) { folderProfileRepository.get(folderPath) }
+            FolderProfileUi.showEditor(this@FolderActivity, folderName, profile) { category, tags ->
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        folderProfileRepository.setCategoryAndTags(folderPath, folderName, category, tags)
+                    }
+                    Toast.makeText(this@FolderActivity, R.string.cloud_folder_marked, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun addFolderSongsToPlaylist(folderPath: String, folderName: String) {
@@ -523,7 +542,7 @@ class FolderActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
                 sendBroadcast(refreshIntent)
                 
                 // Also send the general refresh broadcast as fallback
-                sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA"))
+                sendBroadcast(android.content.Intent("com.android.musicplayer.REFRESH_DATA").setPackage(packageName))
             } catch (e: Exception) {
                 Toast.makeText(
                     this@FolderActivity,

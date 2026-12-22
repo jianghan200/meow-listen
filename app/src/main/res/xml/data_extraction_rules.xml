@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="meow_cloud_auth.xml" />
+        <exclude domain="external" path="Music/cloud_music" />
+        <exclude domain="sharedpref" path="meow_learning_account.xml" />
+        <exclude domain="sharedpref" path="meow_learning_sync.xml" />
+        <exclude domain="database" path="VideoLearningApp.db" />
+        <exclude domain="database" path="VideoLearningApp.db-wal" />
+        <exclude domain="database" path="VideoLearningApp.db-shm" />
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="learning_thumbs" />
+        <exclude domain="file" path="learning_word_context" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="meow_cloud_auth.xml" />
+        <exclude domain="external" path="Music/cloud_music" />
+        <exclude domain="sharedpref" path="meow_learning_account.xml" />
+        <exclude domain="sharedpref" path="meow_learning_sync.xml" />
+        <exclude domain="database" path="VideoLearningApp.db" />
+        <exclude domain="database" path="VideoLearningApp.db-wal" />
+        <exclude domain="database" path="VideoLearningApp.db-shm" />
+        <exclude domain="file" path="recordings" />
+        <exclude domain="file" path="learning_thumbs" />
+        <exclude domain="file" path="learning_word_context" />
+    </device-transfer>
+</data-extraction-rules>

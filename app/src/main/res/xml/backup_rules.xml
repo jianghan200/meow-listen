@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- 登录会话密文与 Keystore 绑定，恢复备份到其他设备没有意义，也避免泄漏元数据。 -->
+    <exclude domain="sharedpref" path="meow_cloud_auth.xml" />
+    <!-- 离线歌曲体积较大且可重新下载，不参与云备份/换机迁移。 -->
+    <exclude domain="external" path="Music/cloud_music" />
+    <exclude domain="sharedpref" path="meow_learning_account.xml" />
+    <exclude domain="sharedpref" path="meow_learning_sync.xml" />
+    <exclude domain="database" path="VideoLearningApp.db" />
+    <exclude domain="database" path="VideoLearningApp.db-wal" />
+    <exclude domain="database" path="VideoLearningApp.db-shm" />
+    <exclude domain="file" path="recordings" />
+    <exclude domain="file" path="learning_thumbs" />
+    <exclude domain="file" path="learning_word_context" />
+</full-backup-content>

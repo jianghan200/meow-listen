@@ -3,6 +3,7 @@ package com.android.musicplayer.presentation.songplayer
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,6 +12,7 @@ import android.widget.TextView
 import androidx.fragment.app.FragmentManager
 import com.android.musicplayer.presentation.loadStoryCover
 import com.android.musicplayer.R
+import com.android.musicplayer.utils.displayArtist
 import com.android.musicplayer.data.model.Song
 import com.android.player.SongPlayerViewModel
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -49,6 +51,18 @@ class SongPlayerDetailBottomSheet : BottomSheetDialogFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         return inflater.inflate(R.layout.bottom_sheet_song_detail, container, false)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val dialog = dialog ?: return
+        if (!resources.getBoolean(R.bool.is_tablet)) return
+        val maxWidth = resources.getDimensionPixelSize(R.dimen.song_detail_sheet_max_width)
+        val screenWidth = resources.displayMetrics.widthPixels
+        val lp = dialog.window?.attributes ?: return
+        lp.width = minOf(screenWidth, maxWidth)
+        lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        dialog.window?.attributes = lp
     }
 
     private var albumArtView: ImageView? = null
@@ -90,7 +104,7 @@ class SongPlayerDetailBottomSheet : BottomSheetDialogFragment() {
 
     private fun updateUI(song: Song) {
         titleTextView?.text = song.title ?: ""
-        artistTextView?.text = song.artist ?: ""
+        artistTextView?.text = song.artist.displayArtist(requireContext())
 
         albumArtView?.loadStoryCover(song)
 
