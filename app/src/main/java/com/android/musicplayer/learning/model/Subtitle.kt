@@ -14,7 +14,7 @@ data class SubtitleCue(
     val translation: String? = null
 )
 
-/** A short learning unit: a pause-delimited group of consecutive subtitle cues. */
+/** Optional quiz/reward unit: a deterministic group of consecutive subtitle cues. */
 data class LessonSegmentDraft(
     val startMs: Long,
     val endMs: Long,

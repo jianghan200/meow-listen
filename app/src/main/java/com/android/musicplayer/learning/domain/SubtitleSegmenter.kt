@@ -4,11 +4,12 @@ import com.android.musicplayer.learning.model.LessonSegmentDraft
 import com.android.musicplayer.learning.model.SubtitleCue
 
 /**
- * Groups subtitle cues into short, watchable learning segments.
+ * Groups subtitle cues into optional learning units used for quizzes and stars.
  *
- * The grouping is intentionally deterministic: pauses end a segment, and hard caps keep
- * every segment short enough for a child to finish in one sitting.  No AI is required for
- * this step, which makes the offline parser path fully reproducible.
+ * These groups never bound playback: the lesson player runs the whole video continuously
+ * and navigates by the flat SRT cue timeline in [LessonCueTimeline]. Grouping is kept
+ * deterministic for reproducible offline quiz/keyword generation: a pause longer than
+ * 2.5 seconds, more than 6 cues, 30 seconds, or 280 characters starts a new unit.
  */
 object SubtitleSegmenter {
 

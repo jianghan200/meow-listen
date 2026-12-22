@@ -86,8 +86,18 @@ class LessonRepositoryImpl(
 
     override suspend fun getLessonDetail(lessonId: String): LessonDetail? = withContext(Dispatchers.IO) {
         val lesson = lessonDao.getById(lessonId) ?: return@withContext null
-        val progress = lessonProgressDao.get(lessonId)
+        var progress = lessonProgressDao.get(lessonId)
         val segments = segmentDao.getForLesson(lessonId)
+        // Playback is now one continuous video timeline, so every segment of an
+        // unlocked lesson is available for optional quizzes. Normalize older
+        // rows that still carried the sequential segment unlock count.
+        if (progress != null && progress.unlocked && segments.isNotEmpty() &&
+            progress.unlockedSegmentCount != segments.size
+        ) {
+            val normalized = progress.copy(unlockedSegmentCount = segments.size, updatedAt = clock())
+            lessonProgressDao.upsert(normalized)
+            progress = normalized
+        }
         val segmentProgress = segmentProgressDao.getForLesson(lessonId).associateBy { it.segmentId }
         val quizUpdates = ArrayList<Pair<String, String>>()
         val contents = segments.map { entity ->
@@ -174,7 +184,7 @@ class LessonRepositoryImpl(
         val progress = LessonProgressEntity(
             lessonId = id,
             unlocked = canUnlock,
-            unlockedSegmentCount = if (canUnlock && segments.isNotEmpty()) 1 else 0,
+            unlockedSegmentCount = if (canUnlock && segments.isNotEmpty()) segments.size else 0,
             currentSegmentIndex = 0,
             updatedAt = now
         )
@@ -215,7 +225,7 @@ class LessonRepositoryImpl(
                     LessonProgressEntity(
                         lessonId = lessonId,
                         unlocked = unlocked,
-                        unlockedSegmentCount = if (unlocked && segments.isNotEmpty()) 1 else 0,
+                        unlockedSegmentCount = if (unlocked && segments.isNotEmpty()) segments.size else 0,
                         currentSegmentIndex = 0,
                         episodeQuizPassed = false,
                         completed = false,
@@ -248,7 +258,7 @@ class LessonRepositoryImpl(
             val base = progress ?: LessonProgressEntity(
                 lessonId = first.id,
                 unlocked = true,
-                unlockedSegmentCount = if (segmentCount > 0) 1 else 0,
+                unlockedSegmentCount = if (segmentCount > 0) segmentCount else 0,
                 currentSegmentIndex = 0,
                 updatedAt = now
             )
@@ -256,7 +266,7 @@ class LessonRepositoryImpl(
                 lessonProgressDao.upsert(
                     base.copy(
                         unlocked = true,
-                        unlockedSegmentCount = maxOf(base.unlockedSegmentCount, if (segmentCount > 0) 1 else 0),
+                        unlockedSegmentCount = maxOf(base.unlockedSegmentCount, if (segmentCount > 0) segmentCount else 0),
                         updatedAt = now
                     )
                 )
@@ -326,8 +336,7 @@ class LessonRepositoryImpl(
             if (!alreadyCompleted) {
                 newlyCompleted = true
                 val stars = StarRules.starsFor(correctFirstTry, safeTotal)
-                val unlockedSegments = max(progress.unlockedSegmentCount, segment.position + 2)
-                    .coerceAtMost(segments.size)
+                val unlockedSegments = segments.size
                 val nextIndex = if (segment.position + 1 < unlockedSegments) segment.position + 1 else segment.position
                 lessonProgressDao.upsert(
                     progress.copy(
@@ -426,7 +435,7 @@ class LessonRepositoryImpl(
                         LessonProgressEntity(
                             lessonId = next.id,
                             unlocked = true,
-                            unlockedSegmentCount = if (nextSegmentCount > 0) 1 else 0,
+                            unlockedSegmentCount = if (nextSegmentCount > 0) nextSegmentCount else 0,
                             currentSegmentIndex = 0,
                             updatedAt = now
                         )
@@ -437,7 +446,7 @@ class LessonRepositoryImpl(
                             unlocked = true,
                             unlockedSegmentCount = maxOf(
                                 nextProgress.unlockedSegmentCount,
-                                if (nextSegmentCount > 0) 1 else 0
+                                if (nextSegmentCount > 0) nextSegmentCount else 0
                             ),
                             updatedAt = now
                         )

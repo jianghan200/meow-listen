@@ -176,10 +176,14 @@ class VideoLessonViewModel(
     }
 
     fun completeCurrentSegmentWithoutQuiz() {
-        val id = lessonId ?: return
         val segment = currentSegment() ?: return
+        completeSegmentWithoutQuiz(segment.id)
+    }
+
+    fun completeSegmentWithoutQuiz(segmentId: String) {
+        val id = lessonId ?: return
         viewModelScope.launch {
-            repository.completeSegment(id, segment.id, 0, 0)
+            repository.completeSegment(id, segmentId, 0, 0)
             refreshInternal()
         }
     }

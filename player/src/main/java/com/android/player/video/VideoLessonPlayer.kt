@@ -179,6 +179,7 @@ class VideoLessonPlayer(
     }
 
     val isPlaying: Boolean get() = exoPlayer?.isPlaying == true
+    val isEnded: Boolean get() = exoPlayer?.playbackState == Player.STATE_ENDED
     val currentPositionMs: Long get() = exoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
     val durationMs: Long get() = exoPlayer?.duration?.takeIf { it > 0L } ?: 0L
     val player: ExoPlayer? get() = exoPlayer

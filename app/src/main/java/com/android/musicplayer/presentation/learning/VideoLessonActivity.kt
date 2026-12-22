@@ -46,6 +46,8 @@ import com.android.musicplayer.databinding.DialogProgressBinding
 import com.android.musicplayer.databinding.DialogSimpleInputBinding
 import com.android.musicplayer.learning.account.LearningSessionTracker
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
+import com.android.musicplayer.learning.domain.LessonCueItem
+import com.android.musicplayer.learning.domain.LessonCueTimeline
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.WordTokenizer
@@ -79,16 +81,18 @@ class VideoLessonActivity : AppCompatActivity() {
     private var mediaPlayer: MediaPlayer? = null
 
     private var currentSegment: SegmentContent? = null
-    private var preparedSegmentId: String? = null
+    private var currentCue: LessonCueItem? = null
+    private var timeline: LessonCueTimeline = LessonCueTimeline.EMPTY
+    private var currentCueIndex = 0
+    private var preparedVideoUri: String? = null
     private var recordingPath: String? = null
+    private val cueRecordings = mutableMapOf<String, String>()
     private var isRecording = false
     private var loopEnabled = false
     private var followModelPlaying = false
     private var isUserSeeking = false
-    private var lastSegmentIndex = -1
     private var firstResume = true
     private var errorHandled = false
-    private var endPromptShowing = false
     private var aiProgressDialog: AlertDialog? = null
 
     private val recordPermission = registerForActivityResult(
@@ -129,43 +133,11 @@ class VideoLessonActivity : AppCompatActivity() {
         }
 
         override fun onPositionChanged(positionMs: Long) {
-            if (!::binding.isInitialized) return
-            val segment = currentSegment ?: return
-            if (preparedSegmentId != segment.id) return
-            val relative = (positionMs - segment.startMs)
-                .coerceIn(0L, (segment.endMs - segment.startMs).coerceAtLeast(0L))
-            if (!isUserSeeking) {
-                binding.videoLessonSeek.progress = relative.toInt()
-                    .coerceIn(0, binding.videoLessonSeek.max)
-                binding.videoLessonTime.text = getString(
-                    R.string.video_lesson_time_format,
-                    LearningFormat.clock(relative),
-                    LearningFormat.clock((segment.endMs - segment.startMs).coerceAtLeast(0L))
-                )
-            }
-            updateSubtitleOverlay(segment, positionMs)
+            handlePositionChanged(positionMs)
         }
 
         override fun onSegmentEnded() {
-            if (!::binding.isInitialized) return
-            val detail = viewModel.state.value.detail
-            val segment = currentSegment ?: return
-            if (followModelPlaying) {
-                followModelPlaying = false
-                binding.videoFollowStatus.text =
-                    if (recordingPath?.let { File(it).exists() } == true) {
-                        getString(R.string.video_follow_recorded)
-                    } else {
-                        ""
-                    }
-                return
-            }
-            if (detail?.episodeQuizPassed == true) return
-            if (detail == null || detail.segments.isEmpty()) return
-            val allDone = detail.segments.all { it.completed }
-            if (allDone && detail.episodeQuizPassed) return
-            binding.videoLessonSubtitleOverlay.isVisible = false
-            showSegmentDoneDialog(allDone)
+            handlePlaybackEnded()
         }
 
         override fun onPlaybackError(userMessage: String?) {
@@ -242,18 +214,27 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonPlay.setOnClickListener { togglePlay() }
         binding.videoLessonControlReplay.setOnClickListener { replayCurrent() }
         binding.videoLessonControlLoop.setOnClickListener { toggleLoop() }
+        binding.videoLessonPrevSentence.setOnClickListener {
+            jumpToCue(timeline.previousIndex(currentCueIndex), R.string.video_lesson_first_sentence)
+        }
+        binding.videoLessonNextSentence.setOnClickListener {
+            jumpToCue(timeline.nextIndex(currentCueIndex), R.string.video_lesson_last_sentence)
+        }
         binding.videoLessonSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 isUserSeeking = true
-                val segment = currentSegment ?: return
-                val relative = progress.toLong().coerceAtLeast(0L)
+                val detail = viewModel.state.value.detail ?: return
+                if (timeline.size == 0) return
+                val position = progress.toLong().coerceAtLeast(0L)
                 binding.videoLessonTime.text = getString(
                     R.string.video_lesson_time_format,
-                    LearningFormat.clock(relative),
-                    LearningFormat.clock((segment.endMs - segment.startMs).coerceAtLeast(0L))
+                    LearningFormat.clock(position),
+                    LearningFormat.clock(timelineDurationMs(detail))
                 )
-                updateSubtitleOverlay(segment, segment.startMs + relative)
+                timeline.get(timeline.indexAt(position))?.let { cue ->
+                    updateSubtitleOverlay(cue, position)
+                }
             }
 
             override fun onStartTrackingTouch(seekBar: SeekBar) {
@@ -261,10 +242,14 @@ class VideoLessonActivity : AppCompatActivity() {
             }
 
             override fun onStopTrackingTouch(seekBar: SeekBar) {
-                val segment = currentSegment
-                if (segment != null && preparedSegmentId == segment.id) {
-                    player?.seekTo(segment.startMs + seekBar.progress.toLong())
+                val detail = viewModel.state.value.detail
+                if (detail != null && timeline.size > 0 && player != null) {
+                    val target = seekBar.progress.toLong()
+                        .coerceIn(0L, timelineDurationMs(detail))
                     followModelPlaying = false
+                    applyCueIndex(detail, timeline.indexAt(target))
+                    applyPlaybackRangeForCurrentCue()
+                    player?.seekTo(target)
                 }
                 isUserSeeking = false
             }
@@ -321,7 +306,10 @@ class VideoLessonActivity : AppCompatActivity() {
 
     override fun onPause() {
         sessionTracker.onActivityPaused()
-        followModelPlaying = false
+        if (followModelPlaying) {
+            followModelPlaying = false
+            applyPlaybackRangeForCurrentCue()
+        }
         if (isRecording) finishRecording()
         stopMinePlayback()
         player?.pause()
@@ -377,8 +365,8 @@ class VideoLessonActivity : AppCompatActivity() {
         }
 
         binding.videoLessonToolbar.title = detail.summary.title
-        val hasSegments = detail.segments.isNotEmpty()
-        val missing = !hasSegments || detail.summary.status == LessonStatus.NEEDS_SUBTITLE
+        val newTimeline = LessonCueTimeline.fromSegments(detail.segments)
+        val missing = newTimeline.size == 0 || detail.summary.status == LessonStatus.NEEDS_SUBTITLE
         binding.videoLessonLoadingGroup.isVisible = false
         binding.videoLessonContentGroup.isVisible = !missing
         binding.videoLessonMissingGroup.isVisible = missing
@@ -399,74 +387,93 @@ class VideoLessonActivity : AppCompatActivity() {
             )
 
         if (missing) {
+            timeline = newTimeline
+            preparedVideoUri = null
+            currentCue = null
+            currentCueIndex = 0
             currentSegment = null
-            preparedSegmentId = null
             player?.pause()
             return
         }
 
-        val segment = detail.segments.getOrNull(state.currentSegmentIndex) ?: run {
-            binding.videoLessonContentGroup.isVisible = false
-            binding.videoLessonMissingGroup.isVisible = true
-            return
+        val timelineChanged = timeline.cues != newTimeline.cues ||
+            preparedVideoUri != detail.summary.videoUri
+        timeline = newTimeline
+        if (timelineChanged || preparedVideoUri == null) {
+            prepareLessonPlayback(detail)
         }
-        val previousIndex = lastSegmentIndex
-        if (segment.id != preparedSegmentId) {
-            prepareSegment(detail, segment, state.currentSegmentIndex)
-            if (previousIndex >= 0 && state.currentSegmentIndex > previousIndex) {
-                Toast.makeText(this, R.string.video_lesson_next_hint, Toast.LENGTH_SHORT).show()
-            }
-            lastSegmentIndex = state.currentSegmentIndex
-        } else {
-            currentSegment = segment
-            if (segment.recordingPath != null) recordingPath = segment.recordingPath
-            updateFollowButtons()
-        }
-        renderContent(detail, segment, state)
+        val index = currentCueIndex.coerceIn(0, timeline.size - 1)
+        applyCueIndex(detail, index)
     }
 
-    private fun prepareSegment(detail: LessonDetail, segment: SegmentContent, index: Int) {
+    private fun prepareLessonPlayback(detail: LessonDetail) {
+        val videoPlayer = player ?: return
         if (isRecording) finishRecording()
         stopMinePlayback()
-        val videoPlayer = player ?: return
-        currentSegment = segment
-        preparedSegmentId = segment.id
-        recordingPath = segment.recordingPath
         followModelPlaying = false
-        videoPlayer.setSegment(segment.startMs, segment.endMs, loopEnabled)
-        videoPlayer.prepare(Uri.parse(detail.summary.videoUri), segment.startMs, segment.endMs)
-        binding.videoLessonSeek.max = (segment.endMs - segment.startMs).toInt().coerceAtLeast(1)
+        preparedVideoUri = detail.summary.videoUri
+        currentCueIndex = 0
+        currentCue = timeline.get(0)
+        currentSegment = currentCue?.let { detail.segments.getOrNull(it.segmentIndex) }
+        cueRecordings.clear()
+        currentCue?.let { cue ->
+            recordingPath = currentSegment?.let { recordingPathForCue(it, cue) }
+        }
+        videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+        videoPlayer.prepare(Uri.parse(detail.summary.videoUri), 0L, Long.MAX_VALUE)
+        val total = timelineDurationMs(detail)
+        binding.videoLessonSeek.max = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
         binding.videoLessonSeek.progress = 0
+        binding.videoLessonTime.text = getString(
+            R.string.video_lesson_time_format,
+            LearningFormat.clock(0L),
+            LearningFormat.clock(total)
+        )
         binding.videoLessonSubtitleOverlay.isVisible = false
         binding.videoLessonPlay.setImageResource(R.drawable.baseline_play_arrow_24)
         binding.videoLessonPlay.contentDescription = getString(R.string.video_play)
-        binding.videoLessonStageChip.text = getString(
-            R.string.video_lesson_segment_progress,
-            index + 1,
-            detail.segments.size
-        )
-        binding.videoLessonTime.text = getString(
-            R.string.video_lesson_time_format,
-            LearningFormat.clock(0),
-            LearningFormat.clock((segment.endMs - segment.startMs).coerceAtLeast(0L))
-        )
         binding.videoFollowStatus.text = ""
-        updateFollowButtons()
-        updateTransportEnabled()
+        if (loopEnabled) applyPlaybackRangeForCurrentCue()
     }
 
-    private fun renderContent(detail: LessonDetail, segment: SegmentContent, state: LessonUiState) {
-        val total = detail.segments.size.coerceAtLeast(1)
-        val completed = detail.summary.completedSegments.coerceIn(0, total)
-        binding.videoLessonProgress.max = total
-        binding.videoLessonProgress.progress = completed
-        binding.videoLessonProgressText.text = getString(
-            R.string.video_lesson_completed_segments,
-            completed,
-            detail.segments.size
-        )
+    private fun applyCueIndex(detail: LessonDetail, index: Int) {
+        val cue = timeline.get(index) ?: return
+        val cueChanged = currentCueIndex != index || currentCue?.segmentId != cue.segmentId ||
+            currentCue?.startMs != cue.startMs
+        currentCueIndex = index
+        currentCue = cue
+        currentSegment = detail.segments.getOrNull(cue.segmentIndex)
+        if (cueChanged) {
+            recordingPath = currentSegment?.let { recordingPathForCue(it, cue) }
+            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+        }
+        renderCue(detail, cue, currentSegment, viewModel.state.value)
+    }
 
-        val translation = segment.translation?.takeIf { it.isNotBlank() }
+    private fun cueRecordingKey(cue: LessonCueItem, segment: SegmentContent) =
+        "${segment.id}:${cue.index}"
+
+    private fun recordingPathForCue(segment: SegmentContent, cue: LessonCueItem): String? =
+        cueRecordings[cueRecordingKey(cue, segment)]
+            ?: segment.recordingPath?.takeIf { segment.cues.size <= 1 }
+
+    private fun renderCue(
+        detail: LessonDetail,
+        cueItem: LessonCueItem,
+        segment: SegmentContent?,
+        state: LessonUiState
+    ) {
+        if (segment == null) return
+        val total = timeline.size.coerceAtLeast(1)
+        val progress = (currentCueIndex + 1).coerceIn(0, total)
+        binding.videoLessonProgress.max = total
+        binding.videoLessonProgress.progress = progress
+        val sentenceProgress = getString(R.string.video_lesson_sentence_progress, progress, total)
+        binding.videoLessonProgressText.text = sentenceProgress
+        binding.videoLessonStageChip.text = sentenceProgress
+
+        val translation = cueItem.translation
+            ?: segment.translation?.takeIf { segment.cues.size <= 1 && it.isNotBlank() }
         binding.videoLessonTranslationToggle.isVisible = translation != null
         binding.videoLessonTranslationToggle.setText(
             if (state.translationVisible) R.string.video_lesson_hide_translation
@@ -475,7 +482,9 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonTranslation.isVisible = state.translationVisible && translation != null
         binding.videoLessonTranslation.text = translation
 
-        val phrase = segment.phrase?.takeIf { it.isNotBlank() }
+        val phrase = segment.phrase?.takeIf {
+            it.isNotBlank() && cueItem.text.contains(it, ignoreCase = true)
+        }
         binding.videoLessonPhrase.isVisible = phrase != null
         if (phrase != null) {
             binding.videoLessonPhrase.text =
@@ -508,32 +517,47 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonQuizButton.setText(R.string.video_lesson_quiz)
         }
 
-        renderSentence(segment)
-        renderKeywords(segment)
+        val keywords = keywordsForCue(segment, cueItem.text)
+        renderSentence(cueItem.text, keywords, segment, cueItem)
+        renderKeywords(keywords, segment, cueItem)
         renderPronunciation(detail, segment, state)
         updateFollowButtons()
         updateTransportEnabled()
     }
 
-    private fun renderSentence(segment: SegmentContent) {
-        if (segment.text.isBlank()) {
+    private fun keywordsForCue(segment: SegmentContent, text: String): List<LexiconEntry> {
+        if (segment.keywords.isEmpty()) return emptyList()
+        val tokens = WordTokenizer.tokenize(text).mapTo(HashSet()) { it.normalized }
+        return segment.keywords.filter { entry ->
+            entry.word.lowercase() in tokens ||
+                entry.forms.any { it.lowercase() in tokens }
+        }.take(4)
+    }
+
+    private fun renderSentence(
+        text: String,
+        keywords: List<LexiconEntry>,
+        segment: SegmentContent,
+        cueItem: LessonCueItem
+    ) {
+        if (text.isBlank()) {
             binding.videoLessonSentence.text = ""
             return
         }
         val keywordMap = HashMap<String, LexiconEntry>()
-        segment.keywords.forEach { entry ->
+        keywords.forEach { entry ->
             keywordMap[entry.word.lowercase()] = entry
             entry.forms.forEach { keywordMap[it.lowercase()] = entry }
         }
         val primary = ContextCompat.getColor(this, R.color.colorTextPrimary)
         val accent = ContextCompat.getColor(this, R.color.colorTextAccent)
         val highlight = ContextCompat.getColor(this, R.color.colorPrimaryLight)
-        val builder = SpannableStringBuilder(segment.text)
-        WordTokenizer.tokenize(segment.text).forEach { token ->
+        val builder = SpannableStringBuilder(text)
+        WordTokenizer.tokenize(text).forEach { token ->
             val keyword = keywordMap[token.normalized]
             val span = object : ClickableSpan() {
                 override fun onClick(widget: View) {
-                    openWordFromToken(token.surface, token.normalized, keyword, segment)
+                    openWordFromToken(token.surface, token.normalized, keyword, segment, cueItem)
                 }
 
                 override fun updateDrawState(ds: TextPaint) {
@@ -567,15 +591,19 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonSentence.movementMethod = LinkMovementMethod.getInstance()
     }
 
-    private fun renderKeywords(segment: SegmentContent) {
+    private fun renderKeywords(
+        keywords: List<LexiconEntry>,
+        segment: SegmentContent,
+        cueItem: LessonCueItem
+    ) {
         val row = binding.videoLessonKeywordsRow
         row.removeAllViews()
-        val hasKeywords = segment.keywords.isNotEmpty()
+        val hasKeywords = keywords.isNotEmpty()
         binding.videoLessonKeywordsLabel.isVisible = hasKeywords
         binding.videoLessonKeywordsScroll.isVisible = hasKeywords
         if (!hasKeywords) return
         val density = resources.displayMetrics.density
-        segment.keywords.forEach { entry ->
+        keywords.forEach { entry ->
             val chip = TextView(this).apply {
                 text = buildString {
                     if (!entry.emoji.isNullOrBlank()) append(entry.emoji).append(' ')
@@ -605,7 +633,7 @@ class VideoLessonActivity : AppCompatActivity() {
                 contentDescription = "${entry.word} ${entry.meaningZh}"
                 setOnClickListener {
                     pauseForReading()
-                    showWordSheet(entry, entry, segment)
+                    showWordSheet(entry, entry, segment, preferredCue = cueItem)
                 }
             }
             row.addView(chip)
@@ -616,11 +644,12 @@ class VideoLessonActivity : AppCompatActivity() {
         surface: String,
         normalized: String,
         keyword: LexiconEntry?,
-        segment: SegmentContent
+        segment: SegmentContent,
+        cueItem: LessonCueItem
     ) {
         pauseForReading()
         if (keyword != null) {
-            showWordSheet(keyword, keyword, segment, normalized)
+            showWordSheet(keyword, keyword, segment, normalized, cueItem)
             return
         }
         lifecycleScope.launch {
@@ -634,7 +663,7 @@ class VideoLessonActivity : AppCompatActivity() {
                 level = 2
             )
             if (!isFinishing && !isDestroyed) {
-                showWordSheet(entry, keyword, segment, normalized)
+                showWordSheet(entry, keyword, segment, normalized, cueItem)
             }
         }
     }
@@ -643,7 +672,8 @@ class VideoLessonActivity : AppCompatActivity() {
         entry: LexiconEntry,
         keyword: LexiconEntry?,
         segment: SegmentContent,
-        matchKey: String? = null
+        matchKey: String? = null,
+        preferredCue: LessonCueItem? = null
     ) {
         if (supportFragmentManager.findFragmentByTag("WordDetailBottomSheet") != null) return
         val forms = buildSet {
@@ -655,11 +685,22 @@ class VideoLessonActivity : AppCompatActivity() {
                 it.forms.forEach { add(it) }
             }
         }
-        val cue = segment.cues.firstOrNull { cue ->
+        val preferredMatches = preferredCue?.let { cue ->
+            WordTokenizer.tokenize(cue.text).any { it.normalized in forms }
+        } == true
+        val matchedCue = segment.cues.firstOrNull { cue ->
             WordTokenizer.tokenize(cue.text).any { it.normalized in forms }
         }
-        val exampleEn = cue?.text ?: segment.text
-        val exampleZh = cue?.translation ?: segment.translation
+        val exampleEn = when {
+            preferredMatches && preferredCue != null -> preferredCue.text
+            matchedCue != null -> matchedCue.text
+            preferredCue != null -> preferredCue.text
+            else -> segment.text
+        }
+        val exampleZh = when {
+            preferredMatches && preferredCue != null -> preferredCue.translation
+            else -> matchedCue?.translation ?: preferredCue?.translation ?: segment.translation
+        }
         WordDetailBottomSheet.show(
             supportFragmentManager,
             entry,
@@ -670,7 +711,10 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     private fun pauseForReading() {
-        followModelPlaying = false
+        if (followModelPlaying) {
+            followModelPlaying = false
+            applyPlaybackRangeForCurrentCue()
+        }
         player?.pause()
         stopMinePlayback()
     }
@@ -678,30 +722,122 @@ class VideoLessonActivity : AppCompatActivity() {
     private fun togglePlay() {
         if (isRecording) return
         val videoPlayer = player ?: return
-        if (preparedSegmentId == null) return
+        if (preparedVideoUri == null || timeline.size == 0 || currentCue == null) return
         if (videoPlayer.isPlaying) {
+            if (followModelPlaying) {
+                followModelPlaying = false
+                applyPlaybackRangeForCurrentCue()
+            }
             videoPlayer.pause()
         } else {
             stopMinePlayback()
             followModelPlaying = false
+            val detail = viewModel.state.value.detail
+            if (detail != null && (
+                    videoPlayer.isEnded ||
+                        videoPlayer.currentPositionMs >= timelineDurationMs(detail) - 100L
+                    )
+            ) {
+                videoPlayer.seekTo(0L)
+                applyCueIndex(detail, 0)
+                applyPlaybackRangeForCurrentCue()
+            }
             videoPlayer.play()
         }
     }
 
     private fun replayCurrent() {
         if (isRecording) return
-        val segment = currentSegment ?: return
+        val cue = currentCue ?: return
         stopMinePlayback()
         followModelPlaying = false
-        player?.seekTo(segment.startMs)
+        applyPlaybackRangeForCurrentCue()
+        player?.seekTo(cue.startMs)
         player?.play()
     }
 
     private fun toggleLoop() {
         loopEnabled = !loopEnabled
         followModelPlaying = false
-        player?.setLoopSegment(loopEnabled)
+        applyPlaybackRangeForCurrentCue()
         updateLoopUi()
+    }
+
+    private fun applyPlaybackRangeForCurrentCue() {
+        val videoPlayer = player ?: return
+        val cue = currentCue ?: return
+        if (loopEnabled) {
+            videoPlayer.setSegment(cue.startMs, cue.endMs, true)
+            val pos = videoPlayer.currentPositionMs
+            if (pos < cue.startMs || pos >= cue.endMs) videoPlayer.seekTo(cue.startMs)
+        } else {
+            videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+        }
+    }
+
+    private fun handlePositionChanged(positionMs: Long) {
+        if (!::binding.isInitialized) return
+        val detail = viewModel.state.value.detail ?: return
+        if (timeline.size == 0) return
+        val cueIndex = timeline.indexAt(positionMs)
+        if (cueIndex != currentCueIndex || currentCue == null) {
+            applyCueIndex(detail, cueIndex)
+        }
+        val total = timelineDurationMs(detail)
+        val seekMax = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
+        if (binding.videoLessonSeek.max != seekMax) binding.videoLessonSeek.max = seekMax
+        if (!isUserSeeking) {
+            binding.videoLessonSeek.progress = positionMs.coerceIn(0L, total)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            binding.videoLessonTime.text = getString(
+                R.string.video_lesson_time_format,
+                LearningFormat.clock(positionMs.coerceAtLeast(0L)),
+                LearningFormat.clock(total)
+            )
+        }
+        currentCue?.let { updateSubtitleOverlay(it, positionMs) }
+    }
+
+    private fun handlePlaybackEnded() {
+        if (!::binding.isInitialized) return
+        if (followModelPlaying) {
+            followModelPlaying = false
+            binding.videoFollowStatus.text =
+                if (recordingPath?.let { File(it).exists() } == true) {
+                    getString(R.string.video_follow_recorded)
+                } else {
+                    ""
+                }
+            applyPlaybackRangeForCurrentCue()
+            return
+        }
+        binding.videoLessonSubtitleOverlay.isVisible = false
+        Toast.makeText(this, R.string.video_lesson_video_finished, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun jumpToCue(index: Int?, boundaryMessage: Int) {
+        if (isRecording) return
+        if (index == null || index !in timeline.cues.indices) {
+            Toast.makeText(this, boundaryMessage, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val detail = viewModel.state.value.detail ?: return
+        val wasPlaying = player?.isPlaying == true
+        stopMinePlayback()
+        followModelPlaying = false
+        applyCueIndex(detail, index)
+        val cue = timeline.get(index) ?: return
+        applyPlaybackRangeForCurrentCue()
+        player?.seekTo(cue.startMs)
+        updateSubtitleOverlay(cue, cue.startMs)
+        if (wasPlaying) player?.play()
+    }
+
+    private fun timelineDurationMs(detail: LessonDetail): Long {
+        val known = detail.summary.videoDurationMs
+        val playerDuration = player?.durationMs ?: 0L
+        val cueEnd = timeline.cues.lastOrNull()?.endMs ?: 0L
+        return maxOf(known, playerDuration, cueEnd, 1000L)
     }
 
     private fun updateLoopUi() {
@@ -726,12 +862,13 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun playModelFromStart() {
         if (isRecording) return
-        val segment = currentSegment ?: return
+        val cue = currentCue ?: return
         stopMinePlayback()
         binding.videoLessonFollowPanel.isVisible = true
         binding.videoFollowStatus.setText(R.string.video_follow_model_playing)
         followModelPlaying = true
-        player?.seekTo(segment.startMs)
+        player?.setSegment(cue.startMs, cue.endMs, false)
+        player?.seekTo(cue.startMs)
         player?.play()
     }
 
@@ -800,12 +937,13 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun startRecording() {
         val segment = currentSegment ?: return
+        val cue = currentCue ?: return
         if (isRecording) return
         pauseForReading()
         followModelPlaying = false
         stopMinePlayback()
         val dir = File(filesDir, "recordings").apply { mkdirs() }
-        val file = File(dir, "${segment.id}.wav")
+        val file = File(dir, "${segment.id}_${cue.index}.wav")
         val rec = PcmRecorder()
         if (!rec.start(file)) {
             rec.release()
@@ -823,12 +961,14 @@ class VideoLessonActivity : AppCompatActivity() {
         if (!isRecording) return
         isRecording = false
         val segment = currentSegment
+        val cue = currentCue
         val file = recorder?.stop()
         recorder?.release()
         recorder = null
         val usable = file != null && file.exists() && file.length() > 44
         if (usable && segment != null) {
             recordingPath = file!!.absolutePath
+            cue?.let { cueRecordings[cueRecordingKey(it, segment)] = recordingPath!! }
             currentSegment = segment.copy(recordingPath = recordingPath)
             viewModel.saveRecording(segment.id, recordingPath)
             binding.videoFollowStatus.setText(R.string.video_follow_recorded)
@@ -862,6 +1002,8 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonPlay.isEnabled = enabled
         binding.videoLessonControlReplay.isEnabled = enabled
         binding.videoLessonControlLoop.isEnabled = enabled
+        binding.videoLessonPrevSentence.isEnabled = enabled
+        binding.videoLessonNextSentence.isEnabled = enabled
         binding.videoLessonSeek.isEnabled = enabled
         binding.videoLessonQuizButton.isEnabled = enabled
         binding.videoLessonFollowButton.isEnabled = enabled
@@ -881,11 +1023,14 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun openQuizOrComplete() {
         if (isRecording) return
-        followModelPlaying = false
+        if (followModelPlaying) {
+            followModelPlaying = false
+            applyPlaybackRangeForCurrentCue()
+        }
         val state = viewModel.state.value
         val detail = state.detail ?: return
-        val segment = currentSegment ?: return
-        if (detail.segments.isNotEmpty() && detail.segments.all { it.completed }) {
+        if (detail.segments.isEmpty()) return
+        if (detail.segments.all { it.completed }) {
             if (detail.episodeQuizPassed) return
             player?.pause()
             startActivity(
@@ -893,15 +1038,22 @@ class VideoLessonActivity : AppCompatActivity() {
                     .putExtra(VideoQuizActivity.EXTRA_LESSON_ID, lessonId)
                     .putExtra(VideoQuizActivity.EXTRA_MODE, QuizMode.EPISODE.name)
             )
-        } else if (segment.quiz.isEmpty()) {
+            return
+        }
+        val current = (currentCue?.segmentIndex ?: 0).coerceIn(0, detail.segments.lastIndex)
+        val target = detail.segments.getOrNull(current)?.takeIf { !it.completed }
+            ?: detail.segments.drop(current + 1).firstOrNull { !it.completed }
+            ?: detail.segments.firstOrNull { !it.completed }
+            ?: return
+        if (target.quiz.isEmpty()) {
             Toast.makeText(this, R.string.video_lesson_no_quiz, Toast.LENGTH_SHORT).show()
-            viewModel.completeCurrentSegmentWithoutQuiz()
+            viewModel.completeSegmentWithoutQuiz(target.id)
         } else {
             player?.pause()
             startActivity(
                 Intent(this, VideoQuizActivity::class.java)
                     .putExtra(VideoQuizActivity.EXTRA_LESSON_ID, lessonId)
-                    .putExtra(VideoQuizActivity.EXTRA_SEGMENT_ID, segment.id)
+                    .putExtra(VideoQuizActivity.EXTRA_SEGMENT_ID, target.id)
                     .putExtra(VideoQuizActivity.EXTRA_MODE, QuizMode.SEGMENT.name)
             )
         }
@@ -914,27 +1066,6 @@ class VideoLessonActivity : AppCompatActivity() {
                 .putExtra(EXTRA_LESSON_ID, next)
         )
         finish()
-    }
-
-    private fun showSegmentDoneDialog(allDone: Boolean) {
-        if (endPromptShowing || isFinishing || isDestroyed) return
-        endPromptShowing = true
-        MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
-            .setTitle(
-                if (allDone) R.string.video_lesson_all_segments_done
-                else R.string.video_lesson_segment_done
-            )
-            .setMessage(
-                if (allDone) R.string.video_lesson_episode_ready
-                else R.string.video_lesson_segment_done_body
-            )
-            .setPositiveButton(
-                if (allDone) R.string.video_lesson_episode_quiz
-                else R.string.video_lesson_start_quiz
-            ) { _, _ -> openQuizOrComplete() }
-            .setNegativeButton(R.string.video_lesson_stay) { _, _ -> replayCurrent() }
-            .setOnDismissListener { endPromptShowing = false }
-            .show()
     }
 
     private fun chooseSubtitle() {
@@ -1091,6 +1222,7 @@ class VideoLessonActivity : AppCompatActivity() {
         if (isRecording) return
         if (viewModel.state.value.pronunciationBusy) return
         val segment = currentSegment ?: return
+        val cue = currentCue ?: return
         val path = recordingPath?.takeIf { File(it).exists() }
         if (path == null) {
             Toast.makeText(this, R.string.video_follow_no_recording, Toast.LENGTH_SHORT).show()
@@ -1098,7 +1230,7 @@ class VideoLessonActivity : AppCompatActivity() {
         }
         pauseForReading()
         followModelPlaying = false
-        viewModel.assessPronunciation(segment.id, File(path), segment.text)
+        viewModel.assessPronunciation(segment.id, File(path), cue.text)
     }
 
     private fun showAiFailure(event: LessonEvent.AiFailure) {
@@ -1208,9 +1340,8 @@ class VideoLessonActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun updateSubtitleOverlay(segment: SegmentContent, positionMs: Long) {
-        val cue = segment.cues.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs }
-        if (cue != null && cue.text.isNotBlank()) {
+    private fun updateSubtitleOverlay(cue: LessonCueItem, positionMs: Long) {
+        if (positionMs >= cue.startMs && positionMs < cue.endMs && cue.text.isNotBlank()) {
             binding.videoLessonSubtitleOverlay.text = cue.text
             binding.videoLessonSubtitleOverlay.isVisible = true
         } else {

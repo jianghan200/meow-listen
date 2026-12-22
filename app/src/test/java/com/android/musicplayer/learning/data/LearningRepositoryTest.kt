@@ -108,7 +108,7 @@ class LearningRepositoryTest {
         assertEquals(2, d.segments.size)
         assertEquals(LessonStatus.READY, d.summary.status)
         assertTrue(d.summary.unlocked)
-        assertEquals(1, d.unlockedSegmentCount)
+        assertEquals(2, d.unlockedSegmentCount)
         assertTrue(d.segments[0].keywords.isNotEmpty())
         assertTrue(d.segments[0].quiz.isNotEmpty())
         assertEquals("当前 lesson 的两个 segment 应分属不同的片段", 2, d.segments.size)
@@ -138,8 +138,19 @@ class LearningRepositoryTest {
 
         detail = lessons.getLessonDetail(second)!!
         assertTrue(detail.summary.unlocked)
-        assertEquals(1, detail.unlockedSegmentCount)
+        assertEquals(2, detail.unlockedSegmentCount)
         assertTrue(lessons.getReport().stars > 0)
+    }
+
+    @Test
+    fun legacySequentialUnlockCountIsNormalizedToWholeLesson() = runBlocking {
+        val id = import("Episode 1")
+        val progress = db.lessonProgressDao.get(id)!!
+        db.lessonProgressDao.upsert(progress.copy(unlockedSegmentCount = 1))
+
+        val detail = lessons.getLessonDetail(id)!!
+        assertEquals(2, detail.unlockedSegmentCount)
+        assertEquals(2, db.lessonProgressDao.get(id)!!.unlockedSegmentCount)
     }
 
     @Test
@@ -224,7 +235,7 @@ class LearningRepositoryTest {
         )
         val detail = lessons.getLessonDetail(id)!!
         assertEquals(2, detail.segments.size)
-        assertEquals(1, detail.unlockedSegmentCount)
+        assertEquals(2, detail.unlockedSegmentCount)
         assertEquals(0, detail.summary.completedSegments)
         assertFalse(detail.summary.completed)
     }
