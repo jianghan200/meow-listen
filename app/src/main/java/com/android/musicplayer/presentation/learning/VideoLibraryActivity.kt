@@ -126,6 +126,7 @@ class VideoLibraryActivity : AppCompatActivity() {
                     adapter.submitList(lessons)
                     binding.videoLibraryEmpty.root.isVisible = lessons.isEmpty()
                     binding.videoLibraryList.isVisible = lessons.isNotEmpty()
+                    viewModel.ensureMissingThumbnails(lessons)
                 }
             }
         }

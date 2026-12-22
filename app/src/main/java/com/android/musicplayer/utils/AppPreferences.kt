@@ -18,6 +18,8 @@ object AppPreferences {
     private const val KEY_NOISY_PAUSE = "playback_noisy_pause"
     private const val KEY_RESUME_POSITION = "playback_resume_position"
     private const val KEY_CLOUD_WIFI_ONLY = "cloud_download_wifi_only"
+    private const val KEY_CLOUD_VIDEO_JUMP_NO_REMIND = "cloud_video_jump_no_remind"
+    private const val KEY_VIDEO_QUALITY_PREFERENCE = "video_quality_preference"
 
     private const val MAX_LOCK_FAILURES = 5
 
@@ -124,5 +126,24 @@ object AppPreferences {
 
     fun setCloudWifiOnly(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CLOUD_WIFI_ONLY, enabled).apply()
+    }
+
+    // ---------- 生词本跳转网盘视频 ----------
+
+    fun isCloudVideoJumpReminderDisabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLOUD_VIDEO_JUMP_NO_REMIND, false)
+
+    fun setCloudVideoJumpReminderDisabled(context: Context, disabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CLOUD_VIDEO_JUMP_NO_REMIND, disabled).apply()
+    }
+
+    // ---------- 视频清晰度 ----------
+
+    /** "AUTO" or a VideoQuality enum name. */
+    fun getVideoQualityPreference(context: Context): String =
+        prefs(context).getString(KEY_VIDEO_QUALITY_PREFERENCE, "AUTO") ?: "AUTO"
+
+    fun setVideoQualityPreference(context: Context, value: String) {
+        prefs(context).edit().putString(KEY_VIDEO_QUALITY_PREFERENCE, value).apply()
     }
 }

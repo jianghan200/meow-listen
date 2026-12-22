@@ -11,4 +11,5 @@
     <exclude domain="database" path="VideoLearningApp.db-shm" />
     <exclude domain="file" path="recordings" />
     <exclude domain="file" path="learning_thumbs" />
+    <exclude domain="file" path="learning_word_context" />
 </full-backup-content>

@@ -4,18 +4,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.WordbookRepository
+import com.android.musicplayer.learning.media.LearningMediaCapture
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.SubtitleCue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 class VideoLibraryViewModel(
     private val lessonRepository: LessonRepository,
-    private val wordbookRepository: WordbookRepository
+    private val wordbookRepository: WordbookRepository,
+    private val mediaCapture: LearningMediaCapture
 ) : ViewModel() {
+
+    private val attemptedThumbnails = HashSet<String>()
+    private val thumbnailMutex = Mutex()
 
     val lessons: StateFlow<List<LessonSummary>> = lessonRepository.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -29,6 +38,23 @@ class VideoLibraryViewModel(
 
     private val _events = kotlinx.coroutines.flow.MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 4)
     val events: kotlinx.coroutines.flow.SharedFlow<LibraryEvent> = _events
+
+    fun ensureMissingThumbnails(lessons: List<LessonSummary>) {
+        val missing = lessons.filter { lesson ->
+            val path = lesson.thumbnailPath
+            (path.isNullOrBlank() || !File(path).isFile) && attemptedThumbnails.add(lesson.id)
+        }
+        if (missing.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            thumbnailMutex.withLock {
+                for (lesson in missing) {
+                    val path = runCatching { mediaCapture.ensureLessonThumbnail(lesson) }
+                        .getOrNull() ?: continue
+                    runCatching { lessonRepository.updateThumbnail(lesson.id, path) }
+                }
+            }
+        }
+    }
 
     fun deleteLesson(lessonId: String) {
         viewModelScope.launch {

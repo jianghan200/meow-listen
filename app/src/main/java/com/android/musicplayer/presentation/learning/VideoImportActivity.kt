@@ -46,7 +46,9 @@ class VideoImportActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            CloudVideoPickerActivity.parseResult(result.data)?.let(viewModel::onCloudVideoPicked)
+            CloudVideoPickerActivity.parsePickResult(result.data)?.let {
+                viewModel.onCloudVideoPicked(it.file, it.subtitle)
+            }
         }
     }
 
@@ -158,6 +160,11 @@ class VideoImportActivity : AppCompatActivity() {
         }
 
         binding.videoImportCloudBadge.isVisible = state.video?.sourceType == LessonSource.BAIDU
+        binding.videoImportSubtitleMatched.isVisible = !state.matchedSubtitleName.isNullOrBlank()
+        state.matchedSubtitleName?.takeIf { it.isNotBlank() }?.let { name ->
+            binding.videoImportSubtitleMatched.text =
+                getString(R.string.video_import_subtitle_auto_matched, name)
+        }
         state.video?.let { video ->
             binding.videoImportVideoTitle.text = video.title
             binding.videoImportVideoMeta.text = if (video.durationMs > 0) {

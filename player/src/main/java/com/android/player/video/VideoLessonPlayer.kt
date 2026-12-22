@@ -12,8 +12,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import com.android.player.exo.PlaybackEnvironment
 import com.android.player.exo.findPlaybackUserMessage
 
@@ -36,11 +38,14 @@ class VideoLessonPlayer(
         fun onPositionChanged(positionMs: Long)
         fun onSegmentEnded()
         fun onPlaybackError(userMessage: String?)
+        fun onRenderedFirstFrame() {}
+        fun onBufferingChanged(isBuffering: Boolean) {}
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val appContext = context.applicationContext
     private var exoPlayer: ExoPlayer? = null
+    private var bandwidthMeter: DefaultBandwidthMeter? = null
     private var segmentStartMs: Long = 0L
     private var segmentEndMs: Long = Long.MAX_VALUE
     private var loopSegment: Boolean = false
@@ -54,6 +59,12 @@ class VideoLessonPlayer(
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            when (playbackState) {
+                Player.STATE_BUFFERING -> listener.onBufferingChanged(true)
+                Player.STATE_READY,
+                Player.STATE_ENDED,
+                Player.STATE_IDLE -> listener.onBufferingChanged(false)
+            }
             if (playbackState == Player.STATE_READY) {
                 listener.onPositionChanged(currentPositionMs)
             }
@@ -67,6 +78,10 @@ class VideoLessonPlayer(
 
         override fun onPlayerError(error: PlaybackException) {
             listener.onPlaybackError(error.findPlaybackUserMessage())
+        }
+
+        override fun onRenderedFirstFrame() {
+            listener.onRenderedFirstFrame()
         }
     }
 
@@ -105,7 +120,19 @@ class VideoLessonPlayer(
 
     fun attach(): ExoPlayer {
         if (exoPlayer == null) {
+            val loadControl = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    MIN_BUFFER_MS,
+                    MAX_BUFFER_MS,
+                    BUFFER_FOR_PLAYBACK_MS,
+                    BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+                )
+                .build()
+            val meter = DefaultBandwidthMeter.Builder(appContext).build()
+            bandwidthMeter = meter
             val builder = ExoPlayer.Builder(appContext)
+                .setLoadControl(loadControl)
+                .setBandwidthMeter(meter)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
@@ -113,7 +140,14 @@ class VideoLessonPlayer(
                         .build(),
                     true
                 )
-            PlaybackEnvironment.dataSourceProvider?.let { provider ->
+            PlaybackEnvironment.videoDataSourceProvider?.let { provider ->
+                runCatching {
+                    val factory = provider.createDataSourceFactory(appContext)
+                    builder.setMediaSourceFactory(
+                        DefaultMediaSourceFactory(appContext).setDataSourceFactory(factory)
+                    )
+                }
+            } ?: PlaybackEnvironment.dataSourceProvider?.let { provider ->
                 runCatching {
                     val factory = provider.createDataSourceFactory(appContext)
                     builder.setMediaSourceFactory(
@@ -129,14 +163,23 @@ class VideoLessonPlayer(
         return exoPlayer!!
     }
 
-    fun prepare(uri: Uri, startMs: Long = 0L, endMs: Long = Long.MAX_VALUE) {
+    fun prepare(
+        uri: Uri,
+        startMs: Long = 0L,
+        endMs: Long = Long.MAX_VALUE,
+        mimeType: String? = null
+    ) {
         if (released) return
         val player = attach()
         segmentStartMs = startMs
         segmentEndMs = endMs
         segmentEndNotified = false
         prepared = true
-        player.setMediaItem(MediaItem.fromUri(uri), startMs)
+        val item = MediaItem.Builder()
+            .setUri(uri)
+            .apply { if (!mimeType.isNullOrBlank()) setMimeType(mimeType) }
+            .build()
+        player.setMediaItem(item, startMs)
         player.prepare()
     }
 
@@ -182,6 +225,8 @@ class VideoLessonPlayer(
     val isEnded: Boolean get() = exoPlayer?.playbackState == Player.STATE_ENDED
     val currentPositionMs: Long get() = exoPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
     val durationMs: Long get() = exoPlayer?.duration?.takeIf { it > 0L } ?: 0L
+    val bufferedPositionMs: Long get() = exoPlayer?.bufferedPosition?.coerceAtLeast(0L) ?: 0L
+    val bandwidthEstimateBps: Long get() = bandwidthMeter?.bitrateEstimate ?: 0L
     val player: ExoPlayer? get() = exoPlayer
 
     fun release() {
@@ -194,10 +239,15 @@ class VideoLessonPlayer(
             it.release()
         }
         exoPlayer = null
+        bandwidthMeter = null
     }
 
     companion object {
-        private const val POSITION_POLL_MS = 60L
+        private const val POSITION_POLL_MS = 100L
         private const val PLAYBACK_END_TOLERANCE_MS = 45L
+        private const val MIN_BUFFER_MS = 20_000
+        private const val MAX_BUFFER_MS = 60_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 2_000
+        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 4_000
     }
 }

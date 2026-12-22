@@ -78,6 +78,11 @@ data class CloudFilePage(
     val nextStart: Int
 )
 
+data class CloudHlsPlaylist(
+    val content: String,
+    val requestUrl: String
+)
+
 enum class CloudDownloadState {
     QUEUED,
     DOWNLOADING,

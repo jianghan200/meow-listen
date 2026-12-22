@@ -13,6 +13,7 @@ import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.data.source.remote.baidu.CloudPathPolicy
 import com.android.musicplayer.domain.repository.CloudMusicRepository
 import com.android.musicplayer.learning.domain.CloudLearningFiles
+import com.android.musicplayer.learning.domain.CloudSubtitleMatcher
 import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -140,6 +141,41 @@ class CloudVideoPickerViewModel(
         } else {
             current.path?.let(::openPath)
         }
+    }
+
+    /**
+     * Searches the video's folder for a same-name SRT/VTT sidecar.  Already-loaded
+     * rows are checked first, then remaining pages are scanned (bounded), so the
+     * common case costs no extra request and a large folder cannot spin forever.
+     */
+    suspend fun findMatchingSubtitle(video: CloudFile): CloudFile? {
+        val current = _state.value
+        if (current.mode != CloudPickMode.VIDEO) return null
+        val loaded = current.items.filterIsInstance<CloudPickerRow.File>().map { it.file }
+        CloudSubtitleMatcher.bestMatch(video, loaded)?.let { return it }
+
+        val folder = video.path.substringBeforeLast('/', "").ifEmpty { "/" }
+        var start = 0
+        var pages = 0
+        val found = ArrayList<CloudFile>()
+        while (pages < MAX_SUBTITLE_SEARCH_PAGES) {
+            val page = try {
+                cloudRepository.listFiles(folder, start, PAGE_SIZE)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                break
+            }
+            found.addAll(page.files.filter { CloudLearningFiles.isSubtitle(it) })
+            val best = CloudSubtitleMatcher.bestMatch(video, found)
+            if (best != null && CloudSubtitleMatcher.score(video.fileName, best.fileName) >= 100) {
+                return best
+            }
+            pages++
+            if (!page.hasMore || page.nextStart <= start) break
+            start = page.nextStart
+        }
+        return CloudSubtitleMatcher.bestMatch(video, found)
     }
 
     fun loadMore() {
@@ -348,5 +384,6 @@ class CloudVideoPickerViewModel(
         private const val PAGE_SIZE = 200
         private const val MAX_PAGES_PER_BATCH = 5
         private const val TARGET_ITEMS = 30
+        private const val MAX_SUBTITLE_SEARCH_PAGES = 25
     }
 }

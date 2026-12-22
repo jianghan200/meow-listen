@@ -131,6 +131,21 @@ class VideoLessonViewModel(
         }
     }
 
+    fun updateThumbnail(path: String) {
+        val id = lessonId ?: return
+        viewModelScope.launch {
+            runCatching { repository.updateThumbnail(id, path) }
+            _state.update { value ->
+                val detail = value.detail ?: return@update value
+                value.copy(
+                    detail = detail.copy(
+                        summary = detail.summary.copy(thumbnailPath = path)
+                    )
+                )
+            }
+        }
+    }
+
     fun selectSegment(index: Int) {
         val id = lessonId ?: return
         val detail = _state.value.detail ?: return

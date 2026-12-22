@@ -156,6 +156,26 @@ class LessonRepositoryImpl(
         )
     }
 
+    override suspend fun getLessonSummary(lessonId: String): LessonSummary? = withContext(Dispatchers.IO) {
+        val lesson = lessonDao.getById(lessonId) ?: return@withContext null
+        val progress = lessonProgressDao.get(lessonId)
+        val segments = segmentDao.getForLesson(lessonId)
+        val completed = segmentProgressDao.getForLesson(lessonId).count { it.completed }
+        buildSummary(
+            lesson = lesson,
+            progress = progress,
+            segmentCount = segments.size,
+            completedSegments = completed
+        )
+    }
+
+    override suspend fun updateThumbnail(lessonId: String, thumbnailPath: String?) =
+        withContext(Dispatchers.IO) {
+            val lesson = lessonDao.getById(lessonId) ?: return@withContext
+            if (lesson.thumbnailPath == thumbnailPath) return@withContext
+            lessonDao.update(lesson.copy(thumbnailPath = thumbnailPath, updatedAt = clock()))
+        }
+
     override suspend fun importLesson(input: LessonImportInput): String = withContext(Dispatchers.IO) {
         val now = clock()
         val id = UUID.randomUUID().toString()

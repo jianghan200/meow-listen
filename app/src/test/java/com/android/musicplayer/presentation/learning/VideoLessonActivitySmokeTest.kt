@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,8 +82,8 @@ class VideoLessonActivitySmokeTest {
             assertNotNull(next)
             assertNotNull(activity.findViewById<View>(R.id.video_lesson_quiz_button))
 
-            val stageChip = activity.findViewById<TextView>(R.id.video_lesson_stage_chip)
-            assertEquals("第 1 / 3 句", stageChip.text.toString())
+            val progressText = activity.findViewById<TextView>(R.id.video_lesson_progress_text)
+            assertEquals("第 1 / 3 句", progressText.text.toString())
             val time = activity.findViewById<TextView>(R.id.video_lesson_time)
             assertEquals("0:00 / 0:12", time.text.toString())
         } finally {

@@ -8,6 +8,7 @@ import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.QuizQuestion
 import com.android.musicplayer.learning.model.RewardItem
 import com.android.musicplayer.learning.model.SubtitleCue
+import com.android.musicplayer.learning.model.WordContext
 import com.android.musicplayer.learning.model.WordbookItem
 import kotlinx.coroutines.flow.Flow
 
@@ -28,7 +29,9 @@ data class LessonImportInput(
 interface LessonRepository {
     fun observeSummaries(): Flow<List<LessonSummary>>
     suspend fun getLessonDetail(lessonId: String): LessonDetail?
+    suspend fun getLessonSummary(lessonId: String): LessonSummary?
     suspend fun importLesson(input: LessonImportInput): String
+    suspend fun updateThumbnail(lessonId: String, thumbnailPath: String?)
     suspend fun replaceSubtitle(lessonId: String, cues: List<SubtitleCue>, source: String)
     suspend fun renameLesson(lessonId: String, title: String)
     suspend fun deleteLesson(lessonId: String)
@@ -66,9 +69,15 @@ interface WordbookRepository {
         entry: LexiconEntry,
         exampleSentence: String?,
         exampleTranslation: String?,
-        sourceLessonId: String?
+        sourceLessonId: String?,
+        context: WordContext? = null
     ): Boolean
     suspend fun removeWord(word: String)
+    suspend fun updateWordContextMedia(
+        word: String,
+        imagePath: String? = null,
+        audioPath: String? = null
+    )
     suspend fun review(word: String, correct: Boolean): WordbookItem?
     suspend fun lookup(surface: String): LexiconEntry?
     suspend fun getAllItems(): List<WordbookItem>

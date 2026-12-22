@@ -3,6 +3,7 @@ package com.android.musicplayer.domain.repository
 import com.android.musicplayer.data.model.CloudAudio
 import com.android.musicplayer.data.model.CloudDirectoryPage
 import com.android.musicplayer.data.model.CloudFilePage
+import com.android.musicplayer.data.model.CloudHlsPlaylist
 
 /**
  * 只读的云端音乐能力。路径授权校验、token 刷新和 dlink 过期处理都对表现层透明。
@@ -37,4 +38,16 @@ interface CloudMusicRepository {
         remotePath: String,
         forceRefresh: Boolean = false
     ): String
+
+    /**
+     * Fetches Baidu Netdisk's HLS playlist for one transcode quality
+     * (M3U8_AUTO_144/480/720/1080). Polls briefly while transcoding is incomplete
+     * so callers get a seekable VOD playlist with an ENDLIST whenever possible.
+     */
+    suspend fun resolveHlsPlaylist(
+        fsId: Long,
+        remotePath: String,
+        transcodeType: String,
+        forceRefresh: Boolean = false
+    ): CloudHlsPlaylist
 }

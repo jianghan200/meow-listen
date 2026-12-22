@@ -21,6 +21,7 @@ import com.android.musicplayer.presentation.main.MainActivity
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.message
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -35,6 +36,7 @@ class CloudVideoPickerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCloudVideoPickerBinding
     private val viewModel: CloudVideoPickerViewModel by viewModel()
     private lateinit var adapter: CloudPickerAdapter
+    private var pickJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
@@ -74,7 +76,11 @@ class CloudVideoPickerActivity : AppCompatActivity() {
             }
 
             override fun onFileClick(row: CloudPickerRow.File) {
-                returnFile(row.file)
+                if (viewModel.state.value.mode == CloudPickMode.VIDEO) {
+                    pickVideoAndMatchSubtitle(row.file)
+                } else {
+                    returnFile(row.file)
+                }
             }
         })
         binding.cloudPickerList.layoutManager = LinearLayoutManager(this)
@@ -157,17 +163,35 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         }
     }
 
-    private fun returnFile(file: CloudFile) {
+    private fun pickVideoAndMatchSubtitle(file: CloudFile) {
+        if (pickJob?.isActive == true) return
+        Snackbar.make(
+            binding.root,
+            R.string.cloud_picker_matching_subtitle,
+            Snackbar.LENGTH_SHORT
+        ).show()
+        pickJob = lifecycleScope.launch {
+            val subtitle = runCatching { viewModel.findMatchingSubtitle(file) }.getOrNull()
+            returnFile(file, subtitle)
+        }
+    }
+
+    private fun returnFile(file: CloudFile, subtitle: CloudFile? = null) {
         val data = Intent().apply {
-            putExtra(EXTRA_FS_ID, file.fsId)
-            putExtra(EXTRA_FILE_NAME, file.fileName)
-            putExtra(EXTRA_PATH, file.path)
-            putExtra(EXTRA_SIZE_BYTES, file.sizeBytes)
-            putExtra(EXTRA_CATEGORY, file.category)
-            putExtra(EXTRA_MODIFIED_AT, file.modifiedAtSeconds)
+            putFileExtras("", file)
+            subtitle?.let { putFileExtras(EXTRA_SUBTITLE_PREFIX, it) }
         }
         setResult(RESULT_OK, data)
         finish()
+    }
+
+    private fun Intent.putFileExtras(prefix: String, file: CloudFile) {
+        putExtra(prefix + EXTRA_FS_ID, file.fsId)
+        putExtra(prefix + EXTRA_FILE_NAME, file.fileName)
+        putExtra(prefix + EXTRA_PATH, file.path)
+        putExtra(prefix + EXTRA_SIZE_BYTES, file.sizeBytes)
+        putExtra(prefix + EXTRA_CATEGORY, file.category)
+        putExtra(prefix + EXTRA_MODIFIED_AT, file.modifiedAtSeconds)
     }
 
     private fun openCloudTab() {
@@ -188,23 +212,35 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         private const val EXTRA_SIZE_BYTES = "cloud_file_size"
         private const val EXTRA_CATEGORY = "cloud_file_category"
         private const val EXTRA_MODIFIED_AT = "cloud_file_modified_at"
+        private const val EXTRA_SUBTITLE_PREFIX = "cloud_subtitle_"
 
         fun intentFor(context: Context, mode: CloudPickMode): Intent =
             Intent(context, CloudVideoPickerActivity::class.java).putExtra(EXTRA_MODE, mode.name)
 
-        fun parseResult(data: Intent?): CloudFile? {
+        fun parseResult(data: Intent?): CloudFile? = parsePickResult(data)?.file
+
+        /** Video result may include a same-name subtitle found automatically. */
+        fun parsePickResult(data: Intent?): CloudVideoPickResult? {
+            val file = parseFile(data, "") ?: return null
+            return CloudVideoPickResult(
+                file = file,
+                subtitle = parseFile(data, EXTRA_SUBTITLE_PREFIX)
+            )
+        }
+
+        private fun parseFile(data: Intent?, prefix: String): CloudFile? {
             if (data == null) return null
-            val fsId = data.getLongExtra(EXTRA_FS_ID, 0L)
-            val fileName = data.getStringExtra(EXTRA_FILE_NAME).orEmpty()
-            val path = data.getStringExtra(EXTRA_PATH).orEmpty()
+            val fsId = data.getLongExtra(prefix + EXTRA_FS_ID, 0L)
+            val fileName = data.getStringExtra(prefix + EXTRA_FILE_NAME).orEmpty()
+            val path = data.getStringExtra(prefix + EXTRA_PATH).orEmpty()
             if (fsId <= 0L || fileName.isBlank() || path.isBlank()) return null
             return CloudFile(
                 fsId = fsId,
                 fileName = fileName,
                 path = path,
-                sizeBytes = data.getLongExtra(EXTRA_SIZE_BYTES, 0L).coerceAtLeast(0L),
-                category = data.getIntExtra(EXTRA_CATEGORY, 0),
-                modifiedAtSeconds = data.getLongExtra(EXTRA_MODIFIED_AT, 0L)
+                sizeBytes = data.getLongExtra(prefix + EXTRA_SIZE_BYTES, 0L).coerceAtLeast(0L),
+                category = data.getIntExtra(prefix + EXTRA_CATEGORY, 0),
+                modifiedAtSeconds = data.getLongExtra(prefix + EXTRA_MODIFIED_AT, 0L)
             )
         }
 
@@ -214,3 +250,8 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         }
     }
 }
+
+data class CloudVideoPickResult(
+    val file: CloudFile,
+    val subtitle: CloudFile? = null
+)

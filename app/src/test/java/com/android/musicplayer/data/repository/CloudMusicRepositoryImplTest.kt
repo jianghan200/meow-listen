@@ -406,6 +406,62 @@ class CloudMusicRepositoryImplTest {
         }
     }
 
+    @Test
+    fun resolveHlsPlaylist_requestsQualityAndPollsUntilEndList() = runBlocking {
+        var calls = 0
+        xpan.streamingHandler = { _, _, _, _ ->
+            calls++
+            val body = if (calls < 2) {
+                "#EXTM3U\n#EXTINF:4,\nseg1.ts\n"
+            } else {
+                "#EXTM3U\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST\n"
+            }
+            com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                playlist = body,
+                requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?access_token=access-1&method=streaming"
+            )
+        }
+
+        val playlist = repository.resolveHlsPlaylist(501, "/音乐/动画.mp4", "M3U8_AUTO_720")
+
+        assertEquals(2, calls)
+        assertEquals(2, xpan.streamingCalls.size)
+        assertTrue(xpan.streamingCalls.all { it.third == "M3U8_AUTO_720" })
+        assertEquals("access-1", xpan.streamingCalls.first().first)
+        assertTrue(playlist.content.contains("#EXT-X-ENDLIST"))
+    }
+
+    @Test
+    fun resolveHlsPlaylist_handlesAdTokenChallenge() = runBlocking {
+        var calls = 0
+        var retriedAdToken: String? = null
+        xpan.streamingHandler = { _, _, _, adToken ->
+            calls++
+            if (calls == 1) {
+                com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                    playlist = "",
+                    requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?method=streaming",
+                    errno = 133,
+                    adToken = "ad-token",
+                    adTimeSeconds = 8,
+                    waitSeconds = 0
+                )
+            } else {
+                retriedAdToken = adToken
+                com.android.musicplayer.data.source.remote.baidu.XpanStreamingResult(
+                    playlist = "#EXTM3U\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST\n",
+                    requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?method=streaming"
+                )
+            }
+        }
+
+        val playlist = repository.resolveHlsPlaylist(502, "/音乐/动画.mp4", "M3U8_AUTO_480")
+
+        assertEquals(2, calls)
+        assertEquals("ad-token", retriedAdToken)
+        assertTrue(playlist.content.contains("#EXT-X-ENDLIST"))
+    }
+
     private fun redirectingClient(server: MockWebServer): OkHttpClient =
         OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()

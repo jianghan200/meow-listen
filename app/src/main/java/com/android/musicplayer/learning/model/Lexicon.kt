@@ -13,7 +13,9 @@ data class LexiconEntry(
     val emoji: String?,
     val level: Int,
     val partOfSpeech: String? = null,
-    val forms: List<String> = emptyList()
+    val forms: List<String> = emptyList(),
+    /** English-English definition from ECDICT (WordNet/Webster). */
+    val definitionEn: String? = null
 )
 
 /** A word-like token located in a subtitle sentence. [normalized] is the lookup form. */

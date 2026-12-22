@@ -199,6 +199,23 @@
                         android:textSize="@dimen/text_body"
                         tools:text="时长 12:30" />
 
+                    <TextView
+                        android:id="@+id/video_import_subtitle_matched"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:background="@drawable/bg_meow_chip"
+                        android:paddingStart="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp"
+                        android:textColor="@color/colorTextAccent"
+                        android:textSize="@dimen/text_caption"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="已自动匹配同名字幕：Peppa.srt"
+                        tools:visibility="visible" />
+
                     <com.google.android.material.card.MaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

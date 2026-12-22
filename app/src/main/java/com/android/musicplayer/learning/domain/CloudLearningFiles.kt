@@ -38,7 +38,10 @@ object CloudLearningFiles {
     }
 
     fun isSubtitle(file: CloudFile): Boolean =
-        extensionOf(file.fileName) in SUBTITLE_EXTENSIONS
+        isSubtitleByName(file.fileName)
+
+    fun isSubtitleByName(fileName: String): Boolean =
+        extensionOf(fileName) in SUBTITLE_EXTENSIONS
 
     fun videoMimeType(fileName: String): String? =
         VIDEO_MIME_TYPES[extensionOf(fileName)]

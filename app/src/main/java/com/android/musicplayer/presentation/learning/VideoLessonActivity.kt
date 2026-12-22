@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Spannable
 import android.text.SpannableStringBuilder
@@ -30,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +40,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import coil.load
 import com.android.musicplayer.R
 import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFile
@@ -45,6 +48,7 @@ import com.android.musicplayer.databinding.ActivityVideoLessonBinding
 import com.android.musicplayer.databinding.DialogProgressBinding
 import com.android.musicplayer.databinding.DialogSimpleInputBinding
 import com.android.musicplayer.learning.account.LearningSessionTracker
+import com.android.musicplayer.learning.domain.AutoQualityController
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
 import com.android.musicplayer.learning.domain.LessonCueItem
 import com.android.musicplayer.learning.domain.LessonCueTimeline
@@ -52,12 +56,18 @@ import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.WordTokenizer
 import com.android.musicplayer.learning.domain.WordbookRepository
+import com.android.musicplayer.learning.media.CloudVideoStreamResolver
+import com.android.musicplayer.learning.media.LearningMediaCapture
 import com.android.musicplayer.learning.media.PcmRecorder
+import com.android.musicplayer.learning.media.ResolvedVideoStream
 import com.android.musicplayer.learning.model.LessonDetail
 import com.android.musicplayer.learning.model.LessonStatus
+import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.SegmentContent
 import com.android.musicplayer.learning.model.SubtitleParseException
+import com.android.musicplayer.learning.model.VideoQuality
+import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.userMessage
 import com.android.player.video.VideoLessonPlayer
@@ -74,6 +84,9 @@ class VideoLessonActivity : AppCompatActivity() {
     private val wordbookRepository: WordbookRepository by inject()
     private val sessionTracker: LearningSessionTracker by inject()
     private val cloudSubtitleReader: CloudSubtitleReader by inject()
+    private val mediaCapture: LearningMediaCapture by inject()
+    private val streamResolver: CloudVideoStreamResolver by inject()
+    private val qualityController = AutoQualityController()
 
     private var lessonId: String = ""
     private var player: VideoLessonPlayer? = null
@@ -94,6 +107,28 @@ class VideoLessonActivity : AppCompatActivity() {
     private var firstResume = true
     private var errorHandled = false
     private var aiProgressDialog: AlertDialog? = null
+    private var pendingSeekMs: Long? = null
+    private var firstFrameRendered = false
+    private var lastPosterThumbnail: String? = null
+    private var thumbnailCaptureAttempted = false
+    private var usingHls = false
+    private var resolvingStream = false
+    private var prepareGeneration = 0
+    private var playbackStarted = false
+    private var fallbackAttempted = false
+    private var qualityGraceUntil = 0L
+    private var lastBandwidthCheckAt = 0L
+    private val hlsStreamCache = mutableMapOf<VideoQuality, ResolvedVideoStream>()
+    private var lastSubtitleText: String? = null
+    private var lastSubtitleVisible: Boolean? = null
+    private var lastTimeText: String? = null
+    private val thumbnailRequested = HashSet<String>()
+
+    private val hideControlsRunnable = Runnable {
+        if (::binding.isInitialized && player?.isPlaying == true) {
+            binding.videoLessonPlay.isVisible = false
+        }
+    }
 
     private val recordPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -130,6 +165,37 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonPlay.contentDescription = getString(
                 if (isPlaying) R.string.video_pause else R.string.video_play
             )
+            if (isPlaying) {
+                playbackStarted = true
+                hidePlaybackControls()
+            } else {
+                showPlaybackControls()
+            }
+        }
+
+        override fun onRenderedFirstFrame() {
+            if (!::binding.isInitialized) return
+            firstFrameRendered = true
+            binding.videoLessonPoster.isVisible = false
+            maybeCaptureThumbnailFromPlayer()
+        }
+
+        override fun onBufferingChanged(isBuffering: Boolean) {
+            if (!::binding.isInitialized) return
+            if (!resolvingStream) {
+                showBuffering(isBuffering, R.string.video_buffering)
+            }
+            if (isBuffering && usingHls && qualityController.autoMode && playbackStarted &&
+                !isRecording && !resolvingStream
+            ) {
+                val now = SystemClock.elapsedRealtime()
+                if (now >= qualityGraceUntil) {
+                    val target = qualityController.onRebuffer(now)
+                    if (target != null && target != qualityController.currentQuality) {
+                        switchQuality(target)
+                    }
+                }
+            }
         }
 
         override fun onPositionChanged(positionMs: Long) {
@@ -142,6 +208,12 @@ class VideoLessonActivity : AppCompatActivity() {
 
         override fun onPlaybackError(userMessage: String?) {
             if (!::binding.isInitialized) return
+            val detail = viewModel.state.value.detail
+            if (detail != null && detail.summary.isCloud && usingHls && !fallbackAttempted) {
+                fallbackToProgressive(detail)
+                return
+            }
+            showBuffering(false)
             Toast.makeText(
                 this@VideoLessonActivity,
                 userMessage ?: getString(R.string.video_error_generic),
@@ -160,6 +232,18 @@ class VideoLessonActivity : AppCompatActivity() {
         if (lessonId.isNullOrBlank()) {
             finish()
             return
+        }
+        pendingSeekMs = intent.getLongExtra(EXTRA_SEEK_MS, -1L).takeIf { it >= 0L }
+        val savedQuality = AppPreferences.getVideoQualityPreference(this)
+        if (savedQuality == "AUTO") {
+            qualityController.selectAuto(SystemClock.elapsedRealtime())
+        } else {
+            val manual = runCatching { VideoQuality.valueOf(savedQuality) }.getOrNull()
+            if (manual != null) {
+                qualityController.selectManual(manual, SystemClock.elapsedRealtime())
+            } else {
+                qualityController.selectAuto(SystemClock.elapsedRealtime())
+            }
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
@@ -212,6 +296,10 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoFollowRecord.setOnClickListener { toggleRecording() }
 
         binding.videoLessonPlay.setOnClickListener { togglePlay() }
+        binding.videoLessonQualityChip.setOnClickListener { showQualityMenu() }
+        binding.videoLessonStage.setOnClickListener { onStageTapped() }
+        binding.videoLessonPlayer.setOnClickListener { onStageTapped() }
+        binding.videoLessonPoster.setOnClickListener { onStageTapped() }
         binding.videoLessonControlReplay.setOnClickListener { replayCurrent() }
         binding.videoLessonControlLoop.setOnClickListener { toggleLoop() }
         binding.videoLessonPrevSentence.setOnClickListener {
@@ -256,6 +344,7 @@ class VideoLessonActivity : AppCompatActivity() {
         })
 
         binding.videoLessonFollowPanel.isVisible = false
+        binding.videoLessonBuffering.isVisible = false
         updateLoopUi()
         binding.videoLessonToolbar.menu
             .findItem(R.id.action_lesson_subtitle)
@@ -302,6 +391,9 @@ class VideoLessonActivity : AppCompatActivity() {
         } else {
             viewModel.refresh()
         }
+        if (::binding.isInitialized) {
+            if (player?.isPlaying == true) hidePlaybackControls() else showPlaybackControls()
+        }
     }
 
     override fun onPause() {
@@ -313,6 +405,7 @@ class VideoLessonActivity : AppCompatActivity() {
         if (isRecording) finishRecording()
         stopMinePlayback()
         player?.pause()
+        if (::binding.isInitialized) binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onPause()
     }
@@ -320,6 +413,7 @@ class VideoLessonActivity : AppCompatActivity() {
     override fun onDestroy() {
         aiProgressDialog?.dismiss()
         aiProgressDialog = null
+        if (::binding.isInitialized) binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         stopMinePlayback()
         if (isRecording) {
             isRecording = false
@@ -371,6 +465,8 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonContentGroup.isVisible = !missing
         binding.videoLessonMissingGroup.isVisible = missing
         val isCloudVideo = detail.summary.isCloud
+        binding.videoLessonQualityChip.isVisible = isCloudVideo
+        updateQualityChip()
         binding.videoLessonAiSubtitle.isVisible = !isCloudVideo
         binding.videoLessonAiSubtitleHint.isVisible = !isCloudVideo
         binding.videoLessonToolbar.menu
@@ -402,6 +498,7 @@ class VideoLessonActivity : AppCompatActivity() {
         if (timelineChanged || preparedVideoUri == null) {
             prepareLessonPlayback(detail)
         }
+        if (!firstFrameRendered) maybeLoadPoster(detail.summary)
         val index = currentCueIndex.coerceIn(0, timeline.size - 1)
         applyCueIndex(detail, index)
     }
@@ -419,8 +516,16 @@ class VideoLessonActivity : AppCompatActivity() {
         currentCue?.let { cue ->
             recordingPath = currentSegment?.let { recordingPathForCue(it, cue) }
         }
-        videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
-        videoPlayer.prepare(Uri.parse(detail.summary.videoUri), 0L, Long.MAX_VALUE)
+        firstFrameRendered = false
+        lastPosterThumbnail = null
+        thumbnailCaptureAttempted = false
+        playbackStarted = false
+        fallbackAttempted = false
+        usingHls = false
+        resolvingStream = false
+        binding.videoLessonPoster.isVisible = true
+        maybeLoadPoster(detail.summary)
+        maybeGenerateLessonThumbnail(detail.summary)
         val total = timelineDurationMs(detail)
         binding.videoLessonSeek.max = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
         binding.videoLessonSeek.progress = 0
@@ -430,10 +535,256 @@ class VideoLessonActivity : AppCompatActivity() {
             LearningFormat.clock(total)
         )
         binding.videoLessonSubtitleOverlay.isVisible = false
+        lastSubtitleText = null
+        lastSubtitleVisible = false
+        lastTimeText = null
         binding.videoLessonPlay.setImageResource(R.drawable.baseline_play_arrow_24)
         binding.videoLessonPlay.contentDescription = getString(R.string.video_play)
+        binding.videoLessonPlay.isVisible = true
         binding.videoFollowStatus.text = ""
+        val generation = ++prepareGeneration
+        showBuffering(true, R.string.video_loading_stream)
+        if (!detail.summary.isCloud) {
+            resolvingStream = false
+            usingHls = false
+            binding.videoLessonQualityChip.isVisible = false
+            videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+            videoPlayer.prepare(Uri.parse(detail.summary.videoUri), 0L, Long.MAX_VALUE)
+            applyPendingSeek(detail)
+            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+            return
+        }
+        binding.videoLessonQualityChip.isVisible = true
+        resolvingStream = true
+        val targetQuality = qualityController.currentQuality
+        updateQualityChip()
+        lifecycleScope.launch {
+            val stream = resolveStream(detail.summary, targetQuality)
+            if (generation != prepareGeneration || isFinishing || isDestroyed) return@launch
+            resolvingStream = false
+            usingHls = stream.isHls
+            if (stream.isHls) hlsStreamCache[targetQuality] = stream
+            videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+            videoPlayer.prepare(stream.uri, 0L, Long.MAX_VALUE, stream.mimeType)
+            applyPendingSeek(detail)
+            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+            updateQualityChip()
+            if (!stream.isHls) showBuffering(true, R.string.video_buffering)
+        }
+    }
+
+    private suspend fun resolveStream(
+        summary: LessonSummary,
+        quality: VideoQuality
+    ): ResolvedVideoStream {
+        val cached = hlsStreamCache[quality]
+        if (cached != null) {
+            val path = cached.uri.path
+            if (cached.uri.scheme == "file" && path != null && File(path).isFile) return cached
+        }
+        return streamResolver.resolve(summary, quality)
+    }
+
+    private fun switchQuality(target: VideoQuality) {
+        val detail = viewModel.state.value.detail ?: return
+        val videoPlayer = player ?: return
+        if (!detail.summary.isCloud || resolvingStream || isRecording) return
+        val generation = ++prepareGeneration
+        val startPosition = videoPlayer.currentPositionMs.coerceAtLeast(0L)
+        val wasPlaying = videoPlayer.isPlaying
+        resolvingStream = true
+        qualityGraceUntil = SystemClock.elapsedRealtime() + 5_000L
+        showBuffering(true, R.string.video_switching_quality)
+        lifecycleScope.launch {
+            val stream = resolveStream(detail.summary, target)
+            if (generation != prepareGeneration || isFinishing || isDestroyed) return@launch
+            resolvingStream = false
+            val now = SystemClock.elapsedRealtime()
+            usingHls = stream.isHls
+            if (stream.isHls) {
+                hlsStreamCache[target] = stream
+                qualityController.confirmSwitch(target, now)
+                AppPreferences.setVideoQualityPreference(
+                    this@VideoLessonActivity,
+                    if (qualityController.autoMode) "AUTO" else target.name
+                )
+            } else {
+                qualityController.noteFailedAttempt(now)
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    R.string.video_quality_switch_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+            videoPlayer.prepare(stream.uri, startPosition, Long.MAX_VALUE, stream.mimeType)
+            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+            if (wasPlaying) videoPlayer.play()
+            updateQualityChip()
+        }
+    }
+
+    private fun fallbackToProgressive(detail: LessonDetail) {
+        val videoPlayer = player ?: return
+        fallbackAttempted = true
+        val position = videoPlayer.currentPositionMs.coerceAtLeast(0L)
+        val wasPlaying = videoPlayer.isPlaying
+        ++prepareGeneration
+        resolvingStream = false
+        usingHls = false
+        qualityGraceUntil = SystemClock.elapsedRealtime() + 5_000L
+        showBuffering(true, R.string.video_loading_stream)
+        videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
+        videoPlayer.prepare(Uri.parse(detail.summary.videoUri), position, Long.MAX_VALUE)
         if (loopEnabled) applyPlaybackRangeForCurrentCue()
+        if (wasPlaying) videoPlayer.play()
+        updateQualityChip()
+        Toast.makeText(this, R.string.video_quality_switch_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showQualityMenu() {
+        if (isRecording) return
+        val detail = viewModel.state.value.detail ?: return
+        if (!detail.summary.isCloud) return
+        val popup = PopupMenu(this, binding.videoLessonQualityChip)
+        val autoTitle = if (qualityController.autoMode) {
+            "✓ " + getString(R.string.video_quality_auto)
+        } else {
+            getString(R.string.video_quality_auto)
+        }
+        popup.menu.add(0, MENU_QUALITY_AUTO, 0, autoTitle)
+        VideoQuality.entries.forEachIndexed { index, quality ->
+            val title = if (!qualityController.autoMode && quality == qualityController.currentQuality) {
+                "✓ ${quality.label}"
+            } else {
+                quality.label
+            }
+            popup.menu.add(0, MENU_QUALITY_BASE + index, index + 1, title)
+        }
+        popup.setOnMenuItemClickListener { item ->
+            val now = SystemClock.elapsedRealtime()
+            when {
+                item.itemId == MENU_QUALITY_AUTO -> {
+                    qualityController.selectAuto(now)
+                    AppPreferences.setVideoQualityPreference(this, "AUTO")
+                    lastBandwidthCheckAt = 0L
+                    updateQualityChip()
+                    if (!usingHls) switchQuality(qualityController.currentQuality)
+                }
+                item.itemId >= MENU_QUALITY_BASE -> {
+                    val target = VideoQuality.entries.getOrNull(item.itemId - MENU_QUALITY_BASE)
+                        ?: return@setOnMenuItemClickListener false
+                    val previous = qualityController.currentQuality
+                    qualityController.selectManual(target, now)
+                    AppPreferences.setVideoQualityPreference(this, target.name)
+                    updateQualityChip()
+                    if (target != previous || !usingHls) switchQuality(target)
+                }
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun updateQualityChip() {
+        if (!::binding.isInitialized) return
+        val detail = viewModel.state.value.detail
+        val cloud = detail?.summary?.isCloud == true
+        binding.videoLessonQualityChip.isVisible = cloud
+        if (!cloud) return
+        val label = when {
+            !usingHls && !resolvingStream -> getString(R.string.video_quality_chip_original)
+            qualityController.autoMode -> getString(
+                R.string.video_quality_chip_auto,
+                qualityController.currentQuality.label
+            )
+            else -> qualityController.currentQuality.label
+        }
+        binding.videoLessonQualityChip.text = label
+    }
+
+    private fun maybeAutoQualitySwitch() {
+        val detail = viewModel.state.value.detail ?: return
+        val videoPlayer = player ?: return
+        if (!detail.summary.isCloud || !usingHls || resolvingStream || isRecording ||
+            !qualityController.autoMode || !playbackStarted || !videoPlayer.isPlaying
+        ) return
+        val now = SystemClock.elapsedRealtime()
+        if (now < qualityGraceUntil) return
+        if (now - lastBandwidthCheckAt < 1_000L) return
+        lastBandwidthCheckAt = now
+        val bandwidth = videoPlayer.bandwidthEstimateBps
+        if (bandwidth <= 0L) return
+        val buffered = (videoPlayer.bufferedPositionMs - videoPlayer.currentPositionMs)
+            .coerceAtLeast(0L)
+        val target = qualityController.onBandwidthSample(now, bandwidth, buffered) ?: return
+        if (target != qualityController.currentQuality) switchQuality(target)
+    }
+
+    private fun showBuffering(
+        visible: Boolean,
+        @StringRes textRes: Int = R.string.video_buffering
+    ) {
+        if (!::binding.isInitialized) return
+        binding.videoLessonBuffering.isVisible = visible
+        if (visible) binding.videoLessonBufferingText.setText(textRes)
+    }
+
+    private fun applyPendingSeek(detail: LessonDetail) {
+        val seek = pendingSeekMs ?: return
+        pendingSeekMs = null
+        if (timeline.size == 0) return
+        val total = timelineDurationMs(detail)
+        val target = seek.coerceIn(0L, total)
+        val index = timeline.indexAt(target)
+        applyCueIndex(detail, index)
+        player?.seekTo(target)
+        timeline.get(index)?.let { updateSubtitleOverlay(it, target) }
+    }
+
+    private fun maybeLoadPoster(summary: LessonSummary) {
+        if (!::binding.isInitialized || firstFrameRendered) return
+        val path = summary.thumbnailPath?.takeIf { it.isNotBlank() && File(it).isFile }
+        if (path == lastPosterThumbnail && binding.videoLessonPoster.isVisible) return
+        lastPosterThumbnail = path
+        binding.videoLessonPoster.isVisible = true
+        if (path != null) {
+            binding.videoLessonPoster.load(File(path)) {
+                crossfade(true)
+                fallback(R.drawable.scene_sunrise)
+                error(R.drawable.scene_sunrise)
+            }
+        } else {
+            binding.videoLessonPoster.load(R.drawable.scene_sunrise)
+        }
+    }
+
+    private fun maybeGenerateLessonThumbnail(summary: LessonSummary) {
+        val path = summary.thumbnailPath
+        if (!path.isNullOrBlank() && File(path).isFile) return
+        if (!thumbnailRequested.add(summary.id)) return
+        lifecycleScope.launch {
+            val generated = runCatching { mediaCapture.ensureLessonThumbnail(summary) }.getOrNull()
+            if (generated != null) {
+                viewModel.updateThumbnail(generated)
+            } else {
+                thumbnailRequested.remove(summary.id)
+            }
+        }
+    }
+
+    private fun maybeCaptureThumbnailFromPlayer() {
+        if (thumbnailCaptureAttempted) return
+        val summary = viewModel.state.value.detail?.summary ?: return
+        val path = summary.thumbnailPath
+        if (!path.isNullOrBlank() && File(path).isFile) return
+        thumbnailCaptureAttempted = true
+        lifecycleScope.launch {
+            val captured = runCatching {
+                mediaCapture.captureLessonThumbnailFromPlayer(binding.videoLessonPlayer, summary.id)
+            }.getOrNull()
+            if (captured != null) viewModel.updateThumbnail(captured)
+        }
     }
 
     private fun applyCueIndex(detail: LessonDetail, index: Int) {
@@ -470,7 +821,6 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonProgress.progress = progress
         val sentenceProgress = getString(R.string.video_lesson_sentence_progress, progress, total)
         binding.videoLessonProgressText.text = sentenceProgress
-        binding.videoLessonStageChip.text = sentenceProgress
 
         val translation = cueItem.translation
             ?: segment.translation?.takeIf { segment.cues.size <= 1 && it.isNotBlank() }
@@ -701,13 +1051,51 @@ class VideoLessonActivity : AppCompatActivity() {
             preferredMatches && preferredCue != null -> preferredCue.translation
             else -> matchedCue?.translation ?: preferredCue?.translation ?: segment.translation
         }
-        WordDetailBottomSheet.show(
-            supportFragmentManager,
-            entry,
-            exampleEn,
-            exampleZh,
-            lessonId
-        )
+        val root = binding.root
+        lifecycleScope.launch {
+            val detail = viewModel.state.value.detail
+            val cue = preferredCue ?: currentCue
+            val positionMs = player?.currentPositionMs
+                ?.takeIf { pos -> cue != null && pos in cue.startMs..cue.endMs }
+                ?: cue?.startMs
+                ?: 0L
+            val frameTemp = if (detail != null) {
+                runCatching {
+                    mediaCapture.captureWordFrame(
+                        if (firstFrameRendered) binding.videoLessonPlayer else null,
+                        detail.summary.videoUri,
+                        positionMs
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+            if (isFinishing || isDestroyed || !root.isAttachedToWindow ||
+                supportFragmentManager.findFragmentByTag("WordDetailBottomSheet") != null
+            ) {
+                frameTemp?.let { runCatching { File(it).delete() } }
+                return@launch
+            }
+            val context = WordContextUi(
+                lessonId = lessonId,
+                lessonTitle = detail?.summary?.title,
+                startMs = cue?.startMs,
+                endMs = cue?.endMs,
+                frameTempPath = frameTemp,
+                videoUri = detail?.summary?.videoUri,
+                capturePositionMs = positionMs,
+                live = true,
+                sourceType = detail?.summary?.sourceType
+            )
+            WordDetailBottomSheet.show(
+                supportFragmentManager,
+                entry,
+                exampleEn,
+                exampleZh,
+                lessonId,
+                context
+            )
+        }
     }
 
     private fun pauseForReading() {
@@ -787,15 +1175,23 @@ class VideoLessonActivity : AppCompatActivity() {
         val seekMax = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
         if (binding.videoLessonSeek.max != seekMax) binding.videoLessonSeek.max = seekMax
         if (!isUserSeeking) {
-            binding.videoLessonSeek.progress = positionMs.coerceIn(0L, total)
+            val progress = positionMs.coerceIn(0L, total)
                 .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            binding.videoLessonTime.text = getString(
+            if (binding.videoLessonSeek.progress != progress) {
+                binding.videoLessonSeek.progress = progress
+            }
+            val timeText = getString(
                 R.string.video_lesson_time_format,
                 LearningFormat.clock(positionMs.coerceAtLeast(0L)),
                 LearningFormat.clock(total)
             )
+            if (lastTimeText != timeText) {
+                binding.videoLessonTime.text = timeText
+                lastTimeText = timeText
+            }
         }
         currentCue?.let { updateSubtitleOverlay(it, positionMs) }
+        maybeAutoQualitySwitch()
     }
 
     private fun handlePlaybackEnded() {
@@ -812,6 +1208,7 @@ class VideoLessonActivity : AppCompatActivity() {
             return
         }
         binding.videoLessonSubtitleOverlay.isVisible = false
+        lastSubtitleVisible = false
         Toast.makeText(this, R.string.video_lesson_video_finished, Toast.LENGTH_SHORT).show()
     }
 
@@ -831,6 +1228,36 @@ class VideoLessonActivity : AppCompatActivity() {
         player?.seekTo(cue.startMs)
         updateSubtitleOverlay(cue, cue.startMs)
         if (wasPlaying) player?.play()
+    }
+
+    private fun onStageTapped() {
+        if (!::binding.isInitialized) return
+        if (player?.isPlaying == true) {
+            showPlaybackControlsTemporarily()
+        } else if (binding.videoLessonPlay.isVisible) {
+            hidePlaybackControls()
+        } else {
+            showPlaybackControls()
+        }
+    }
+
+    private fun showPlaybackControls() {
+        if (!::binding.isInitialized) return
+        binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
+        binding.videoLessonPlay.isVisible = true
+    }
+
+    private fun showPlaybackControlsTemporarily() {
+        if (!::binding.isInitialized) return
+        binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
+        binding.videoLessonPlay.isVisible = true
+        binding.videoLessonPlay.postDelayed(hideControlsRunnable, 2500L)
+    }
+
+    private fun hidePlaybackControls() {
+        if (!::binding.isInitialized) return
+        binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
+        binding.videoLessonPlay.isVisible = false
     }
 
     private fun timelineDurationMs(detail: LessonDetail): Long {
@@ -1341,15 +1768,26 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     private fun updateSubtitleOverlay(cue: LessonCueItem, positionMs: Long) {
-        if (positionMs >= cue.startMs && positionMs < cue.endMs && cue.text.isNotBlank()) {
-            binding.videoLessonSubtitleOverlay.text = cue.text
-            binding.videoLessonSubtitleOverlay.isVisible = true
-        } else {
+        val show = positionMs >= cue.startMs && positionMs < cue.endMs && cue.text.isNotBlank()
+        if (show) {
+            if (lastSubtitleText != cue.text) {
+                binding.videoLessonSubtitleOverlay.text = cue.text
+                lastSubtitleText = cue.text
+            }
+            if (lastSubtitleVisible != true) {
+                binding.videoLessonSubtitleOverlay.isVisible = true
+                lastSubtitleVisible = true
+            }
+        } else if (lastSubtitleVisible != false) {
             binding.videoLessonSubtitleOverlay.isVisible = false
+            lastSubtitleVisible = false
         }
     }
 
     companion object {
         const val EXTRA_LESSON_ID = "lesson_id"
+        const val EXTRA_SEEK_MS = "seek_ms"
+        private const val MENU_QUALITY_AUTO = 9001
+        private const val MENU_QUALITY_BASE = 9100
     }
 }

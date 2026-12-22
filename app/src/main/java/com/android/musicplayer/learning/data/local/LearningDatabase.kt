@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         RewardEntity::class,
         LearningSessionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class LearningDatabase : RoomDatabase() {
@@ -28,4 +28,16 @@ abstract class LearningDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "VideoLearningApp.db"
     }
+}
+
+/**
+ * Adds word-context snapshot columns while preserving existing lessons, words and rewards.
+ * The v1 table already has all previous columns, so plain ALTER TABLE is sufficient.
+ */
+val LEARNING_MIGRATION_1_2 = androidx.room.migration.Migration(1, 2) { db ->
+    db.execSQL("ALTER TABLE learning_words ADD COLUMN sourceLessonTitle TEXT")
+    db.execSQL("ALTER TABLE learning_words ADD COLUMN sourceStartMs INTEGER")
+    db.execSQL("ALTER TABLE learning_words ADD COLUMN sourceEndMs INTEGER")
+    db.execSQL("ALTER TABLE learning_words ADD COLUMN contextImagePath TEXT")
+    db.execSQL("ALTER TABLE learning_words ADD COLUMN contextAudioPath TEXT")
 }

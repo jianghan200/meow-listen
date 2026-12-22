@@ -132,6 +132,13 @@ data class WordStateEntity(
     val exampleSentence: String? = null,
     val exampleTranslation: String? = null,
     val sourceLessonId: String? = null,
+    val sourceLessonTitle: String? = null,
+    val sourceStartMs: Long? = null,
+    val sourceEndMs: Long? = null,
+    /** Local frame captured at the moment the word was collected. */
+    val contextImagePath: String? = null,
+    /** Local audio clip of the sentence the word came from. */
+    val contextAudioPath: String? = null,
     val addedAt: Long,
     val lastReviewedAt: Long? = null,
     val dueAt: Long,

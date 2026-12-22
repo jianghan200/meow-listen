@@ -217,6 +217,41 @@ class LearningRepositoryTest {
 
         words.removeWord("cat")
         assertTrue(words.getAllItems().single().deletedAt != null)
+        assertTrue(words.getWordbookItem("cat") == null)
+    }
+
+    @Test
+    fun wordbookStoresLessonContextFrameAudioAndJumpTimestamp() = runBlocking {
+        val entry = lexicon.lookup("apple")!!
+        val context = com.android.musicplayer.learning.model.WordContext(
+            lessonId = "lesson-42",
+            lessonTitle = "Apple Garden",
+            startMs = 12_000L,
+            endMs = 15_500L,
+            imagePath = "/tmp/frame.jpg",
+            audioPath = "/tmp/clip.m4a"
+        )
+        assertTrue(
+            words.addWord(
+                entry,
+                "I can pick an apple.",
+                "我能摘一个苹果。",
+                "lesson-42",
+                context
+            )
+        )
+        val item = words.getWordbookItem("apple")!!
+        assertEquals("Apple Garden", item.sourceLessonTitle)
+        assertEquals(12_000L, item.sourceStartMs)
+        assertEquals(15_500L, item.sourceEndMs)
+        assertEquals("/tmp/frame.jpg", item.contextImagePath)
+        assertEquals("/tmp/clip.m4a", item.contextAudioPath)
+
+        // Background media extraction attaches the clip after the word was already saved.
+        words.updateWordContextMedia("apple", audioPath = "/tmp/later.m4a")
+        val updated = words.getWordbookItem("apple")!!
+        assertEquals("/tmp/frame.jpg", updated.contextImagePath)
+        assertEquals("/tmp/later.m4a", updated.contextAudioPath)
     }
 
     @Test

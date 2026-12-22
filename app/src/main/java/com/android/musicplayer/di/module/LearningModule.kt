@@ -10,6 +10,7 @@ import com.android.musicplayer.learning.account.LearningSessionTracker
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
 import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.account.LearningSyncManager
+import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_1_2
 import com.android.musicplayer.learning.data.local.LearningDatabase
 import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
 import com.android.musicplayer.learning.data.repository.WordbookRepositoryImpl
@@ -17,6 +18,8 @@ import com.android.musicplayer.learning.domain.AssetLexicon
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.Lexicon
 import com.android.musicplayer.learning.domain.WordbookRepository
+import com.android.musicplayer.learning.media.CloudVideoStreamResolver
+import com.android.musicplayer.learning.media.LearningMediaCapture
 import com.android.musicplayer.presentation.learning.AccountViewModel
 import com.android.musicplayer.presentation.learning.CloudVideoPickerViewModel
 import com.android.musicplayer.presentation.learning.ParentReportViewModel
@@ -104,15 +107,17 @@ val LearningModule = module {
         )
     }
     single { LearningSessionTracker(repository = get()) }
+    single { LearningMediaCapture(context = androidContext(), cloudRepository = get(), wordbookRepository = get()) }
+    single { CloudVideoStreamResolver(context = androidContext(), cloudRepository = get()) }
     single { CloudVideoMetadataReader(context = androidContext(), cloudRepository = get()) }
     single { CloudSubtitleReader(cloudRepository = get()) }
 
-    viewModel { VideoLibraryViewModel(get(), get()) }
+    viewModel { VideoLibraryViewModel(get(), get(), get()) }
     viewModel { VideoImportViewModel(androidContext(), get(), get(), get()) }
     viewModel { CloudVideoPickerViewModel(androidContext(), get(), get()) }
     viewModel { VideoLessonViewModel(get(), get()) }
     viewModel { VideoQuizViewModel(get()) }
-    viewModel { WordbookViewModel(get()) }
+    viewModel { WordbookViewModel(get(), get()) }
     viewModel { WordReviewViewModel(get(), get()) }
     viewModel { ParentReportViewModel(get()) }
     viewModel { AccountViewModel(get(), get()) }
@@ -124,4 +129,6 @@ private fun createLearningDatabase(context: Context): LearningDatabase =
         context,
         LearningDatabase::class.java,
         LearningDatabase.DB_NAME
-    ).build()
+    )
+        .addMigrations(LEARNING_MIGRATION_1_2)
+        .build()

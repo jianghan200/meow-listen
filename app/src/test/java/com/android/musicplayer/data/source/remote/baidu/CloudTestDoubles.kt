@@ -85,8 +85,15 @@ class FakeXpanService : BaiduXpanService {
         XpanListResponse(errno = 0, list = emptyList())
     }
     var metaHandler: suspend (String, List<Long>) -> List<XpanFile> = { _, _ -> emptyList() }
+    var streamingHandler: suspend (String, String, String, String?) -> XpanStreamingResult = { _, _, _, _ ->
+        XpanStreamingResult(
+            playlist = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nhttps://cdn.example/seg.ts\n#EXT-X-ENDLIST\n",
+            requestUrl = "https://pan.baidu.com/rest/2.0/xpan/file?access_token=test-token&method=streaming"
+        )
+    }
     val listCalls = mutableListOf<ListCall>()
     val metaCalls = mutableListOf<Pair<String, List<Long>>>()
+    val streamingCalls = mutableListOf<Triple<String, String, String>>()
 
     override suspend fun listFolder(accessToken: String, dir: String, start: Int, limit: Int): XpanListResponse {
         listCalls += ListCall(accessToken, dir, start, limit)
@@ -96,6 +103,16 @@ class FakeXpanService : BaiduXpanService {
     override suspend fun fileMetas(accessToken: String, fsIds: List<Long>): List<XpanFile> {
         metaCalls += accessToken to fsIds
         return metaHandler(accessToken, fsIds)
+    }
+
+    override suspend fun streaming(
+        accessToken: String,
+        path: String,
+        transcodeType: String,
+        adToken: String?
+    ): XpanStreamingResult {
+        streamingCalls += Triple(accessToken, path, transcodeType)
+        return streamingHandler(accessToken, path, transcodeType, adToken)
     }
 
     data class ListCall(val token: String, val dir: String, val start: Int, val limit: Int)

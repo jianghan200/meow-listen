@@ -8,6 +8,7 @@ import com.android.musicplayer.data.model.CloudAudio
 import com.android.musicplayer.data.model.CloudDirectoryPage
 import com.android.musicplayer.data.model.CloudFile
 import com.android.musicplayer.data.model.CloudFilePage
+import com.android.musicplayer.data.model.CloudHlsPlaylist
 import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.data.source.remote.baidu.FakeBackendGateway
 import com.android.musicplayer.data.source.remote.baidu.InMemorySecretStore
@@ -67,6 +68,27 @@ class CloudVideoPickerViewModelTest {
         )
     }
 
+    @Test
+    fun findsSameNameSubtitleInCurrentFolder() = runBlocking {
+        val backend = FakeBackendGateway().apply {
+            tokenPayload = tokenPayload.copy(authorizedPaths = listOf("/"))
+        }
+        val manager = BaiduAccountManager(backend, InMemorySecretStore())
+        manager.beginLogin()
+        manager.onOAuthResult("success", null)
+        val video = CloudFile(301L, "Peppa.mp4", "/英语/Peppa.mp4", 1024L, 1, 0L)
+        val subtitle = CloudFile(302L, "Peppa.en.srt", "/英语/Peppa.en.srt", 128L, 0, 0L)
+        val other = CloudFile(303L, "Other.srt", "/英语/Other.srt", 128L, 0, 0L)
+        val viewModel = CloudVideoPickerViewModel(
+            appContext = ApplicationProvider.getApplicationContext<Application>(),
+            cloudRepository = FakePickerRepository(listOf(video, subtitle, other)),
+            accountManager = manager
+        )
+        viewModel.start(CloudPickMode.VIDEO)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(subtitle, viewModel.findMatchingSubtitle(video))
+    }
+
     private class FakePickerRepository(
         private val files: List<CloudFile>
     ) : CloudMusicRepository {
@@ -89,5 +111,12 @@ class CloudVideoPickerViewModelTest {
 
         override suspend fun resolveStreamUrl(fsId: Long, remotePath: String, forceRefresh: Boolean): String =
             throw UnsupportedOperationException()
+
+        override suspend fun resolveHlsPlaylist(
+            fsId: Long,
+            remotePath: String,
+            transcodeType: String,
+            forceRefresh: Boolean
+        ): CloudHlsPlaylist = throw UnsupportedOperationException()
     }
 }

@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityWordbookBinding
 import com.android.musicplayer.learning.model.LexiconEntry
-import com.android.musicplayer.learning.model.WordbookItem
 import com.android.musicplayer.utils.ThemeManager
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -76,21 +75,22 @@ class WordbookActivity : AppCompatActivity() {
         }
     }
 
-    private fun render(words: List<WordbookItem>, due: Int) {
-        adapter.submitList(words)
-        binding.wordbookList.isVisible = words.isNotEmpty()
-        binding.wordbookEmpty.root.isVisible = words.isEmpty()
-        binding.wordbookCount.isVisible = words.isNotEmpty()
-        binding.wordbookCount.text = getString(R.string.wordbook_count, words.size)
+    private fun render(entries: List<WordbookEntry>, due: Int) {
+        adapter.submitList(entries)
+        binding.wordbookList.isVisible = entries.isNotEmpty()
+        binding.wordbookEmpty.root.isVisible = entries.isEmpty()
+        binding.wordbookCount.isVisible = entries.isNotEmpty()
+        binding.wordbookCount.text = getString(R.string.wordbook_count, entries.size)
         binding.wordbookDueChip.text = getString(R.string.wordbook_due_chip, due)
-        binding.wordbookReviewButton.isEnabled = words.isNotEmpty()
+        binding.wordbookReviewButton.isEnabled = entries.isNotEmpty()
         binding.wordbookReviewButton.setText(
             if (due > 0) R.string.wordbook_review else R.string.wordbook_review_all
         )
     }
 
-    private fun showWordSheet(item: WordbookItem) {
-        val entry = LexiconEntry(
+    private fun showWordSheet(entry: WordbookEntry) {
+        val item = entry.item
+        val lexiconEntry = LexiconEntry(
             word = item.word,
             phonetic = item.phonetic,
             meaningZh = item.meaningZh,
@@ -100,10 +100,19 @@ class WordbookActivity : AppCompatActivity() {
         )
         WordDetailBottomSheet.show(
             supportFragmentManager,
-            entry,
+            lexiconEntry,
             item.exampleSentence,
             item.exampleTranslation,
-            item.sourceLessonId
+            item.sourceLessonId,
+            WordContextUi(
+                lessonId = item.sourceLessonId,
+                lessonTitle = item.sourceLessonTitle,
+                startMs = item.sourceStartMs,
+                endMs = item.sourceEndMs,
+                imagePath = item.contextImagePath,
+                audioPath = item.contextAudioPath,
+                sourceType = entry.sourceType
+            )
         )
     }
 }

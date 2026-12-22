@@ -10,6 +10,7 @@ import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.data.source.remote.baidu.CloudPlaybackDataSourceFactory
+import com.android.musicplayer.data.source.remote.baidu.VideoPlaybackDataSourceFactory
 import com.android.musicplayer.domain.repository.CloudMusicRepository
 import com.android.player.exo.PlaybackDataSourceProvider
 import com.android.player.exo.PlaybackEnvironment
@@ -38,6 +39,9 @@ class MainApplication : Application() {
         val cloudMusicRepository = koinApplication.koin.get<CloudMusicRepository>()
         PlaybackEnvironment.dataSourceProvider = PlaybackDataSourceProvider { context ->
             CloudPlaybackDataSourceFactory(context, cloudMusicRepository)
+        }
+        PlaybackEnvironment.videoDataSourceProvider = PlaybackDataSourceProvider { context ->
+            VideoPlaybackDataSourceFactory(context, cloudMusicRepository)
         }
     }
 

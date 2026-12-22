@@ -102,10 +102,19 @@
     <string name="cloud_picker_no_folders_body">请先到「网盘」页完成连接或重新授权，再回来选择动画。</string>
     <string name="cloud_picker_error_title">网盘目录读取失败</string>
     <string name="cloud_picker_retry">重试</string>
+    <string name="cloud_picker_matching_subtitle">正在自动匹配同名字幕…</string>
+    <string name="video_import_subtitle_auto_matched">已自动匹配同名字幕：%1$s</string>
 
     <!-- ==================== 学习页 ==================== -->
     <string name="video_play">播放</string>
     <string name="video_pause">暂停</string>
+    <string name="video_buffering">缓冲中…</string>
+    <string name="video_loading_stream">正在加载视频…</string>
+    <string name="video_switching_quality">正在切换清晰度…</string>
+    <string name="video_quality_auto">自动</string>
+    <string name="video_quality_chip_auto">自动 · %1$s</string>
+    <string name="video_quality_chip_original">原始画质</string>
+    <string name="video_quality_switch_failed">这个清晰度暂时不可用，已使用原始画质</string>
     <string name="video_lesson_loading">正在准备动画…</string>
     <string name="video_lesson_not_found">找不到这部动画</string>
     <string name="video_lesson_locked">完成上一集后解锁</string>
@@ -191,6 +200,10 @@
     <string name="word_ai">AI 小老师讲解</string>
     <string name="word_ai_member_hint">会员专享</string>
     <string name="word_example_label">动画里的句子</string>
+    <string name="word_example_audio_hint">点这一句，听动画原音</string>
+    <string name="word_example_audio_playing">正在播放动画原音…</string>
+    <string name="word_example_audio_preparing">正在准备原句音频…</string>
+    <string name="word_example_audio_unavailable">这句暂时没有原音</string>
     <string name="word_tap_hint">点一点单词，看看它的意思</string>
     <string name="word_not_found">词典里还没有这个词</string>
     <string name="word_book_added_message">已加入生词本</string>
@@ -201,6 +214,25 @@
     <string name="word_ai_not_ready">AI 小老师暂时不在，先看看词典解释吧</string>
     <string name="word_ai_generic_error">AI 小老师没有准备好，请稍后再试</string>
     <string name="word_phonetic_format">/%1$s/</string>
+    <string name="word_english_definition_label">英文释义</string>
+    <string name="word_context_label">动画里的这一幕</string>
+    <string name="wordbook_source_local">本机视频</string>
+    <string name="wordbook_source_cloud">网盘视频</string>
+    <string name="wordbook_source_missing">动画已删除</string>
+    <string name="word_context_jump_cloud">打开网盘视频这一段</string>
+    <string name="cloud_video_jump_reminder_title">打开网盘视频？</string>
+    <string name="cloud_video_jump_reminder_message">这个生词来自百度网盘视频。跳转到收藏的句子需要联网加载视频，时间可能比较长，请稍等片刻。</string>
+    <string name="cloud_video_jump_continue">继续打开</string>
+    <string name="cloud_video_jump_no_remind">不再提醒</string>
+    <string name="word_context_video">《%1$s》 · %2$s</string>
+    <string name="word_context_video_unknown">动画片段 · %1$s</string>
+    <string name="word_context_audio">听原句</string>
+    <string name="word_context_audio_stop">停止原句</string>
+    <string name="word_context_jump">回到动画这一刻</string>
+    <string name="word_context_hint">加入生词本时，会一起收藏这一刻的画面、原句音频和时间点。</string>
+    <string name="word_context_audio_error">原句音频暂时播不出来</string>
+    <string name="word_context_lesson_missing">原动画已删除</string>
+    <string name="word_add_saving">正在收藏…</string>
     <string name="word_level_1">启蒙</string>
     <string name="word_level_2">常用</string>
     <string name="word_level_3">进阶</string>
@@ -493,5 +525,5 @@
     <string name="account_securing">正在读取账号…</string>
     <string name="video_ai_title">AI 功能</string>
     <string name="account_privacy_view">查看隐私说明</string>
-    <string name="account_privacy_policy_body">《猫听听家长同意与隐私说明》（版本 2026-12）\n\n1. 使用对象：本应用面向家长和 5–10 岁儿童。账号由家长创建和管理，儿童不在应用内注册账号。\n\n2. 账号信息：注册时提供邮箱、昵称和密码。密码只以单向哈希保存在后端，不保存明文；邮箱用于登录和家长联系。\n\n3. 学习数据：动画、字幕、跟读录音保存在本机。登录家长账号后，生词本和奖励会同步到后端，用于多设备恢复和游戏联动。\n\n4. AI 功能：只有开通有效会员并完成家长同意后才能使用。AI 字幕只上传从视频中提取的音频（不上传画面），AI 发音评测只上传当次跟读录音，AI 小老师只发送单词和例句文本。这些内容交给所配置的 AI 服务提供方处理，用于完成当次请求；请不要在录音或例句中提供敏感个人信息。\n\n5. 删除：注销账号会删除后端账号、同步快照和奖励记录；本机学习数据不会自动删除，你可以在系统设置中清除应用数据。\n\n6. 未成年人保护：应用不包含广告或社交功能，不收集儿童姓名、位置、通讯录等信息。AI 生成内容可能不准确，请家长陪同使用。\n\n如有问题，请联系应用发布者（上线前请补充有效联系方式）。</string>
+    <string name="account_privacy_policy_body">《猫听听家长同意与隐私说明》（版本 2026-12）\n\n1. 使用对象：本应用面向家长和 5–10 岁儿童。账号由家长创建和管理，儿童不在应用内注册账号。\n\n2. 账号信息：注册时提供邮箱、昵称和密码。密码只以单向哈希保存在后端，不保存明文；邮箱用于登录和家长联系。\n\n3. 学习数据：动画、字幕、收藏单词时的画面快照和原句音频、跟读录音保存在本机。登录家长账号后，生词本文字内容（词语与例句）和奖励会同步到后端，用于多设备恢复和游戏联动；画面快照和音频不会同步。\n\n4. AI 功能：只有开通有效会员并完成家长同意后才能使用。AI 字幕只上传从视频中提取的音频（不上传画面），AI 发音评测只上传当次跟读录音，AI 小老师只发送单词和例句文本。这些内容交给所配置的 AI 服务提供方处理，用于完成当次请求；请不要在录音或例句中提供敏感个人信息。\n\n5. 删除：注销账号会删除后端账号、同步快照和奖励记录；本机学习数据不会自动删除，你可以在系统设置中清除应用数据。\n\n6. 未成年人保护：应用不包含广告或社交功能，不收集儿童姓名、位置、通讯录等信息。AI 生成内容可能不准确，请家长陪同使用。\n\n如有问题，请联系应用发布者（上线前请补充有效联系方式）。</string>
 </resources>

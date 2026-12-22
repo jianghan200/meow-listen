@@ -35,7 +35,8 @@ data class VideoImportUiState(
     val loading: ImportLoading? = null,
     val error: String? = null,
     val retryTarget: ImportRetryTarget = ImportRetryTarget.NONE,
-    val importedLessonId: String? = null
+    val importedLessonId: String? = null,
+    val matchedSubtitleName: String? = null
 )
 
 class VideoImportViewModel(
@@ -91,26 +92,58 @@ class VideoImportViewModel(
         }
     }
 
-    fun onCloudVideoPicked(file: CloudFile) {
+    fun onCloudVideoPicked(file: CloudFile, matchedSubtitle: CloudFile? = null) {
         if (imported || _state.value.loading != null) return
         deleteOldThumbnailIfNeeded()
         _state.value = VideoImportUiState(loading = ImportLoading.READING_VIDEO)
         job?.cancel()
         job = viewModelScope.launch {
-            try {
-                val video = cloudVideoMetadataReader.read(file)
-                _state.value = VideoImportUiState(video = video)
+            val video = try {
+                cloudVideoMetadataReader.read(file)
             } catch (e: CloudException) {
                 _state.value = VideoImportUiState(
                     loading = null,
                     error = e.userMessage(appContext),
                     retryTarget = ImportRetryTarget.CLOUD_VIDEO
                 )
+                return@launch
             } catch (e: Exception) {
                 _state.value = VideoImportUiState(
                     loading = null,
                     error = appContext.getString(R.string.video_import_cloud_video_failed),
                     retryTarget = ImportRetryTarget.CLOUD_VIDEO
+                )
+                return@launch
+            }
+            _state.value = VideoImportUiState(
+                video = video,
+                loading = if (matchedSubtitle != null) ImportLoading.PARSING_SUBTITLE else null,
+                matchedSubtitleName = matchedSubtitle?.fileName
+            )
+            if (matchedSubtitle == null) return@launch
+            try {
+                val loaded = cloudSubtitleReader.load(matchedSubtitle)
+                _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
+                commitImport(loaded.source, loaded.cues)
+            } catch (e: CloudException) {
+                subtitleImportFailed(
+                    error = e.userMessage(appContext),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: SubtitleTooLargeException) {
+                subtitleImportFailed(
+                    error = e.message ?: appContext.getString(R.string.video_import_subtitle_file_too_large),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: SubtitleParseException) {
+                subtitleImportFailed(
+                    error = e.message ?: appContext.getString(R.string.video_import_failed_title),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
+                )
+            } catch (e: Exception) {
+                subtitleImportFailed(
+                    error = appContext.getString(R.string.video_error_generic),
+                    retryTarget = ImportRetryTarget.CLOUD_SUBTITLE
                 )
             }
         }

@@ -10,6 +10,7 @@ import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
 import com.android.musicplayer.learning.data.repository.WordbookRepositoryImpl
 import com.android.musicplayer.learning.domain.InMemoryLexicon
 import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.learning.model.WordContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -103,7 +104,15 @@ class LearningSyncManagerTest {
                 LexiconEntry("cat", "kæt", "猫", "🐱", 2, "n."),
                 "The cat is happy.",
                 "猫很开心。",
-                "lesson-1"
+                "lesson-1",
+                WordContext(
+                    lessonId = "lesson-1",
+                    lessonTitle = "Cat Lesson",
+                    startMs = 1_000L,
+                    endMs = 2_000L,
+                    imagePath = "/private/frame.jpg",
+                    audioPath = "/private/clip.m4a"
+                )
             )
         )
         db.rewardDao.insertAll(
@@ -148,6 +157,11 @@ class LearningSyncManagerTest {
         assertTrue(putBody.contains("\"schemaVersion\":1"))
         assertTrue(putBody.contains("\"word\":\"cat\""))
         assertTrue(putBody.contains("\"id\":\"seg:r1\""))
+        // Local media snapshot paths stay on-device and are not uploaded in the sync snapshot.
+        assertTrue(!putBody.contains("contextImagePath"))
+        assertTrue(!putBody.contains("contextAudioPath"))
+        assertTrue(!putBody.contains("/private/frame.jpg"))
+        assertTrue(!putBody.contains("/private/clip.m4a"))
 
         val emitRequest = server.takeRequest(5, TimeUnit.SECONDS)
         assertNotNull(emitRequest)

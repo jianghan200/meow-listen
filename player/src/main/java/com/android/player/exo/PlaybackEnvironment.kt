@@ -16,6 +16,10 @@ fun interface PlaybackDataSourceProvider {
 object PlaybackEnvironment {
     @Volatile
     var dataSourceProvider: PlaybackDataSourceProvider? = null
+
+    /** Optional video-learning provider; includes the edge playback cache. */
+    @Volatile
+    var videoDataSourceProvider: PlaybackDataSourceProvider? = null
 }
 
 /**

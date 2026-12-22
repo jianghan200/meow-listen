@@ -937,6 +937,33 @@ def extract_meaning(translation: str) -> tuple[str | None, str] | None:
             return pos, meaning
     return None
 
+UNSAFE_DEF_TERMS = (
+    "sex", "sexual", "fuck", "fucking", "shit", "porn", "penis", "vagina",
+    "rape", "rapist", "prostitute", "whore", "slut", "nigger", "faggot",
+    "masturbat", "orgasm", "erection", "cocaine", "heroin", "methamphetamine",
+)
+
+def sanitize_definition_en(definition: str) -> str:
+    """Keep at most two short English definition lines from ECDICT (WordNet/Webster)."""
+    source = (definition or "").replace("\\n", "\n").replace("\\r", "")
+    kept: list[str] = []
+    for raw_line in source.splitlines():
+        line = clean(BRACKET.sub("", raw_line))
+        if not line or TECH_LINE.match(raw_line):
+            continue
+        lower = line.lower()
+        if any(term in lower for term in UNSAFE_DEF_TERMS):
+            continue
+        line = line.replace("...", "…")
+        if len(line) > 150:
+            line = line[:147].rstrip() + "…"
+        if line not in kept:
+            kept.append(line)
+        if len(kept) >= 2:
+            break
+    return "; ".join(kept)[:240]
+
+
 def band(frq: int, bnc: int) -> int:
     n = frq or bnc
     if n <= 300:
@@ -1001,7 +1028,7 @@ def main() -> int:
     # If a selected word is only an inflected form of another selected lemma, drop it in
     # favour of the lemma.  This makes "running" resolve to "run", which is better for SRS.
     selected_lemma_set = set(selected_rows.keys())
-    output: dict[str, tuple[str, str, str, str, int, str, str]] = {}
+    output: dict[str, tuple[str, str, str, str, int, str, str, str]] = {}
 
     def add_entry(word: str, row: dict, *, meaning: str | None = None, pos: str | None = None,
                   emoji: str | None = None, level: int | None = None) -> None:
@@ -1048,6 +1075,7 @@ def main() -> int:
             return
         if len(meaning_clean) > 80:
             meaning_clean = meaning_clean[:80]
+        definition_en = sanitize_definition_en(row.get("definition") or "")
         output[word] = (
             word,
             clean(phonetic or ""),
@@ -1056,6 +1084,7 @@ def main() -> int:
             str(level),
             clean(chosen_pos or ""),
             ",".join(forms),
+            definition_en,
         )
 
     for word, row in sorted(selected_rows.items()):
@@ -1089,7 +1118,7 @@ def main() -> int:
     ordered = sorted(output.values(), key=lambda e: (int(e[4]), e[0]))
     dest.write_text(
         "# Derived from ECDICT (https://github.com/skywind3000/ECDICT), MIT License.\n"
-        "# Format: word<TAB>phonetic<TAB>meaningZh<TAB>emoji<TAB>level<TAB>pos<TAB>forms\n"
+        "# Format: word<TAB>phonetic<TAB>meaningZh<TAB>emoji<TAB>level<TAB>pos<TAB>forms<TAB>definitionEn\n"
         + "\n".join("\t".join(field for field in entry) for entry in ordered)
         + "\n",
         encoding="utf-8",

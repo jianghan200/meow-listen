@@ -8,6 +8,7 @@ import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.CloudFile
 import com.android.musicplayer.data.model.CloudFilePage
 import com.android.musicplayer.data.model.CloudFolder
+import com.android.musicplayer.data.model.CloudHlsPlaylist
 import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.data.source.remote.baidu.BaiduCloudApiClient
 import com.android.musicplayer.data.source.remote.baidu.BaiduXpanService
@@ -17,6 +18,7 @@ import com.android.musicplayer.domain.repository.CloudMusicRepository
 import com.android.musicplayer.utils.AudioFormats
 import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -205,6 +207,57 @@ class CloudMusicRepositoryImpl(
         return appendAccessToken(dlink, token)
     }
 
+    override suspend fun resolveHlsPlaylist(
+        fsId: Long,
+        remotePath: String,
+        transcodeType: String,
+        forceRefresh: Boolean
+    ): CloudHlsPlaylist {
+        val connected = requireConnected()
+        requireAuthorizedPath(remotePath, connected.authorizedPaths)
+        var attempt = 0
+        var adRounds = 0
+        var adToken: String? = null
+        var latest: CloudHlsPlaylist? = null
+        while (attempt < HLS_PLAYLIST_POLL_ATTEMPTS) {
+            val result = withAuthRetry { token ->
+                api.streaming(token, remotePath, transcodeType, adToken)
+            }
+            if (result.errno == 133) {
+                val nextAdToken = result.adToken?.takeIf { it.isNotBlank() }
+                    ?: throw CloudException(
+                        CloudFailureReason.QUOTA,
+                        apiErrno = 133,
+                        apiMessage = "streaming_ad_required"
+                    )
+                if (adRounds >= MAX_HLS_AD_ROUNDS) {
+                    throw CloudException(
+                        CloudFailureReason.QUOTA,
+                        apiErrno = 133,
+                        apiMessage = "streaming_ad_required"
+                    )
+                }
+                val waitSeconds = result.waitSeconds.coerceIn(0, 10)
+                if (waitSeconds > 0) delay(waitSeconds * 1_000L)
+                adToken = nextAdToken
+                adRounds++
+                continue
+            }
+            latest = CloudHlsPlaylist(result.playlist, result.requestUrl)
+            if (result.playlist.contains("#EXT-X-ENDLIST")) {
+                return latest
+            }
+            attempt++
+            if (attempt < HLS_PLAYLIST_POLL_ATTEMPTS) {
+                delay(HLS_PLAYLIST_POLL_DELAY_MS)
+            }
+        }
+        return latest ?: throw CloudException(
+            CloudFailureReason.SERVER,
+            apiMessage = "streaming_empty"
+        )
+    }
+
     private suspend fun <T> withAuthRetry(block: suspend (String) -> T): T {
         val token = accountManager.requireAccessToken()
         try {
@@ -317,5 +370,8 @@ class CloudMusicRepositoryImpl(
         private const val MAX_FOLDER_SCAN_PAGES = 40
         private const val DLINK_TTL_MS = 6L * 60L * 60L * 1000L
         private const val MAX_DLINK_CACHE_ENTRIES = 512
+        private const val HLS_PLAYLIST_POLL_ATTEMPTS = 12
+        private const val HLS_PLAYLIST_POLL_DELAY_MS = 700L
+        private const val MAX_HLS_AD_ROUNDS = 2
     }
 }

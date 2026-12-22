@@ -1,5 +1,7 @@
 package com.android.musicplayer.learning.model
 
+import kotlin.jvm.Transient
+
 object LessonStatus {
     const val READY = "READY"
     const val NEEDS_SUBTITLE = "NEEDS_SUBTITLE"
@@ -60,6 +62,19 @@ data class SegmentContent(
     val totalQuestions: Int
 )
 
+/**
+ * Snapshot captured when a word is added from a lesson: local frame/audio files and
+ * the source lesson/timestamp so the wordbook can later jump back to the scene.
+ */
+data class WordContext(
+    val lessonId: String? = null,
+    val lessonTitle: String? = null,
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+    val imagePath: String? = null,
+    val audioPath: String? = null
+)
+
 data class LessonDetail(
     val summary: LessonSummary,
     val segments: List<SegmentContent>,
@@ -84,6 +99,13 @@ data class WordbookItem(
     val correctCount: Int,
     val wrongCount: Int,
     val sourceLessonId: String?,
+    val sourceLessonTitle: String? = null,
+    val sourceStartMs: Long? = null,
+    val sourceEndMs: Long? = null,
+    /** Local snapshot frame; intentionally excluded from cloud sync. */
+    @Transient val contextImagePath: String? = null,
+    /** Local sentence audio clip; intentionally excluded from cloud sync. */
+    @Transient val contextAudioPath: String? = null,
     val lastReviewedAt: Long?,
     val intervalDays: Int,
     val repetitions: Int,

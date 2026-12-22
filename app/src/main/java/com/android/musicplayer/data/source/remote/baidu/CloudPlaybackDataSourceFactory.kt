@@ -49,6 +49,17 @@ class CloudPlaybackDataSourceFactory(
         if (dataSpec.uri.scheme != Song.CLOUD_URI_SCHEME ||
             dataSpec.uri.host != Song.CLOUD_URI_HOST
         ) {
+            // HLS segment URLs returned by Baidu's streaming API are plain HTTPS URLs;
+            // attach the same pan.baidu.com identity headers used by dlink requests.
+            if (dataSpec.uri.scheme == "http" || dataSpec.uri.scheme == "https") {
+                val headers = dataSpec.httpRequestHeaders + mapOf(
+                    "User-Agent" to BaiduCloudApiClient.STREAMING_USER_AGENT,
+                    "Accept-Encoding" to "identity"
+                )
+                return dataSpec.buildUpon()
+                    .setHttpRequestHeaders(headers)
+                    .build()
+            }
             return dataSpec
         }
         val fsId = dataSpec.uri.pathSegments.lastOrNull()?.toLongOrNull()

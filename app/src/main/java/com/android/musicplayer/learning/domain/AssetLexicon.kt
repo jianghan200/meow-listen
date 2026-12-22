@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets
 /**
  * Loads the bundled TSV lexicon (derived from ECDICT, MIT licence).
  *
- * Format: word \t phonetic \t meaningZh \t emoji \t level \t pos \t forms(comma separated)
+ * Format: word \t phonetic \t meaningZh \t emoji \t level \t pos \t forms \t definitionEn
  * The file is parsed once, lazily, on a background-capable thread.
  */
 class AssetLexicon(
@@ -87,7 +87,8 @@ class AssetLexicon(
                                     emoji = parts[3].trim().takeIf { it.isNotEmpty() },
                                     level = parts[4].trim().toIntOrNull()?.coerceIn(1, 6) ?: 3,
                                     partOfSpeech = parts.getOrNull(5)?.trim()?.takeIf { it.isNotEmpty() },
-                                    forms = forms
+                                    forms = forms,
+                                    definitionEn = parts.getOrNull(7)?.trim()?.takeIf { it.isNotEmpty() }
                                 )
                                 entries.add(entry)
                                 if (!byWord.containsKey(word)) {
