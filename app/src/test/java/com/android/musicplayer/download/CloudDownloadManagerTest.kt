@@ -2,12 +2,14 @@ package com.android.musicplayer.download
 
 import com.android.musicplayer.data.model.CloudAudio
 import com.android.musicplayer.data.model.CloudDirectoryPage
+import com.android.musicplayer.data.model.CloudSearchResult
 import com.android.musicplayer.data.model.CloudDownload
 import com.android.musicplayer.data.model.CloudDownloadState
 import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.dao.CloudDownloadDao
+import com.android.musicplayer.data.source.local.dao.SongDao
 import com.android.musicplayer.domain.repository.CloudMusicRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -378,6 +380,38 @@ class CloudDownloadManagerTest {
         assertFalse(file.exists())
     }
 
+    @Test
+    fun completedDownload_isAutoAddedToLibrary_andRemovedWhenDeleted() = runBlocking {
+        val body = ByteArray(2048) { 3 }
+        server.enqueue(MockResponse().setBody(Buffer().write(body)))
+        repository.resolver = { _, _, _ -> server.url("/file/301.mp3").toString() }
+        val songDao = FakeSongDao()
+        val libraryManager = CloudDownloadManager(
+            dao = dao,
+            storage = storage,
+            repository = repository,
+            httpClient = OkHttpClient(),
+            networkGate = network,
+            serviceLauncher = DownloadServiceLauncher { true },
+            clock = { 1_000L },
+            songDao = songDao,
+            autoAddToLibrary = { true }
+        )
+        val track = audio(301, "三字经.mp3", body.size.toLong())
+
+        libraryManager.enqueue(listOf(track))
+        libraryManager.onServiceStarted()
+        awaitCondition { songDao.songs.containsKey(Song.cloudSongId(301)) }
+
+        val song = songDao.songs[Song.cloudSongId(301)]!!
+        val record = record(301)!!
+        assertEquals("三字经", song.title)
+        assertEquals(storage.fileFor(record).absolutePath, song.path)
+
+        assertTrue(libraryManager.deleteCompleted(Song.cloudSongId(301)))
+        assertFalse(songDao.songs.containsKey(Song.cloudSongId(301)))
+    }
+
     private suspend fun awaitCompleted(fsId: Long) {
         awaitCondition {
             record(fsId)?.state == CloudDownloadState.COMPLETED &&
@@ -425,6 +459,16 @@ private class FakeCloudRepository : CloudMusicRepository {
 
     override suspend fun listAllTracksInFolder(path: String): List<CloudAudio> =
         throw UnsupportedOperationException()
+
+    override suspend fun listAllTracksRecursive(path: String): List<CloudAudio> =
+        throw UnsupportedOperationException()
+
+    override suspend fun search(
+        key: String,
+        dir: String,
+        recursive: Boolean,
+        foldersOnly: Boolean
+    ): CloudSearchResult = throw UnsupportedOperationException()
 
     override suspend fun resolveStreamUrl(fsId: Long, remotePath: String, forceRefresh: Boolean): String {
         resolveCalls += ResolveCall(fsId, remotePath, forceRefresh)
@@ -566,5 +610,48 @@ private class FakeCloudDownloadDao : CloudDownloadDao {
             } else row
         }
         count
+    }
+}
+
+
+private class FakeSongDao : SongDao {
+    val songs = linkedMapOf<String, Song>()
+
+    override suspend fun insert(song: Song): Long {
+        songs[song.id] = song
+        return 1L
+    }
+
+    override suspend fun loadAll(): List<Song> = songs.values.toList()
+
+    override suspend fun delete(song: Song) {
+        songs.remove(song.id)
+    }
+
+    override suspend fun deleteAll() {
+        songs.clear()
+    }
+
+    override suspend fun deleteById(songId: String): Int = if (songs.remove(songId) != null) 1 else 0
+
+    override suspend fun loadOneBySongId(songId: Long): Song? = songs[songId.toString()]
+
+    override suspend fun loadOneBySongTitle(songTitle: String): Song? =
+        songs.values.firstOrNull { it.title == songTitle }
+
+    override suspend fun loadSongsByArtist(artistName: String): List<Song> =
+        songs.values.filter { it.artist == artistName }.sortedBy { it.title }
+
+    override suspend fun loadSongsByAlbum(albumName: String): List<Song> =
+        songs.values.filter { it.album == albumName }.sortedBy { it.title }
+
+    override suspend fun loadSongsByGenre(genreName: String): List<Song> =
+        songs.values.filter { it.genre == genreName }.sortedBy { it.title }
+
+    override suspend fun loadAllOrderedByPinned(): List<Song> =
+        songs.values.sortedWith(compareBy({ !it.isPinned }, { it.title }))
+
+    override suspend fun update(song: Song) {
+        songs[song.id] = song
     }
 }

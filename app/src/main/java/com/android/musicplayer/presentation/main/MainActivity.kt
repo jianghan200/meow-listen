@@ -202,6 +202,27 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         }
     }
 
+    /** 首页收藏的网盘文件夹直达：切到网盘页并打开对应目录。 */
+    fun openCloudFolder(path: String, name: String?) {
+        selectTab(TabPosition.CLOUD)
+        val fragment = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment
+        if (fragment != null) {
+            fragment.openCloudFolder(path)
+        } else {
+            pendingCloudFolderPath = path
+            binding.viewPager.post {
+                val attached = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment
+                val pending = pendingCloudFolderPath
+                if (attached != null && pending != null) {
+                    pendingCloudFolderPath = null
+                    attached.openCloudFolder(pending)
+                }
+            }
+        }
+    }
+
+    private var pendingCloudFolderPath: String? = null
+
     /** 由 CloudFragment 在 onResume 时取走通知带来的“打开离线页”请求。 */
     fun consumePendingCloudSection(): CloudSection? {
         val section = pendingCloudSection
@@ -210,8 +231,13 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     }
 
     private fun dispatchPendingCloudSection() {
-        val section = pendingCloudSection ?: return
         val fragment = getFragmentAt(TabPosition.CLOUD.position) as? CloudFragment ?: return
+        val pendingPath = pendingCloudFolderPath
+        if (fragment.isResumed && pendingPath != null) {
+            pendingCloudFolderPath = null
+            fragment.openCloudFolder(pendingPath)
+        }
+        val section = pendingCloudSection ?: return
         if (fragment.isResumed) {
             pendingCloudSection = null
             fragment.applySection(section)

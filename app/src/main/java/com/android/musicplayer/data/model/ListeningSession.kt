@@ -22,5 +22,7 @@ data class ListeningSession(
     val folderPath: String?,
     val folderName: String?,
     val listenedMillis: Long,
-    val listenedAt: Long
+    val listenedAt: Long,
+    val category: String? = null,
+    val tags: String? = null
 )

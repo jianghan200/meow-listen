@@ -100,6 +100,30 @@ class BaiduCloudApiClientTest {
     }
 
     @Test
+    fun searchFiles_sendsScopedRecursiveQueryAndParsesFolders() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"errno":0,"list":[{"fs_id":55,"path":"/音乐/英文/国学","server_filename":"国学","size":0,"isdir":1}]}"""
+            )
+        )
+        val recordingClient = interceptingClient()
+        val response = recordingClient.searchFiles("tok", "国学 儿歌", "/音乐/英文", 1, 0, 100)
+
+        assertEquals(1, response.list!!.size)
+        assertEquals(1, response.list!!.first().isDir)
+        val request = server.takeRequest()
+        val url = request.requestUrl!!
+        assertEquals("/rest/2.0/xpan/file", url.encodedPath)
+        assertEquals("search", url.queryParameter("method"))
+        assertEquals("tok", url.queryParameter("access_token"))
+        assertEquals("国学 儿歌", url.queryParameter("key"))
+        assertEquals("/音乐/英文", url.queryParameter("dir"))
+        assertEquals("1", url.queryParameter("recursion"))
+        assertEquals("0", url.queryParameter("page"))
+        assertEquals("100", url.queryParameter("num"))
+    }
+
+    @Test
     fun xpanErrno_mapsToUserRelevantFailureReasons() = runBlocking {
         val cases = listOf(
             20016 to CloudFailureReason.AUTH_REQUIRED,

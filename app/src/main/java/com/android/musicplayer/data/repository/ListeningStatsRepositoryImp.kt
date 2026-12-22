@@ -4,11 +4,16 @@ import com.android.musicplayer.data.model.ListeningStat
 import com.android.musicplayer.data.model.ListeningSession
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.AppDatabase
+import com.android.musicplayer.data.model.FolderCategory
+import com.android.musicplayer.data.model.FolderProfileMatcher
+import com.android.musicplayer.data.source.local.dao.CategoryListeningStat
 import com.android.musicplayer.data.source.local.dao.DailyListeningStat
 import com.android.musicplayer.data.source.local.dao.FolderListeningStat
 import com.android.musicplayer.data.source.local.dao.HourlyListeningStat
+import com.android.musicplayer.data.source.local.dao.ListeningAttributionRow
 import com.android.musicplayer.data.source.local.dao.ListeningHistoryItem
 import com.android.musicplayer.data.source.local.dao.SongListeningStat
+import com.android.musicplayer.data.source.local.dao.TagListeningStat
 import androidx.room.withTransaction
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import kotlinx.coroutines.Dispatchers
@@ -26,19 +31,27 @@ class ListeningStatsRepositoryImp(
     override suspend fun addListeningTime(song: Song, listenedMillis: Long, sessionId: String?) = withContext(Dispatchers.IO) {
         if (listenedMillis <= 0L) return@withContext
 
-        val folder = File(song.path).parentFile
         val now = System.currentTimeMillis()
         appDatabase.withTransaction {
+            val folderInfo = resolveFolderInfo(song)
+            val profile = FolderProfileMatcher.nearest(
+                appDatabase.folderProfileDao.loadAll(),
+                folderInfo.path
+            )
+            val category = (profile?.categoryValue ?: FolderCategory.UNSPECIFIED).name
+            val tags = profile?.tags?.takeIf { it.isNotBlank() }
             val current = appDatabase.listeningStatDao.loadBySongId(song.id)
             val stat = ListeningStat(
                 songId = song.id,
                 title = song.title,
                 artist = song.artist,
-                path = song.path,
-                folderPath = folder?.absolutePath,
-                folderName = folder?.name,
+                path = folderInfo.remotePath ?: song.path,
+                folderPath = folderInfo.path,
+                folderName = folderInfo.name,
                 listenedMillis = (current?.listenedMillis ?: 0L) + listenedMillis,
-                lastListenedAt = now
+                lastListenedAt = now,
+                category = category,
+                tags = tags
             )
             appDatabase.listeningStatDao.insert(stat)
             appDatabase.listeningStatDao.insertSession(
@@ -47,14 +60,45 @@ class ListeningStatsRepositoryImp(
                     songId = song.id,
                     title = song.title,
                     artist = song.artist,
-                    path = song.path,
-                    folderPath = folder?.absolutePath,
-                    folderName = folder?.name,
+                    path = folderInfo.remotePath ?: song.path,
+                    folderPath = folderInfo.path,
+                    folderName = folderInfo.name,
                     listenedMillis = listenedMillis,
-                    listenedAt = now
+                    listenedAt = now,
+                    category = category,
+                    tags = tags
                 )
             )
         }
+    }
+
+    private data class FolderInfo(val path: String?, val name: String?, val remotePath: String?)
+
+    /**
+     * 云盘歌曲用远端目录归属分类；已下载并自动加入曲库的歌曲虽然 path 是本地文件，
+     * 仍通过下载记录找回远端路径，保证熏听分类统计不丢。
+     */
+    private suspend fun resolveFolderInfo(song: Song): FolderInfo {
+        val remotePath = song.remotePath?.takeIf { it.isNotBlank() }
+            ?: if (song.id.startsWith(Song.CLOUD_ID_PREFIX)) {
+                appDatabase.cloudDownloadDao.find(song.id)?.remotePath
+            } else {
+                null
+            }
+        if (remotePath != null) {
+            val trimmed = remotePath.trimEnd('/')
+            val index = trimmed.lastIndexOf('/')
+            val parent = when {
+                index <= 0 -> "/"
+                else -> trimmed.substring(0, index)
+            }
+            val name = parent.substringAfterLast('/').ifBlank {
+                if (parent == "/") "百度网盘" else parent
+            }
+            return FolderInfo(parent, name, remotePath)
+        }
+        val folder = File(song.path).parentFile
+        return FolderInfo(folder?.absolutePath, folder?.name, null)
     }
 
     override suspend fun getSongStats(): List<ListeningStat> = withContext(Dispatchers.IO) {
@@ -88,6 +132,35 @@ class ListeningStatsRepositoryImp(
 
     override suspend fun getDailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat> = withContext(Dispatchers.IO) {
         appDatabase.listeningStatDao.dailyStats(startMillis, endMillis)
+    }
+
+    override suspend fun getCategoryStats(): List<CategoryListeningStat> = withContext(Dispatchers.IO) {
+        val profiles = appDatabase.folderProfileDao.loadAll()
+        val totals = LinkedHashMap<String, Long>()
+        val sessions = LinkedHashMap<String, Int>()
+        appDatabase.listeningStatDao.listeningAttributionRows().forEach { row ->
+            val profile = FolderProfileMatcher.nearest(profiles, row.folderPath)
+            val category = (profile?.categoryValue ?: FolderCategory.fromStored(row.category)).name
+            totals[category] = (totals[category] ?: 0L) + row.listenedMillis
+            sessions[category] = (sessions[category] ?: 0) + 1
+        }
+        totals.map { (category, millis) ->
+            CategoryListeningStat(category, millis, sessions[category] ?: 0)
+        }.sortedByDescending { it.listenedMillis }
+    }
+
+    override suspend fun getTagStats(): List<TagListeningStat> = withContext(Dispatchers.IO) {
+        val profiles = appDatabase.folderProfileDao.loadAll()
+        val totals = LinkedHashMap<String, Long>()
+        appDatabase.listeningStatDao.listeningAttributionRows().forEach { row ->
+            val profile = FolderProfileMatcher.nearest(profiles, row.folderPath)
+            val tags = profile?.tagList?.takeIf { it.isNotEmpty() }
+                ?: row.tags.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            tags.distinct().forEach { tag ->
+                totals[tag] = (totals[tag] ?: 0L) + row.listenedMillis
+            }
+        }
+        totals.map { TagListeningStat(it.key, it.value) }.sortedByDescending { it.listenedMillis }
     }
 
     override suspend fun getMostListenedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {

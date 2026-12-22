@@ -55,6 +55,12 @@ data class CloudDirectoryPage(
     val nextStart: Int
 )
 
+data class CloudSearchResult(
+    val folders: List<CloudFolder>,
+    val tracks: List<CloudAudio>,
+    val hasMore: Boolean
+)
+
 enum class CloudDownloadState {
     QUEUED,
     DOWNLOADING,

@@ -11,6 +11,8 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.CloudDownload
 import com.android.musicplayer.data.model.CloudDownloadState
 import com.android.musicplayer.data.model.CloudFolder
+import com.android.musicplayer.data.model.FolderCategory
+import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ItemCloudFolderBinding
 import com.android.musicplayer.databinding.ItemCloudTrackBinding
@@ -22,14 +24,29 @@ class CloudEntriesAdapter(
 
     interface Listener {
         fun onFolderClick(folder: CloudFolder)
+        fun onFolderLongClick(folder: CloudFolder)
+        fun onFolderFavoriteClick(folder: CloudFolder)
         fun onTrackClick(row: CloudRow.Track)
         fun onTrackDownloadClick(row: CloudRow.Track)
     }
 
     private var downloads: Map<String, CloudDownload> = emptyMap()
+    private var profiles: Map<String, FolderProfile> = emptyMap()
 
     init {
         setHasStableIds(false)
+    }
+
+    fun submitProfiles(newProfiles: Map<String, FolderProfile>) {
+        val previous = profiles
+        profiles = newProfiles
+        val list = currentList
+        for (index in list.indices) {
+            val row = list[index] as? CloudRow.Folder ?: continue
+            if (previous[row.folder.path] != newProfiles[row.folder.path]) {
+                notifyItemChanged(index)
+            }
+        }
     }
 
     fun submitDownloads(newDownloads: Map<String, CloudDownload>) {
@@ -73,12 +90,40 @@ class CloudEntriesAdapter(
         fun bind(row: CloudRow.Folder) {
             val context = binding.root.context
             binding.folderTitle.text = row.folder.name
-            binding.folderSubtitle.text = if (row.isAuthorizedRoot) {
+            val profile = profiles[row.folder.path]
+            val parts = mutableListOf<String>()
+            parts += if (row.isAuthorizedRoot) {
                 context.getString(R.string.cloud_folder_authorized_subtitle, row.folder.path)
             } else {
                 context.getString(R.string.cloud_folder_label)
             }
+            when (profile?.categoryValue) {
+                FolderCategory.CHINESE -> parts += context.getString(R.string.folder_category_chinese)
+                FolderCategory.ENGLISH -> parts += context.getString(R.string.folder_category_english)
+                else -> Unit
+            }
+            val tags = profile?.tagList.orEmpty()
+            if (tags.isNotEmpty()) parts += tags.joinToString(" · ")
+            binding.folderSubtitle.text = parts.joinToString(" · ")
             binding.root.setOnClickListener { listener.onFolderClick(row.folder) }
+            binding.root.setOnLongClickListener {
+                listener.onFolderLongClick(row.folder)
+                true
+            }
+            val favorite = profile?.isFavorite == true
+            binding.folderFavorite.setImageResource(
+                if (favorite) R.drawable.ic_star_filled_24 else R.drawable.ic_star_outline_24
+            )
+            binding.folderFavorite.setColorFilter(
+                ContextCompat.getColor(
+                    context,
+                    if (favorite) R.color.colorTextAccent else R.color.colorTextSecondary
+                )
+            )
+            binding.folderFavorite.contentDescription = context.getString(
+                if (favorite) R.string.cloud_action_unfavorite else R.string.cloud_action_favorite
+            )
+            binding.folderFavorite.setOnClickListener { listener.onFolderFavoriteClick(row.folder) }
         }
     }
 

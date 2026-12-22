@@ -2,6 +2,7 @@ package com.android.musicplayer.domain.repository
 
 import com.android.musicplayer.data.model.CloudAudio
 import com.android.musicplayer.data.model.CloudDirectoryPage
+import com.android.musicplayer.data.model.CloudSearchResult
 
 /**
  * 只读的云端音乐能力。路径授权校验、token 刷新和 dlink 过期处理都对表现层透明。
@@ -12,6 +13,20 @@ interface CloudMusicRepository {
 
     /** 用户主动下载当前文件夹时使用；内部逐页拉取，不会一次性返回海量结果。 */
     suspend fun listAllTracksInFolder(path: String): List<CloudAudio>
+
+    /** 递归列出文件夹及子文件夹中的全部音频，用于“下载整个目录”前统计文件数与大小。 */
+    suspend fun listAllTracksRecursive(path: String): List<CloudAudio>
+
+    /**
+     * 在指定目录下搜索（recursion=1 时包含子文件夹）。
+     * foldersOnly=true 时只返回文件夹，便于快速跳转深层目录。
+     */
+    suspend fun search(
+        key: String,
+        dir: String,
+        recursive: Boolean,
+        foldersOnly: Boolean
+    ): CloudSearchResult
 
     /**
      * 返回可交给 ExoPlayer 或离线下载器的短期 URL。remotePath 会先通过授权目录校验；

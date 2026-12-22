@@ -8,7 +8,7 @@ import com.android.musicplayer.data.model.Song
 
 enum class CloudSection { BROWSE, OFFLINE }
 
-enum class CloudBrowseMode { NONE, ROOTS, FOLDER }
+enum class CloudBrowseMode { NONE, ROOTS, FOLDER, SEARCH }
 
 data class CloudCrumb(val label: String, val path: String?)
 
@@ -39,7 +39,11 @@ data class CloudBrowserState(
     val hasMore: Boolean = false,
     val error: CloudFailureReason? = null,
     val footerError: CloudFailureReason? = null,
-    val downloadAllPreparing: Boolean = false
+    val downloadAllPreparing: Boolean = false,
+    val searchQuery: String = "",
+    val searchFoldersOnly: Boolean = false,
+    val searchRecursive: Boolean = true,
+    val searchScopeLabel: String? = null
 ) {
     val tracks: List<CloudAudio>
         get() = items.filterIsInstance<CloudRow.Track>().map { it.track }
@@ -52,7 +56,11 @@ sealed interface CloudUiEvent {
         val formatArgs: List<Any> = emptyList()
     ) : CloudUiEvent
     data class ShowError(val reason: CloudFailureReason) : CloudUiEvent
-    data class ConfirmDownloadFolder(val folderName: String, val count: Int) : CloudUiEvent
+    data class ConfirmDownloadFolder(
+        val folderName: String,
+        val count: Int,
+        val totalBytes: Long
+    ) : CloudUiEvent
     data class PlayQueue(
         val current: Song,
         val queue: ArrayList<Song>,

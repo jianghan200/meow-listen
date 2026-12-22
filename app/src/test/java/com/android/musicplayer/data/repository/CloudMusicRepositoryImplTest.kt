@@ -307,6 +307,76 @@ class CloudMusicRepositoryImplTest {
         assertEquals(2, xpan.listCalls.size)
     }
 
+    @Test
+    fun listAllTracksRecursive_walksSubfoldersAndCollectsAllTracks() = runBlocking {
+        xpan.listHandler = { _, dir, _, _ ->
+            when (dir) {
+                "/音乐" -> XpanListResponse(
+                    errno = 0,
+                    list = listOf(
+                        xpanFolder(10, "/音乐/英文", "英文"),
+                        xpanAudio(101, "/音乐/中文儿歌.mp3", "中文儿歌.mp3", size = 100)
+                    )
+                )
+                "/音乐/英文" -> XpanListResponse(
+                    errno = 0,
+                    list = listOf(
+                        xpanFolder(11, "/音乐/英文/国学", "国学"),
+                        xpanAudio(102, "/音乐/英文/abc.mp3", "abc.mp3", size = 200)
+                    )
+                )
+                "/音乐/英文/国学" -> XpanListResponse(
+                    errno = 0,
+                    list = listOf(xpanAudio(103, "/音乐/英文/国学/三字经.mp3", "三字经.mp3", size = 300))
+                )
+                else -> XpanListResponse(errno = 0, list = emptyList())
+            }
+        }
+
+        val tracks = repository.listAllTracksRecursive("/音乐")
+
+        assertEquals(setOf(101L, 102L, 103L), tracks.map { it.fsId }.toSet())
+        assertEquals(setOf("/音乐", "/音乐/英文", "/音乐/英文/国学"), xpan.listCalls.map { it.dir }.toSet())
+    }
+
+    @Test
+    fun search_passesScopeAndRecursion_andFiltersFoldersOnlyAndUnauthorizedResults() = runBlocking {
+        xpan.searchHandler = { _, _, _, _, _, _ ->
+            XpanListResponse(
+                errno = 0,
+                list = listOf(
+                    xpanFolder(20, "/音乐/英文/国学", "国学"),
+                    xpanAudio(201, "/音乐/英文/国学/弟子规.mp3", "弟子规.mp3", size = 300),
+                    xpanAudio(202, "/秘密/越权.mp3", "越权.mp3", size = 300),
+                    XpanFile(fsId = 203, path = "/音乐/英文/readme.txt", fileName = "readme.txt", size = 10, isDir = 0, category = 4)
+                )
+            )
+        }
+
+        val foldersOnly = repository.search("国学", "/音乐/英文", recursive = true, foldersOnly = true)
+
+        assertTrue(foldersOnly.tracks.isEmpty())
+        assertEquals(listOf("/音乐/英文/国学"), foldersOnly.folders.map { it.path })
+        val call = xpan.searchCalls.single()
+        assertEquals("国学", call.key)
+        assertEquals("/音乐/英文", call.dir)
+        assertEquals(1, call.recursion)
+        assertEquals("access-1", call.token)
+
+        val all = repository.search("国学", "/音乐/英文", recursive = false, foldersOnly = false)
+        assertEquals(listOf("/音乐/英文/国学"), all.folders.map { it.path })
+        assertEquals(listOf(201L), all.tracks.map { it.fsId })
+        assertEquals(0, xpan.searchCalls.last().recursion)
+    }
+
+    @Test
+    fun search_rejectsUnauthorizedDirectoryWithoutNetworkCall() = runBlocking {
+        assertPermission {
+            repository.search("国学", "/秘密", recursive = true, foldersOnly = false)
+        }
+        assertTrue(xpan.searchCalls.isEmpty())
+    }
+
     private suspend fun assertPermission(block: suspend () -> Unit) {
         assertCloudFailure(CloudFailureReason.PERMISSION, block)
     }

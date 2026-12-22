@@ -105,6 +105,58 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_6"
+            android:text="@string/growth_category_title"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="@dimen/text_section_title"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/growth_category_stats_recycler_view"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:nestedScrollingEnabled="false"
+            tools:itemCount="2"
+            tools:listitem="@layout/item_category_stat" />
+
+        <TextView
+            android:id="@+id/growth_category_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:background="@drawable/bg_meow_card"
+            android:padding="@dimen/space_4"
+            android:text="@string/growth_category_empty"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="@dimen/text_body" />
+
+        <TextView
+            android:id="@+id/growth_tag_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/growth_tag_title"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="@dimen/text_section_title"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/growth_tag_stats_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_2"
+            android:background="@drawable/bg_meow_card"
+            android:lineSpacingExtra="4dp"
+            android:padding="@dimen/space_4"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="@dimen/text_body"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_6"
             android:text="@string/home_top_folder"
             android:textColor="@color/colorTextPrimary"
             android:textSize="@dimen/text_section_title"

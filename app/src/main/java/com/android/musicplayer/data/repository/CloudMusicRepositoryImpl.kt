@@ -6,6 +6,7 @@ import com.android.musicplayer.data.model.CloudDirectoryPage
 import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.CloudFolder
+import com.android.musicplayer.data.model.CloudSearchResult
 import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.data.source.remote.baidu.BaiduXpanService
 import com.android.musicplayer.data.source.remote.baidu.CloudPathPolicy
@@ -68,6 +69,90 @@ class CloudMusicRepositoryImpl(
             pages++
         }
         return seen.values.sortedWith { a, b -> NaturalNameComparator.compare(a.fileName, b.fileName) }
+    }
+
+    override suspend fun listAllTracksRecursive(path: String): List<CloudAudio> {
+        val connected = requireConnected()
+        val root = requireAuthorizedPath(path, connected.authorizedPaths)
+        val tracks = LinkedHashMap<Long, CloudAudio>()
+        val visited = HashSet<String>()
+        val queue = ArrayDeque<String>()
+        queue.add(root)
+        var foldersVisited = 0
+        var pagesFetched = 0
+        while (queue.isNotEmpty() &&
+            foldersVisited < MAX_RECURSIVE_FOLDERS &&
+            pagesFetched < MAX_RECURSIVE_PAGES
+        ) {
+            val dir = queue.removeFirst()
+            if (!visited.add(dir)) continue
+            foldersVisited++
+            var start = 0
+            while (pagesFetched < MAX_RECURSIVE_PAGES) {
+                val page = listFolder(dir, start, FOLDER_SCAN_PAGE_SIZE)
+                pagesFetched++
+                page.tracks.forEach { tracks[it.fsId] = it }
+                page.folders.forEach { folder ->
+                    if (folder.path !in visited) queue.add(folder.path)
+                }
+                if (!page.hasMore) break
+                start = page.nextStart
+            }
+        }
+        return tracks.values.sortedWith { a, b ->
+            NaturalNameComparator.compare(a.path, b.path)
+        }
+    }
+
+    override suspend fun search(
+        key: String,
+        dir: String,
+        recursive: Boolean,
+        foldersOnly: Boolean
+    ): CloudSearchResult {
+        val connected = requireConnected()
+        val authorizedDir = requireAuthorizedPath(dir, connected.authorizedPaths)
+        val query = key.trim()
+        if (query.isEmpty()) return CloudSearchResult(emptyList(), emptyList(), false)
+        val folders = LinkedHashMap<String, CloudFolder>()
+        val tracks = LinkedHashMap<Long, CloudAudio>()
+        var hasMore = false
+        var page = 0
+        while (page < MAX_SEARCH_PAGES) {
+            val response = withAuthRetry { token ->
+                api.searchFiles(
+                    accessToken = token,
+                    key = query,
+                    dir = authorizedDir,
+                    recursion = if (recursive) 1 else 0,
+                    page = page,
+                    num = SEARCH_PAGE_SIZE
+                )
+            }
+            val raw = response.list.orEmpty()
+            raw.forEach { file ->
+                val rawPath = file.path ?: return@forEach
+                val normalized = CloudPathPolicy.normalize(rawPath)
+                if (!CloudPathPolicy.isWithin(normalized, connected.authorizedPaths)) return@forEach
+                if (normalized == authorizedDir) return@forEach
+                if (file.isDir == 1) {
+                    file.toCloudFolderAny()?.let { folders[it.path] = it }
+                } else if (!foldersOnly) {
+                    file.toCloudAudioAny()?.let { tracks[it.fsId] = it }
+                }
+            }
+            if (raw.size < SEARCH_PAGE_SIZE) {
+                hasMore = false
+                break
+            }
+            hasMore = true
+            page++
+        }
+        return CloudSearchResult(
+            folders = folders.values.sortedWith { a, b -> NaturalNameComparator.compare(a.name, b.name) },
+            tracks = tracks.values.sortedWith { a, b -> NaturalNameComparator.compare(a.fileName, b.fileName) },
+            hasMore = hasMore
+        )
     }
 
     override suspend fun resolveStreamUrl(
@@ -136,6 +221,38 @@ class CloudMusicRepositoryImpl(
         return normalized
     }
 
+    private fun XpanFile.toCloudFolderAny(): CloudFolder? {
+        val rawPath = path ?: return null
+        val normalizedPath = CloudPathPolicy.normalize(rawPath)
+        if (!CloudPathPolicy.isValid(normalizedPath)) return null
+        val name = fileName?.takeIf { it.isNotBlank() }
+            ?: normalizedPath.substringAfterLast('/').takeIf { it.isNotBlank() }
+            ?: return null
+        return CloudFolder(name = name, path = normalizedPath, fsId = fsId.takeIf { it > 0L })
+    }
+
+    private fun XpanFile.toCloudAudioAny(): CloudAudio? {
+        if (fsId <= 0L) return null
+        val rawPath = path ?: return null
+        val normalizedPath = CloudPathPolicy.normalize(rawPath)
+        if (!CloudPathPolicy.isValid(normalizedPath)) return null
+        if (category == 1) return null
+        val name = fileName?.takeIf { it.isNotBlank() }
+            ?: normalizedPath.substringAfterLast('/').takeIf { it.isNotBlank() }
+            ?: return null
+        val format = AudioFormats.infoForFileName(name) ?: return null
+        return CloudAudio(
+            fsId = fsId,
+            fileName = name,
+            path = normalizedPath,
+            title = AudioFormats.titleForFileName(name),
+            sizeBytes = size.coerceAtLeast(0L),
+            mimeType = format.mimeType,
+            formatLabel = format.label,
+            modifiedAtSeconds = serverMtime
+        )
+    }
+
     private fun XpanFile.toCloudFolder(parentPath: String): CloudFolder? {
         val rawPath = path ?: return null
         val normalizedPath = CloudPathPolicy.normalize(rawPath)
@@ -195,6 +312,10 @@ class CloudMusicRepositoryImpl(
         const val MAX_PAGE_SIZE = 1000
         private const val FOLDER_SCAN_PAGE_SIZE = 500
         private const val MAX_FOLDER_SCAN_PAGES = 40
+        private const val MAX_RECURSIVE_FOLDERS = 2_000
+        private const val MAX_RECURSIVE_PAGES = 400
+        private const val SEARCH_PAGE_SIZE = 100
+        private const val MAX_SEARCH_PAGES = 5
         private const val DLINK_TTL_MS = 6L * 60L * 60L * 1000L
         private const val MAX_DLINK_CACHE_ENTRIES = 512
     }

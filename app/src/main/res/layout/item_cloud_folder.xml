@@ -16,7 +16,7 @@
     android:orientation="horizontal"
     android:paddingStart="10dp"
     android:paddingTop="8dp"
-    android:paddingEnd="8dp"
+    android:paddingEnd="4dp"
     android:paddingBottom="8dp">
 
     <FrameLayout
@@ -64,6 +64,17 @@
             android:textSize="13sp"
             tools:text="文件夹" />
     </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/folder_favorite"
+        android:layout_width="@dimen/touch_target_min"
+        android:layout_height="@dimen/touch_target_min"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/cloud_action_favorite"
+        android:padding="12dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_star_outline_24"
+        app:tint="@color/colorTextSecondary" />
 
     <ImageView
         android:layout_width="22dp"

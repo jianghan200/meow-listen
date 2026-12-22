@@ -13,6 +13,7 @@ import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.DeleteSongUseCase
 import com.android.musicplayer.domain.usecase.GetSongsUseCase
+import com.android.musicplayer.utils.AudioFormats
 import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -221,17 +222,7 @@ class MainViewModel(
                 val stats = withContext(Dispatchers.IO) {
                     listeningStatsRepository.getMostListenedSongs(10)
                 }
-                val songs = stats.map { stat ->
-                    Song(
-                        id = stat.songId,
-                        title = stat.title,
-                        artist = stat.artist,
-                        path = stat.path,
-                        albumArt = null,
-                        album = null,
-                        genre = null
-                    )
-                }
+                val songs = stats.map { stat -> stat.toPlayableSong() }
                 mostListenedSongs.postValue(songs)
             } catch (e: Exception) {
                 android.util.Log.e("MainViewModel", "Error loading most listened", e)
@@ -243,22 +234,29 @@ class MainViewModel(
                 val stats = withContext(Dispatchers.IO) {
                     listeningStatsRepository.getRecentlyPlayedSongs(10)
                 }
-                val songs = stats.map { stat ->
-                    Song(
-                        id = stat.songId,
-                        title = stat.title,
-                        artist = stat.artist,
-                        path = stat.path,
-                        albumArt = null,
-                        album = null,
-                        genre = null
-                    )
-                }
+                val songs = stats.map { stat -> stat.toPlayableSong() }
                 recentlyPlayedSongs.postValue(songs)
             } catch (e: Exception) {
                 android.util.Log.e("MainViewModel", "Error loading recently played", e)
             }
         }
+    }
+
+    private fun com.android.musicplayer.data.model.ListeningStat.toPlayableSong(): Song {
+        val isCloud = songId.startsWith(Song.CLOUD_ID_PREFIX)
+        return Song(
+            id = songId,
+            title = title,
+            artist = artist,
+            path = path,
+            albumArt = null,
+            album = null,
+            genre = null,
+            source = if (isCloud) Song.SOURCE_BAIDU else Song.SOURCE_LOCAL,
+            remoteFsId = if (isCloud) songId.removePrefix(Song.CLOUD_ID_PREFIX).toLongOrNull() else null,
+            remotePath = if (isCloud) path else null,
+            mimeType = if (isCloud) AudioFormats.infoForFileName(path)?.mimeType else null
+        )
     }
 
     fun loadFolderSongs(folder: MusicFolder) {

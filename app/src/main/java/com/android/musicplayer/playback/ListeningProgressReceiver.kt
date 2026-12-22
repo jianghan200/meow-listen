@@ -23,17 +23,32 @@ class ListeningProgressReceiver : BroadcastReceiver(), KoinComponent {
         val path = intent.getStringExtra(EXTRA_SONG_PATH) ?: return
         val listenedMillis = intent.getLongExtra(EXTRA_LISTENED_MILLIS, 0L)
         if (listenedMillis <= 0L) return
-        // v1 只统计本地曲库；网盘队列不会写入 Song 表，写入统计会让历史记录无法回放。
-        if (songId.startsWith(Song.CLOUD_ID_PREFIX)) return
+        val isCloud = intent.getStringExtra(EXTRA_SONG_SOURCE) == Song.SOURCE_BAIDU ||
+            songId.startsWith(Song.CLOUD_ID_PREFIX)
+        val remotePath = intent.getStringExtra(EXTRA_SONG_REMOTE_PATH)?.takeIf { it.isNotBlank() }
+        val localPath = intent.getStringExtra(EXTRA_SONG_LOCAL_PATH)?.takeIf { it.isNotBlank() }
+        val cloudFsId = if (isCloud) {
+            songId.removePrefix(Song.CLOUD_ID_PREFIX).toLongOrNull()
+        } else {
+            null
+        }
 
         val song = Song(
             id = songId,
             title = intent.getStringExtra(EXTRA_SONG_TITLE),
             artist = intent.getStringExtra(EXTRA_SONG_ARTIST),
-            path = path,
+            path = if (isCloud) {
+                localPath ?: remotePath ?: path
+            } else {
+                path
+            },
             albumArt = intent.getStringExtra(EXTRA_SONG_ARTWORK),
             album = intent.getStringExtra(EXTRA_SONG_ALBUM),
-            genre = intent.getStringExtra(EXTRA_SONG_GENRE)
+            genre = intent.getStringExtra(EXTRA_SONG_GENRE),
+            source = if (isCloud) Song.SOURCE_BAIDU else Song.SOURCE_LOCAL,
+            remoteFsId = cloudFsId,
+            remotePath = if (isCloud) remotePath else null,
+            localFilePath = if (isCloud) localPath else null
         )
 
         scope.launch {
@@ -51,6 +66,9 @@ class ListeningProgressReceiver : BroadcastReceiver(), KoinComponent {
         const val EXTRA_SONG_ARTWORK = "extra_song_artwork"
         const val EXTRA_SONG_ALBUM = "extra_song_album"
         const val EXTRA_SONG_GENRE = "extra_song_genre"
+        const val EXTRA_SONG_SOURCE = "extra_song_source"
+        const val EXTRA_SONG_REMOTE_PATH = "extra_song_remote_path"
+        const val EXTRA_SONG_LOCAL_PATH = "extra_song_local_path"
         const val EXTRA_SESSION_ID = "extra_session_id"
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

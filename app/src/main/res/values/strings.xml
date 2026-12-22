@@ -102,6 +102,7 @@
     <string name="home_most_listened">常听的歌</string>
     <string name="home_recently_played">最近播放</string>
     <string name="home_view_all">查看全部</string>
+    <string name="home_favorite_folders">收藏的网盘文件夹</string>
     <string name="add_to_playlist">添加到播放列表</string>
     <string name="create_new_playlist">新建播放列表</string>
     <string name="playlist_name_hint">播放列表名称</string>
@@ -167,6 +168,7 @@
     <string name="folder_action_add_to_playlist">添加到播放列表</string>
     <string name="folder_action_add_shortcut">添加到快捷方式</string>
     <string name="folder_action_open">打开</string>
+    <string name="folder_action_mark">标记分类与标签</string>
     <string name="folder_shortcut_exists">快捷方式已存在</string>
     <string name="folder_shortcut_added">已添加到快捷方式</string>
     <string name="folder_shortcut_failed">添加失败：%1$s</string>
@@ -196,6 +198,14 @@
     <string name="listening_history_play_hint">点击可重新播放</string>
     <string name="home_add">添加音乐</string>
     <string name="growth_max">已达到最高等级</string>
+    <string name="growth_category_title">按类别统计熏听时间</string>
+    <string name="growth_category_chinese">中文熏听</string>
+    <string name="growth_category_english">英文熏听</string>
+    <string name="growth_category_unspecified">未分类</string>
+    <string name="growth_category_summary">%1$d 次</string>
+    <string name="growth_category_empty">在网盘或本地文件夹上标记中文/英文和标签后，这里会按类别统计熏听时间。</string>
+    <string name="growth_tag_title">标签统计</string>
+    <string name="growth_tag_line">%1$s · %2$s</string>
     <string name="control_mode">切换播放模式</string>
     <string name="control_previous">上一首</string>
     <string name="control_next">下一首</string>

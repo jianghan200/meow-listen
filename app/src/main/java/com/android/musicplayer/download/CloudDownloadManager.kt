@@ -7,6 +7,7 @@ import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.dao.CloudDownloadDao
+import com.android.musicplayer.data.source.local.dao.SongDao
 import com.android.musicplayer.data.source.remote.baidu.BaiduCloudApiClient
 import com.android.musicplayer.domain.repository.CloudMusicRepository
 import com.android.musicplayer.utils.await
@@ -60,7 +61,9 @@ class CloudDownloadManager(
     private val httpClient: OkHttpClient,
     private val networkGate: DownloadNetworkGate,
     private val serviceLauncher: DownloadServiceLauncher,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val songDao: SongDao? = null,
+    private val autoAddToLibrary: () -> Boolean = { true }
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -99,6 +102,8 @@ class CloudDownloadManager(
                         if (!valid) {
                             dao.delete(item.songId)
                             storage.deleteAllFiles(item)
+                        } else {
+                            syncCompletedToLibrary(item)
                         }
                     }
                     else -> validPartFsIds += item.fsId
@@ -261,6 +266,7 @@ class CloudDownloadManager(
         if (entity.state != CloudDownloadState.COMPLETED) return false
         if (dao.deleteCompleted(songId) == 0) return false
         storage.deleteAllFiles(entity)
+        runCatching { songDao?.deleteById(songId) }
         return true
     }
 
@@ -432,6 +438,7 @@ class CloudDownloadManager(
                         return
                     }
                     dao.update(completed)
+                    syncCompletedToLibrary(completed)
                     return
                 } catch (e: CancellationException) {
                     throw e
@@ -531,6 +538,27 @@ class CloudDownloadManager(
             updatedAt = clock()
         )
         dao.update(updated)
+    }
+
+    /** 下载完成后按家长开关自动写入本地曲库；歌曲路径指向 App 专属目录里的离线文件。 */
+    private suspend fun syncCompletedToLibrary(download: CloudDownload) {
+        val daoRef = songDao ?: return
+        if (!autoAddToLibrary()) return
+        val file = storage.fileFor(download)
+        if (!file.exists() || file.length() <= 0L) return
+        runCatching {
+            daoRef.insert(
+                Song(
+                    id = download.songId,
+                    title = download.title,
+                    artist = null,
+                    path = file.absolutePath,
+                    albumArt = null,
+                    album = null,
+                    genre = null
+                )
+            )
+        }
     }
 
     private suspend fun cleanupCancelled(download: CloudDownload) {

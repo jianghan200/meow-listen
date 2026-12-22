@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.FragmentHomeBinding
 import com.android.musicplayer.databinding.HolderSongBinding
@@ -23,7 +24,13 @@ import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
 import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import com.android.musicplayer.utils.PlaylistPickerHelper
+import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
+import com.android.musicplayer.utils.NaturalNameComparator
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import java.io.File
 
@@ -32,7 +39,9 @@ class HomeFragment : Fragment() {
     private var binding: FragmentHomeBinding? = null
     private var mostListenedAdapter: HomeSongsAdapter? = null
     private var recentlyPlayedAdapter: HomeSongsAdapter? = null
+    private var favoriteFoldersAdapter: HomeFavoriteFoldersAdapter? = null
     private val playlistRepository: PlaylistRepository by inject()
+    private val folderProfileRepository: FolderProfileRepository by inject()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -65,6 +74,24 @@ class HomeFragment : Fragment() {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = this@HomeFragment.recentlyPlayedAdapter
             isNestedScrollingEnabled = false
+        }
+
+        favoriteFoldersAdapter = HomeFavoriteFoldersAdapter(
+            onClick = { profile ->
+                val name = profile.name ?: profile.path.substringAfterLast('/')
+                (activity as? MainActivity)?.openCloudFolder(profile.path, name)
+            },
+            onLongClick = { profile -> confirmUnfavoriteFolder(profile) }
+        )
+        binding?.homeFavoriteFolders?.apply {
+            layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+            adapter = this@HomeFragment.favoriteFoldersAdapter
+            isNestedScrollingEnabled = false
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                folderProfileRepository.observeAll().collect { renderFavoriteFolders(it) }
+            }
         }
 
         val host = activity as? MainActivity
@@ -187,7 +214,42 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun renderFavoriteFolders(profiles: List<FolderProfile>) {
+        val exposedRoots = profiles.filter { it.isExposed }.map { it.path }
+        val favorites = profiles.asSequence()
+            .filter { it.isFavorite }
+            .filter { profile ->
+                exposedRoots.isEmpty() || exposedRoots.any { root ->
+                    profile.path == root || profile.path.startsWith("$root/")
+                }
+            }
+            .sortedWith { a, b ->
+                NaturalNameComparator.compare(
+                    a.name ?: a.path.substringAfterLast('/'),
+                    b.name ?: b.path.substringAfterLast('/')
+                )
+            }
+            .toList()
+        favoriteFoldersAdapter?.submitList(favorites)
+        binding?.homeFavoritesSection?.isVisible = favorites.isNotEmpty()
+    }
+
+    private fun confirmUnfavoriteFolder(profile: FolderProfile) {
+        val name = profile.name ?: profile.path.substringAfterLast('/')
+        androidx.appcompat.app.AlertDialog.Builder(requireContext(), R.style.AppTheme_Dialog)
+            .setTitle(R.string.cloud_unfavorite_title)
+            .setMessage(getString(R.string.cloud_unfavorite_message, name))
+            .setPositiveButton(R.string.cloud_action_unfavorite) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    folderProfileRepository.toggleFavorite(profile.path, profile.name)
+                }
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
     override fun onDestroyView() {
+        favoriteFoldersAdapter = null
         binding = null
         super.onDestroyView()
     }

@@ -7,6 +7,8 @@ import com.android.musicplayer.data.source.local.dao.FolderListeningStat
 import com.android.musicplayer.data.source.local.dao.HourlyListeningStat
 import com.android.musicplayer.data.source.local.dao.ListeningHistoryItem
 import com.android.musicplayer.data.source.local.dao.SongListeningStat
+import com.android.musicplayer.data.source.local.dao.CategoryListeningStat
+import com.android.musicplayer.data.source.local.dao.TagListeningStat
 
 interface ListeningStatsRepository {
     suspend fun addListeningTime(song: Song, listenedMillis: Long, sessionId: String? = null)
@@ -18,6 +20,8 @@ interface ListeningStatsRepository {
     suspend fun getSongStatsForFolder(folderPath: String): List<SongListeningStat>
     suspend fun getHourlyStats(startMillis: Long, endMillis: Long): List<HourlyListeningStat>
     suspend fun getDailyStats(startMillis: Long, endMillis: Long): List<DailyListeningStat>
+    suspend fun getCategoryStats(): List<CategoryListeningStat>
+    suspend fun getTagStats(): List<TagListeningStat>
     suspend fun getMostListenedSongs(limit: Int): List<ListeningStat>
     suspend fun getRecentlyPlayedSongs(limit: Int): List<ListeningStat>
 }

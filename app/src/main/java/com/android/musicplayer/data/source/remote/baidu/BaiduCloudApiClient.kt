@@ -20,6 +20,14 @@ import java.io.IOException
 interface BaiduXpanService {
     suspend fun listFolder(accessToken: String, dir: String, start: Int, limit: Int): XpanListResponse
     suspend fun fileMetas(accessToken: String, fsIds: List<Long>): List<XpanFile>
+    suspend fun searchFiles(
+        accessToken: String,
+        key: String,
+        dir: String,
+        recursion: Int,
+        page: Int,
+        num: Int
+    ): XpanListResponse
 }
 
 class BaiduCloudApiClient(private val httpClient: OkHttpClient) : BaiduXpanService {
@@ -74,6 +82,37 @@ class BaiduCloudApiClient(private val httpClient: OkHttpClient) : BaiduXpanServi
             if (body.errno != 0) throw xpanError(body.errno)
             body.list.orEmpty()
         }
+
+    override suspend fun searchFiles(
+        accessToken: String,
+        key: String,
+        dir: String,
+        recursion: Int,
+        page: Int,
+        num: Int
+    ): XpanListResponse = withContext(Dispatchers.IO) {
+        val url = "$XPAN_FILE_ENDPOINT".toHttpUrlOrNull()?.newBuilder()
+            ?.addQueryParameter("method", "search")
+            ?.addQueryParameter("access_token", accessToken)
+            ?.addQueryParameter("key", key)
+            ?.addQueryParameter("dir", dir)
+            ?.addQueryParameter("recursion", recursion.toString())
+            ?.addQueryParameter("page", page.toString())
+            ?.addQueryParameter("num", num.toString())
+            ?.addQueryParameter("web", "0")
+            ?.build()
+            ?: throw CloudException(CloudFailureReason.SERVER, apiMessage = "invalid_url")
+        val request = Request.Builder()
+            .url(url)
+            .get()
+            .header("User-Agent", PAN_USER_AGENT)
+            .header("Accept", "application/json")
+            .build()
+        val response = execute(request)
+        val body = parseJson(response, XpanListResponse::class.java)
+        if (body.errno != 0) throw xpanError(body.errno)
+        body
+    }
 
     private suspend fun execute(request: Request): String {
         val response = try {

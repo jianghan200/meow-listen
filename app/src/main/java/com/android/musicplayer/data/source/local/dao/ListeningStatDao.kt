@@ -118,6 +118,36 @@ interface ListeningStatDao {
     @Query("SELECT * FROM listening_stats ORDER BY lastListenedAt DESC LIMIT :limit")
     suspend fun loadRecentlyPlayed(limit: Int): List<ListeningStat>
 
+    @Query(
+        """
+        SELECT COALESCE(category, 'UNSPECIFIED') AS category,
+            COALESCE(SUM(listenedMillis), 0) AS listenedMillis,
+            COUNT(DISTINCT sessionId) AS sessionCount
+        FROM listening_sessions
+        GROUP BY COALESCE(category, 'UNSPECIFIED')
+        ORDER BY listenedMillis DESC
+        """
+    )
+    suspend fun categoryListeningStats(): List<CategoryListeningStat>
+
+    @Query(
+        """
+        SELECT tags, COALESCE(SUM(listenedMillis), 0) AS listenedMillis
+        FROM listening_sessions
+        WHERE tags IS NOT NULL AND tags != ''
+        GROUP BY tags
+        """
+    )
+    suspend fun tagListeningStats(): List<TagListeningStat>
+
+    @Query(
+        """
+        SELECT sessionId, folderPath, category, tags, listenedMillis
+        FROM listening_sessions
+        """
+    )
+    suspend fun listeningAttributionRows(): List<ListeningAttributionRow>
+
     @Query("DELETE FROM listening_stats")
     suspend fun deleteAll()
 
@@ -164,5 +194,24 @@ data class HourlyListeningStat(
 
 data class DailyListeningStat(
     val day: String,
+    val listenedMillis: Long
+)
+
+data class CategoryListeningStat(
+    val category: String,
+    val listenedMillis: Long,
+    val sessionCount: Int
+)
+
+data class TagListeningStat(
+    val tags: String,
+    val listenedMillis: Long
+)
+
+data class ListeningAttributionRow(
+    val sessionId: String,
+    val folderPath: String?,
+    val category: String?,
+    val tags: String?,
     val listenedMillis: Long
 )

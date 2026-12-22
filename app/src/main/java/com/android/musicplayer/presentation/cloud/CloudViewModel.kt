@@ -1,6 +1,7 @@
 package com.android.musicplayer.presentation.cloud
 
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.musicplayer.R
@@ -11,6 +12,8 @@ import com.android.musicplayer.data.model.CloudDownloadState
 import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.CloudFolder
+import com.android.musicplayer.data.model.FolderCategory
+import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.source.local.dao.CloudDownloadDao
 import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
@@ -18,6 +21,7 @@ import com.android.musicplayer.data.source.remote.baidu.CloudPathPolicy
 import com.android.musicplayer.download.CloudDownloadManager
 import com.android.musicplayer.download.CloudDownloadStorage
 import com.android.musicplayer.domain.repository.CloudMusicRepository
+import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.CancellationException
@@ -36,8 +40,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 网盘页的唯一状态拥有者。功能边界：只读在线播放 + 显式离线下载。
- * 不把歌曲写入本地 Song 表，也不把 dlink/token 暴露给界面或日志。
+ * 网盘页的唯一状态拥有者。功能边界：只读浏览/搜索/播放 + 显式离线下载。
+ * 下载完成后可按家长开关自动加入本地曲库；dlink/token 绝不暴露给界面或日志。
  */
 class CloudViewModel(
     private val appContext: Context,
@@ -45,7 +49,8 @@ class CloudViewModel(
     private val repository: CloudMusicRepository,
     downloadDao: CloudDownloadDao,
     private val downloadManager: CloudDownloadManager,
-    private val downloadStorage: CloudDownloadStorage
+    private val downloadStorage: CloudDownloadStorage,
+    private val folderProfileRepository: FolderProfileRepository
 ) : ViewModel() {
 
     private val _section = MutableStateFlow(CloudSection.BROWSE)
@@ -58,6 +63,12 @@ class CloudViewModel(
 
     private val _wifiOnly = MutableStateFlow(AppPreferences.isCloudWifiOnly(appContext))
     val wifiOnly: StateFlow<Boolean> = _wifiOnly.asStateFlow()
+
+    private val _autoAddToLibrary = MutableStateFlow(AppPreferences.isCloudAutoAddToLibrary(appContext))
+    val autoAddToLibrary: StateFlow<Boolean> = _autoAddToLibrary.asStateFlow()
+
+    val folderProfiles: StateFlow<List<FolderProfile>> = folderProfileRepository.observeAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val downloads: StateFlow<List<CloudDownload>> = downloadDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -74,10 +85,46 @@ class CloudViewModel(
     private var pendingFolderDownload: List<CloudAudio> = emptyList()
     private var lastReconcileAt = 0L
     private val loginInProgress = AtomicBoolean(false)
+    private var searchJob: Job? = null
+    private var lastSearchScopePath: String? = null
+    private var lastSearchFromRoots: Boolean = true
+    private var exposedPaths: List<String> = emptyList()
+    private var exposureSignature: String? = null
 
     init {
         viewModelScope.launch {
             accountManager.state.collect { handleAccountState(it) }
+        }
+        viewModelScope.launch {
+            folderProfiles.collect { profiles ->
+                val exposed = profiles.filter { it.isExposed }.map { it.path }.sorted()
+                val signature = exposed.joinToString("\n")
+                val previous = exposureSignature
+                exposedPaths = exposed
+                exposureSignature = signature
+                if (previous != null && previous != signature) {
+                    val account = accountManager.state.value
+                    if (account is CloudAccountState.Connected && activeSessionId != null) {
+                        initializeBrowser(account)
+                    }
+                }
+            }
+        }
+        // 下载完成后广播刷新曲库，首页/曲库无需重启即可看到新歌。
+        viewModelScope.launch {
+            var knownCompleted: Set<String>? = null
+            downloads.collect { list ->
+                val completed = list.filter { it.state == CloudDownloadState.COMPLETED }
+                    .map { it.songId }
+                    .toSet()
+                val previous = knownCompleted
+                knownCompleted = completed
+                if (previous != null && completed.any { it !in previous }) {
+                    appContext.sendBroadcast(
+                        Intent("com.android.musicplayer.REFRESH_DATA").setPackage(appContext.packageName)
+                    )
+                }
+            }
         }
         // 仅用于恢复上次进程遗留的任务；不会在用户主动暂停后自动开始。
         viewModelScope.launch(Dispatchers.IO) {
@@ -151,17 +198,18 @@ class CloudViewModel(
         }
     }
 
-    private fun handleAccountState(state: CloudAccountState) {
+    private suspend fun handleAccountState(state: CloudAccountState) {
         when (state) {
             is CloudAccountState.Connected -> {
                 val sessionId = accountManager.currentSessionId()
                 if (sessionId != null && sessionId != activeSessionId) {
                     activeSessionId = sessionId
+                    val exposed = folderProfileRepository.getExposedPaths().sorted()
+                    exposedPaths = exposed
+                    exposureSignature = exposed.joinToString("\n")
                     initializeBrowser(state)
-                    viewModelScope.launch {
-                        // 重新连接后，把因授权失效失败的离线任务自动恢复。
-                        runCatching { downloadManager.requeueAuthFailures() }
-                    }
+                    // 重新连接后，把因授权失效失败的离线任务自动恢复。
+                    runCatching { downloadManager.requeueAuthFailures() }
                 }
             }
             else -> {
@@ -188,6 +236,11 @@ class CloudViewModel(
         _wifiOnly.value = enabled
     }
 
+    fun setAutoAddToLibrary(enabled: Boolean) {
+        AppPreferences.setCloudAutoAddToLibrary(appContext, enabled)
+        _autoAddToLibrary.value = enabled
+    }
+
     fun openFolder(folder: CloudFolder) {
         openFolderPath(folder.path)
     }
@@ -202,6 +255,15 @@ class CloudViewModel(
 
     fun navigateUp(): Boolean {
         val state = _browser.value
+        if (state.mode == CloudBrowseMode.SEARCH) {
+            if (lastSearchFromRoots) {
+                showRoots()
+            } else {
+                val path = lastSearchScopePath
+                if (path != null) openFolderPath(path) else showRoots()
+            }
+            return true
+        }
         if (state.mode != CloudBrowseMode.FOLDER) return false
         val path = state.path ?: return false
         if (state.fullDisk && path == "/") return false
@@ -283,6 +345,10 @@ class CloudViewModel(
         }
     }
 
+    fun openFolderByPath(rawPath: String) {
+        openFolderPath(rawPath)
+    }
+
     private fun openFolderPath(rawPath: String) {
         val roots = currentRoots() ?: return
         val path = CloudPathPolicy.normalize(rawPath)
@@ -345,7 +411,7 @@ class CloudViewModel(
 
     private fun initializeBrowser(account: CloudAccountState.Connected) {
         cancelBrowserJobs()
-        val roots = CloudPathPolicy.normalizeRoots(account.authorizedPaths)
+        val roots = visibleRoots(account)
         if (roots.isEmpty()) {
             _browser.value = CloudBrowserState(mode = CloudBrowseMode.ROOTS, roots = emptyList())
             return
@@ -373,7 +439,16 @@ class CloudViewModel(
 
     private fun currentRoots(): List<String>? {
         val account = accountManager.state.value as? CloudAccountState.Connected ?: return null
-        return CloudPathPolicy.normalizeRoots(account.authorizedPaths)
+        return visibleRoots(account)
+    }
+
+    /** 家长配置了“孩子可见文件夹”时，只暴露这些目录（必须在百度授权范围内）。 */
+    private fun visibleRoots(account: CloudAccountState.Connected): List<String> {
+        val authorized = CloudPathPolicy.normalizeRoots(account.authorizedPaths)
+        if (authorized.isEmpty()) return emptyList()
+        val exposed = CloudPathPolicy.normalizeRoots(exposedPaths)
+            .filter { CloudPathPolicy.isWithin(it, authorized) }
+        return if (exposed.isNotEmpty()) exposed else authorized
     }
 
     private fun rootLabel(path: String): String {
@@ -415,10 +490,12 @@ class CloudViewModel(
         loadMoreJob?.cancel()
         refreshJob?.cancel()
         downloadAllJob?.cancel()
+        searchJob?.cancel()
         loadJob = null
         loadMoreJob = null
         refreshJob = null
         downloadAllJob = null
+        searchJob = null
     }
 
     private suspend fun fetchRows(path: String, start: Int, allowSkipEmpty: Boolean): LoadedRows {
@@ -560,6 +637,9 @@ class CloudViewModel(
 
     private fun currentFolderName(): String {
         val state = _browser.value
+        if (state.mode == CloudBrowseMode.SEARCH) {
+            return appContext.getString(R.string.cloud_search_queue_name, state.searchQuery)
+        }
         return state.crumbs.lastOrNull()?.label?.takeIf { it.isNotBlank() }
             ?: appContext.getString(R.string.song_player_queue_source_cloud)
     }
@@ -589,13 +669,21 @@ class CloudViewModel(
         val state = _browser.value
         val path = state.path
         if (state.mode != CloudBrowseMode.FOLDER || path == null || state.loading || state.downloadAllPreparing) return
+        startFolderDownload(path, currentFolderName())
+    }
+
+    fun requestDownloadFolder(folder: CloudFolder) {
+        if (_browser.value.downloadAllPreparing) return
+        startFolderDownload(folder.path, folder.name)
+    }
+
+    private fun startFolderDownload(path: String, folderName: String) {
         downloadAllJob?.cancel()
-        val folderName = currentFolderName()
         downloadAllJob = viewModelScope.launch {
             _browser.update { it.copy(downloadAllPreparing = true) }
             _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_scanning_folder))
             try {
-                val allTracks = repository.listAllTracksInFolder(path)
+                val allTracks = repository.listAllTracksRecursive(path)
                 val byId = downloads.value.associateBy { it.songId }
                 val pending = allTracks.filter { track ->
                     val existing = byId[Song.cloudSongId(track.fsId)]
@@ -606,7 +694,13 @@ class CloudViewModel(
                     _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_download_all_none))
                 } else {
                     pendingFolderDownload = pending
-                    _events.emit(CloudUiEvent.ConfirmDownloadFolder(folderName, pending.size))
+                    _events.emit(
+                        CloudUiEvent.ConfirmDownloadFolder(
+                            folderName = folderName,
+                            count = pending.size,
+                            totalBytes = pending.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+                        )
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -668,6 +762,163 @@ class CloudViewModel(
             val removed = runCatching { downloadManager.deleteCompleted(songId) }.getOrDefault(false)
             if (removed) {
                 _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_offline_removed))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 搜索（限定目录，可选只搜文件夹）
+    // ---------------------------------------------------------------------
+
+    fun search(query: String, foldersOnly: Boolean, recursive: Boolean) {
+        val roots = currentRoots() ?: return
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            viewModelScope.launch { _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_search_empty_query)) }
+            return
+        }
+        val state = _browser.value
+        val scopePath = when (state.mode) {
+            CloudBrowseMode.FOLDER -> state.path
+            CloudBrowseMode.SEARCH -> if (lastSearchFromRoots) null else lastSearchScopePath
+            else -> null
+        }
+        if (scopePath != null && !CloudPathPolicy.isWithin(scopePath, roots)) {
+            emitError(CloudFailureReason.PERMISSION)
+            return
+        }
+        lastSearchFromRoots = scopePath == null
+        lastSearchScopePath = scopePath
+        val searchDirs = if (scopePath != null) listOf(scopePath) else roots
+        cancelBrowserJobs()
+        val scopeLabel = scopePath ?: appContext.getString(R.string.cloud_search_scope_all)
+        _browser.value = CloudBrowserState(
+            mode = CloudBrowseMode.SEARCH,
+            fullDisk = CloudPathPolicy.isFullDisk(roots),
+            roots = roots,
+            path = scopePath,
+            crumbs = listOf(CloudCrumb(appContext.getString(R.string.cloud_search_crumb, trimmed), null)),
+            loading = true,
+            searchQuery = trimmed,
+            searchFoldersOnly = foldersOnly,
+            searchRecursive = recursive,
+            searchScopeLabel = scopeLabel
+        )
+        searchJob = viewModelScope.launch {
+            try {
+                val folders = LinkedHashMap<String, CloudFolder>()
+                val tracks = LinkedHashMap<Long, CloudAudio>()
+                for (dir in searchDirs) {
+                    val result = repository.search(trimmed, dir, recursive, foldersOnly)
+                    result.folders
+                        .filter { CloudPathPolicy.isWithin(it.path, roots) }
+                        .forEach { folders[it.path] = it }
+                    result.tracks
+                        .filter { CloudPathPolicy.isWithin(it.path, roots) }
+                        .forEach { tracks[it.fsId] = it }
+                }
+                val current = _browser.value
+                if (current.mode != CloudBrowseMode.SEARCH || current.searchQuery != trimmed) return@launch
+                val rows = mergeRows(
+                    emptyList(),
+                    folders.values.map { CloudRow.Folder(it) } + tracks.values.map { CloudRow.Track(it) }
+                )
+                _browser.update {
+                    it.copy(
+                        items = rows,
+                        loading = false,
+                        hasMore = false,
+                        error = null,
+                        footerError = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: CloudException) {
+                val current = _browser.value
+                if (current.mode == CloudBrowseMode.SEARCH && current.searchQuery == trimmed) {
+                    _browser.update { it.copy(loading = false, error = e.reason) }
+                }
+            } catch (e: Exception) {
+                val current = _browser.value
+                if (current.mode == CloudBrowseMode.SEARCH && current.searchQuery == trimmed) {
+                    _browser.update { it.copy(loading = false, error = CloudFailureReason.UNKNOWN) }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 文件夹配置：收藏、分类/标签、孩子可见范围
+    // ---------------------------------------------------------------------
+
+    fun toggleFavoriteFolder(folder: CloudFolder) {
+        viewModelScope.launch {
+            try {
+                val updated = folderProfileRepository.toggleFavorite(folder.path, folder.name)
+                _events.emit(
+                    CloudUiEvent.ShowMessage(
+                        if (updated.isFavorite) R.string.cloud_favorite_added else R.string.cloud_favorite_removed
+                    )
+                )
+            } catch (e: Exception) {
+                _events.emit(CloudUiEvent.ShowError(CloudFailureReason.UNKNOWN))
+            }
+        }
+    }
+
+    fun toggleFavoriteCurrentFolder() {
+        val state = _browser.value
+        val path = state.path ?: return
+        if (state.mode != CloudBrowseMode.FOLDER) return
+        val name = state.crumbs.lastOrNull()?.label?.takeIf { it.isNotBlank() }
+            ?: path.substringAfterLast('/')
+        toggleFavoriteFolder(CloudFolder(name = name, path = path))
+    }
+
+    fun updateFolderProfile(
+        path: String,
+        name: String?,
+        category: FolderCategory,
+        tags: List<String>
+    ) {
+        viewModelScope.launch {
+            try {
+                folderProfileRepository.setCategoryAndTags(path, name, category, tags)
+                _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_folder_marked))
+            } catch (e: Exception) {
+                _events.emit(CloudUiEvent.ShowError(CloudFailureReason.UNKNOWN))
+            }
+        }
+    }
+
+    fun toggleFolderExposed(folder: CloudFolder) {
+        viewModelScope.launch {
+            try {
+                val current = folderProfiles.value.firstOrNull { it.path == folder.path }
+                    ?: folderProfileRepository.get(folder.path)
+                val exposed = !(current?.isExposed ?: false)
+                folderProfileRepository.setExposed(folder.path, folder.name, exposed)
+                _events.emit(
+                    CloudUiEvent.ShowMessage(
+                        if (exposed) R.string.cloud_folder_exposed_on else R.string.cloud_folder_exposed_off
+                    )
+                )
+            } catch (e: Exception) {
+                _events.emit(CloudUiEvent.ShowError(CloudFailureReason.UNKNOWN))
+            }
+        }
+    }
+
+    fun clearExposedFolders() {
+        viewModelScope.launch {
+            try {
+                folderProfiles.value.filter { it.isExposed }.forEach { profile ->
+                    folderProfileRepository.setExposed(profile.path, profile.name, false)
+                }
+                _events.emit(CloudUiEvent.ShowMessage(R.string.cloud_folder_exposed_cleared))
+            } catch (e: Exception) {
+                _events.emit(CloudUiEvent.ShowError(CloudFailureReason.UNKNOWN))
             }
         }
     }

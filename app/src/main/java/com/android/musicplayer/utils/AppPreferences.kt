@@ -18,6 +18,7 @@ object AppPreferences {
     private const val KEY_NOISY_PAUSE = "playback_noisy_pause"
     private const val KEY_RESUME_POSITION = "playback_resume_position"
     private const val KEY_CLOUD_WIFI_ONLY = "cloud_download_wifi_only"
+    private const val KEY_CLOUD_AUTO_ADD_LIBRARY = "cloud_download_auto_add_library"
 
     private const val MAX_LOCK_FAILURES = 5
 
@@ -124,5 +125,13 @@ object AppPreferences {
 
     fun setCloudWifiOnly(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_CLOUD_WIFI_ONLY, enabled).apply()
+    }
+
+    /** 离线下载完成后默认把歌曲加入本地曲库，家长可以关闭。 */
+    fun isCloudAutoAddToLibrary(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLOUD_AUTO_ADD_LIBRARY, true)
+
+    fun setCloudAutoAddToLibrary(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CLOUD_AUTO_ADD_LIBRARY, enabled).apply()
     }
 }

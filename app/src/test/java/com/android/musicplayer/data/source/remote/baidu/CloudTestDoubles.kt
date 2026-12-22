@@ -85,8 +85,11 @@ class FakeXpanService : BaiduXpanService {
         XpanListResponse(errno = 0, list = emptyList())
     }
     var metaHandler: suspend (String, List<Long>) -> List<XpanFile> = { _, _ -> emptyList() }
+    var searchHandler: suspend (String, String, String, Int, Int, Int) -> XpanListResponse =
+        { _, _, _, _, _, _ -> XpanListResponse(errno = 0, list = emptyList()) }
     val listCalls = mutableListOf<ListCall>()
     val metaCalls = mutableListOf<Pair<String, List<Long>>>()
+    val searchCalls = mutableListOf<SearchCall>()
 
     override suspend fun listFolder(accessToken: String, dir: String, start: Int, limit: Int): XpanListResponse {
         listCalls += ListCall(accessToken, dir, start, limit)
@@ -98,7 +101,27 @@ class FakeXpanService : BaiduXpanService {
         return metaHandler(accessToken, fsIds)
     }
 
+    override suspend fun searchFiles(
+        accessToken: String,
+        key: String,
+        dir: String,
+        recursion: Int,
+        page: Int,
+        num: Int
+    ): XpanListResponse {
+        searchCalls += SearchCall(accessToken, key, dir, recursion, page, num)
+        return searchHandler(accessToken, key, dir, recursion, page, num)
+    }
+
     data class ListCall(val token: String, val dir: String, val start: Int, val limit: Int)
+    data class SearchCall(
+        val token: String,
+        val key: String,
+        val dir: String,
+        val recursion: Int,
+        val page: Int,
+        val num: Int
+    )
 }
 
 fun xpanFolder(fsId: Long, path: String, name: String): XpanFile =
