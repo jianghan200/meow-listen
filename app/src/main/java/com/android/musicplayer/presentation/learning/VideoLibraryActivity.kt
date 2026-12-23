@@ -27,6 +27,7 @@ import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.SubtitleParseException
+import com.android.musicplayer.usage.UsageLimitController
 import com.android.musicplayer.utils.ThemeManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -68,6 +69,12 @@ class VideoLibraryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVideoLibraryBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (!UsageLimitController.isVideoPlaybackAllowed(this)) {
+            Toast.makeText(this, R.string.usage_block_video_disabled, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -175,6 +182,12 @@ class VideoLibraryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (isFinishing || isDestroyed) return
+        if (!UsageLimitController.isVideoPlaybackAllowed(this)) {
+            Toast.makeText(this, R.string.usage_block_video_disabled, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         syncManager.requestSync()
     }
 

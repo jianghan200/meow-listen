@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ==================== 电视端首页 ==================== -->
+    <string name="tv_tagline">小朋友的电视熏听小课堂</string>
+    <string name="tv_nav_listen">熏听</string>
+    <string name="tv_nav_watch">看动画</string>
+    <string name="tv_nav_growth">成长</string>
+    <string name="tv_nav_settings">家长设置</string>
+    <string name="tv_nav_hint">方向键选择\n确认键播放</string>
+
+    <string name="tv_listen_title">今天想听什么？</string>
+    <string name="tv_listen_subtitle">选一个文件夹，或按确认键马上开始熏听</string>
+    <string name="tv_listen_hero_chip_ready">马上开始</string>
+    <string name="tv_listen_hero_chip_continue">继续熏听</string>
+    <string name="tv_listen_hero_chip_playing">正在熏听</string>
+    <string name="tv_listen_hero_title_idle">按确认键，开始熏听</string>
+    <string name="tv_listen_hero_title_playing">正在播放：%1$s</string>
+    <string name="tv_listen_hero_title_continue">继续听：%1$s</string>
+    <string name="tv_listen_hero_subtitle_idle">猫听听会给小朋友播放喜欢的儿歌和英语音频</string>
+    <string name="tv_listen_hero_subtitle_continue">上次听到《%1$s》</string>
+    <string name="tv_listen_hero_subtitle_playing">%1$s · 按确认键可以暂停</string>
+    <string name="tv_listen_play">开始熏听</string>
+    <string name="tv_listen_continue">继续播放</string>
+    <string name="tv_listen_pause">暂停一下</string>
+    <string name="tv_listen_shuffle">换一批</string>
+    <string name="tv_folders_title">听文件夹</string>
+    <string name="tv_folders_empty">还没有音乐文件夹，请家长在手机上的猫听听里添加</string>
+    <string name="tv_songs_empty">还没有听歌记录，先从上面的文件夹开始吧</string>
+    <string name="tv_songs_recent">最近听过</string>
+    <string name="tv_songs_most">常听歌曲</string>
+    <string name="tv_songs_recommend">曲库推荐</string>
+    <string name="tv_folder_song_count">%1$d 首</string>
+    <string name="tv_folder_total">%1$d 个文件夹</string>
+
+    <string name="tv_watch_title">看动画学英语</string>
+    <string name="tv_watch_subtitle">选一部动画，跟着字幕一起看、一起说</string>
+    <string name="tv_watch_manage">管理动画</string>
+    <string name="tv_watch_empty_title">还没有动画</string>
+    <string name="tv_watch_empty_desc">请家长导入动画和英文字幕\n小朋友就可以在这里看动画学英语啦</string>
+    <string name="tv_watch_empty_action">去导入动画</string>
+    <string name="tv_watch_locked">看完上一集就能解锁啦</string>
+    <string name="tv_lesson_progress">已学 %1$d / %2$d 段</string>
+    <string name="tv_lesson_completed">已经学完啦</string>
+    <string name="tv_lesson_needs_subtitle">待添加字幕</string>
+    <string name="tv_lesson_locked_badge">未解锁</string>
+
+    <string name="tv_growth_title">我的成长</string>
+    <string name="tv_growth_subtitle">每一次熏听，小树都在长大</string>
+    <string name="tv_growth_level">Lv.%1$d 小小音乐家</string>
+    <string name="tv_growth_total">累计熏听 %1$s</string>
+    <string name="tv_growth_next">距离下一级还差 %1$s</string>
+    <string name="tv_growth_lessons_label">看动画</string>
+    <string name="tv_growth_lessons_value">%1$d / %2$d 集</string>
+    <string name="tv_growth_stars_label">小星星</string>
+    <string name="tv_growth_stars_value">%1$d 颗</string>
+    <string name="tv_growth_words_label">待复习单词</string>
+    <string name="tv_growth_words_value">%1$d 个</string>
+    <string name="tv_growth_rewards">我的奖励</string>
+    <string name="tv_growth_report">学习报告</string>
+    <string name="tv_growth_history">听歌记录</string>
+
+    <string name="tv_settings_title">家长设置</string>
+    <string name="tv_settings_subtitle">动画、账号和电视端设置都在这里</string>
+    <string name="tv_setting_manage_title">动画管理</string>
+    <string name="tv_setting_manage_desc">导入、重命名或删除动画</string>
+    <string name="tv_setting_import_title">导入新动画</string>
+    <string name="tv_setting_import_desc">从手机或百度网盘选择动画和字幕</string>
+    <string name="tv_setting_account_title">家长账号</string>
+    <string name="tv_setting_account_desc">同步生词本、查看会员和学习报告</string>
+    <string name="tv_setting_app_title">应用设置</string>
+    <string name="tv_setting_app_desc">主题、定时关闭和曲库管理</string>
+    <string name="tv_settings_footer">电视端只保留孩子需要的入口，更多设置由家长完成</string>
+
+    <string name="tv_now_playing">正在熏听</string>
+    <string name="tv_now_playing_time">%1$s / %2$s</string>
+    <string name="tv_now_playing_pause">暂停熏听</string>
+    <string name="tv_now_playing_play">继续熏听</string>
+    <string name="tv_now_playing_next">下一首</string>
+    <string name="tv_empty_music">还没有音乐，请家长先在手机上的猫听听里添加音乐文件夹</string>
+    <string name="tv_folder_empty_toast">这个文件夹里还没有音乐</string>
+</resources>

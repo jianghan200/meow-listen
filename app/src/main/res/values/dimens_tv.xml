@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 电视端使用固定的大尺寸布局：10 英尺观看距离 + 遥控器方向键操作。 -->
+    <dimen name="tv_nav_width">208dp</dimen>
+    <dimen name="tv_gutter">24dp</dimen>
+    <dimen name="tv_nav_item_height">62dp</dimen>
+    <dimen name="tv_nav_item_text">19sp</dimen>
+    <dimen name="tv_section_title_text">30sp</dimen>
+    <dimen name="tv_section_subtitle_text">14sp</dimen>
+    <dimen name="tv_card_title_text">18sp</dimen>
+    <dimen name="tv_card_meta_text">13sp</dimen>
+    <dimen name="tv_hero_height">136dp</dimen>
+    <dimen name="tv_folder_card_width">200dp</dimen>
+    <dimen name="tv_folder_card_height">132dp</dimen>
+    <dimen name="tv_song_card_width">240dp</dimen>
+    <dimen name="tv_song_card_height">84dp</dimen>
+    <dimen name="tv_lesson_card_margin">6dp</dimen>
+    <dimen name="tv_now_playing_height">82dp</dimen>
+    <dimen name="tv_setting_row_height">70dp</dimen>
+</resources>

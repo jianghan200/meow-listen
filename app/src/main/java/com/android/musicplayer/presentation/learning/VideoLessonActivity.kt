@@ -4,9 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.Spannable
@@ -20,6 +23,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -67,8 +71,13 @@ import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.SegmentContent
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.learning.model.VideoQuality
+import com.android.musicplayer.usage.UsageBlock
+import com.android.musicplayer.usage.UsageBlockReason
+import com.android.musicplayer.usage.UsageLimitController
 import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.userMessage
 import com.android.player.video.VideoLessonPlayer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -108,6 +117,13 @@ class VideoLessonActivity : AppCompatActivity() {
     private var errorHandled = false
     private var aiProgressDialog: AlertDialog? = null
     private var pendingSeekMs: Long? = null
+    private var resumePlaybackOnPrepare = false
+    private var pendingRestoreCueIndex: Int? = null
+    private var pendingRestoredCueRecordings: Map<String, String>? = null
+    private var pendingRestoredRecordingPath: String? = null
+    private var restoredFollowPanelVisible = false
+    private var lastWasPlayingBeforePause = false
+    private var lastPositionBeforePauseMs = 0L
     private var firstFrameRendered = false
     private var lastPosterThumbnail: String? = null
     private var thumbnailCaptureAttempted = false
@@ -124,11 +140,35 @@ class VideoLessonActivity : AppCompatActivity() {
     private var lastTimeText: String? = null
     private val thumbnailRequested = HashSet<String>()
 
+    private val usageHandler = Handler(Looper.getMainLooper())
+    private var usageTickerActive = false
+    private var lastUsageTickElapsedMs = 0L
+    private var usageDialog: AlertDialog? = null
+    private val videoUsageTicker = object : Runnable {
+        override fun run() {
+            if (!usageTickerActive) return
+            val now = SystemClock.elapsedRealtime()
+            val delta = (now - lastUsageTickElapsedMs).coerceIn(0L, 5_000L)
+            lastUsageTickElapsedMs = now
+            val block = UsageLimitController.onVideoActiveTime(this@VideoLessonActivity, delta)
+            if (block != null) {
+                stopVideoUsageTracking()
+                player?.pause()
+                showUsageBlock(block)
+                return
+            }
+            usageHandler.postDelayed(this, VIDEO_USAGE_TICK_MS)
+        }
+    }
+
     private val hideControlsRunnable = Runnable {
-        if (::binding.isInitialized && player?.isPlaying == true) {
+        if (::binding.isInitialized && player?.isPlaying == true &&
+            !TvMode.isTelevision(this)
+        ) {
             binding.videoLessonPlay.isVisible = false
         }
     }
+    private var tvInitialFocusRequested = false
 
     private val recordPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -159,6 +199,20 @@ class VideoLessonActivity : AppCompatActivity() {
     private val playerListener = object : VideoLessonPlayer.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (!::binding.isInitialized) return
+            if (isPlaying) {
+                val block = UsageLimitController.checkVideoStart(this@VideoLessonActivity)
+                if (block != null) {
+                    stopVideoUsageTracking()
+                    binding.videoLessonPlay.post {
+                        player?.pause()
+                        showUsageBlock(block)
+                    }
+                } else {
+                    startVideoUsageTracking()
+                }
+            } else {
+                stopVideoUsageTracking()
+            }
             binding.videoLessonPlay.setImageResource(
                 if (isPlaying) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_24
             )
@@ -228,12 +282,41 @@ class VideoLessonActivity : AppCompatActivity() {
         binding = ActivityVideoLessonBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        if (!UsageLimitController.isVideoPlaybackAllowed(this)) {
+            Toast.makeText(this, R.string.usage_block_video_disabled, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
         lessonId = intent.getStringExtra(EXTRA_LESSON_ID).orEmpty()
         if (lessonId.isNullOrBlank()) {
             finish()
             return
         }
-        pendingSeekMs = intent.getLongExtra(EXTRA_SEEK_MS, -1L).takeIf { it >= 0L }
+        if (savedInstanceState != null) {
+            pendingSeekMs = savedInstanceState.getLong(STATE_POSITION_MS, 0L)
+                .takeIf { it > 0L }
+            resumePlaybackOnPrepare = savedInstanceState.getBoolean(STATE_WAS_PLAYING, false)
+            pendingRestoreCueIndex = savedInstanceState.getInt(STATE_CUE_INDEX, -1)
+                .takeIf { it >= 0 }
+            loopEnabled = savedInstanceState.getBoolean(STATE_LOOP_ENABLED, false)
+            restoredFollowPanelVisible = savedInstanceState.getBoolean(
+                STATE_FOLLOW_PANEL_VISIBLE,
+                false
+            )
+            pendingRestoredRecordingPath = savedInstanceState.getString(STATE_RECORDING_PATH)
+            recordingPath = pendingRestoredRecordingPath
+            val savedRecordings = savedInstanceState.getBundle(STATE_CUE_RECORDINGS)
+            if (savedRecordings != null) {
+                val restored = mutableMapOf<String, String>()
+                savedRecordings.keySet().forEach { key ->
+                    savedRecordings.getString(key)?.let { restored[key] = it }
+                }
+                pendingRestoredCueRecordings = restored
+            }
+        } else {
+            pendingSeekMs = intent.getLongExtra(EXTRA_SEEK_MS, -1L).takeIf { it >= 0L }
+        }
         val savedQuality = AppPreferences.getVideoQualityPreference(this)
         if (savedQuality == "AUTO") {
             qualityController.selectAuto(SystemClock.elapsedRealtime())
@@ -247,9 +330,15 @@ class VideoLessonActivity : AppCompatActivity() {
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.videoLessonAppBar.updatePadding(top = bars.top)
-            binding.videoLessonScroll.updatePadding(bottom = bars.bottom)
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            binding.root.updatePadding(
+                left = bars.left,
+                top = bars.top,
+                right = bars.right,
+                bottom = bars.bottom
+            )
             insets
         }
         onBackPressedDispatcher.addCallback(this, backCallback)
@@ -343,7 +432,7 @@ class VideoLessonActivity : AppCompatActivity() {
             }
         })
 
-        binding.videoLessonFollowPanel.isVisible = false
+        binding.videoLessonFollowPanel.isVisible = restoredFollowPanelVisible
         binding.videoLessonBuffering.isVisible = false
         updateLoopUi()
         binding.videoLessonToolbar.menu
@@ -375,6 +464,47 @@ class VideoLessonActivity : AppCompatActivity() {
                 }
             }
         }
+        if (TvMode.isTelevision(this)) setupTvMode()
+    }
+
+    /** 电视端：保留常驻播放焦点、放大焦点反馈，遥控器确认/媒体键都能直接控制播放。 */
+    private fun setupTvMode() {
+        val controls = listOf(
+            binding.videoLessonPlay,
+            binding.videoLessonControlReplay,
+            binding.videoLessonControlLoop,
+            binding.videoLessonPrevSentence,
+            binding.videoLessonNextSentence,
+            binding.videoLessonQuizButton,
+            binding.videoLessonTranslationToggle,
+            binding.videoLessonFollowButton,
+            binding.videoLessonQualityChip
+        )
+        controls.forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+    }
+
+    private fun requestTvInitialFocus() {
+        if (!TvMode.isTelevision(this) || tvInitialFocusRequested) return
+        if (!::binding.isInitialized || !binding.videoLessonContentGroup.isVisible) return
+        tvInitialFocusRequested = true
+        binding.videoLessonPlay.post { ensureTvFocus() }
+    }
+
+    private fun ensureTvFocus() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (!binding.videoLessonContentGroup.isVisible) return
+        val current = currentFocus
+        if (current != null && current.isShown) return
+        val play = binding.videoLessonPlay
+        if (!play.isShown) return
+        if (!play.requestFocus()) play.requestFocusFromTouch()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::binding.isInitialized) {
+            binding.root.post { ensureTvFocus() }
+        }
     }
 
     override fun onStart() {
@@ -397,6 +527,9 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        stopVideoUsageTracking()
+        lastWasPlayingBeforePause = player?.isPlaying == true
+        lastPositionBeforePauseMs = player?.currentPositionMs ?: pendingSeekMs ?: 0L
         sessionTracker.onActivityPaused()
         if (followModelPlaying) {
             followModelPlaying = false
@@ -410,7 +543,34 @@ class VideoLessonActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!::binding.isInitialized) return
+        val position = player?.currentPositionMs?.takeIf { it > 0L }
+            ?: pendingSeekMs
+            ?: lastPositionBeforePauseMs
+            ?: 0L
+        outState.putLong(STATE_POSITION_MS, position.coerceAtLeast(0L))
+        outState.putBoolean(
+            STATE_WAS_PLAYING,
+            lastWasPlayingBeforePause || resumePlaybackOnPrepare || player?.isPlaying == true
+        )
+        outState.putInt(STATE_CUE_INDEX, currentCueIndex)
+        outState.putBoolean(STATE_LOOP_ENABLED, loopEnabled)
+        outState.putBoolean(
+            STATE_FOLLOW_PANEL_VISIBLE,
+            binding.videoLessonFollowPanel.isVisible
+        )
+        outState.putString(STATE_RECORDING_PATH, recordingPath)
+        val recordings = Bundle()
+        cueRecordings.forEach { (key, value) -> recordings.putString(key, value) }
+        outState.putBundle(STATE_CUE_RECORDINGS, recordings)
+    }
+
     override fun onDestroy() {
+        stopVideoUsageTracking()
+        usageDialog?.dismiss()
+        usageDialog = null
         aiProgressDialog?.dismiss()
         aiProgressDialog = null
         if (::binding.isInitialized) binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
@@ -501,6 +661,7 @@ class VideoLessonActivity : AppCompatActivity() {
         if (!firstFrameRendered) maybeLoadPoster(detail.summary)
         val index = currentCueIndex.coerceIn(0, timeline.size - 1)
         applyCueIndex(detail, index)
+        requestTvInitialFocus()
     }
 
     private fun prepareLessonPlayback(detail: LessonDetail) {
@@ -509,13 +670,25 @@ class VideoLessonActivity : AppCompatActivity() {
         stopMinePlayback()
         followModelPlaying = false
         preparedVideoUri = detail.summary.videoUri
-        currentCueIndex = 0
-        currentCue = timeline.get(0)
+        val startPositionMs = (pendingSeekMs ?: 0L).coerceAtLeast(0L)
+        val startIndex = when {
+            timeline.size == 0 -> 0
+            startPositionMs > 0L -> timeline.indexAt(startPositionMs)
+            else -> (pendingRestoreCueIndex ?: 0).coerceIn(0, timeline.size - 1)
+        }
+        currentCueIndex = startIndex
+        currentCue = timeline.get(startIndex)
         currentSegment = currentCue?.let { detail.segments.getOrNull(it.segmentIndex) }
-        cueRecordings.clear()
+        pendingRestoredCueRecordings?.let { restored ->
+            cueRecordings.clear()
+            cueRecordings.putAll(restored)
+        } ?: cueRecordings.clear()
+        pendingRestoredCueRecordings = null
         currentCue?.let { cue ->
             recordingPath = currentSegment?.let { recordingPathForCue(it, cue) }
+                ?: pendingRestoredRecordingPath?.takeIf { cue.index == pendingRestoreCueIndex }
         }
+        pendingRestoredRecordingPath = null
         firstFrameRendered = false
         lastPosterThumbnail = null
         thumbnailCaptureAttempted = false
@@ -527,17 +700,20 @@ class VideoLessonActivity : AppCompatActivity() {
         maybeLoadPoster(detail.summary)
         maybeGenerateLessonThumbnail(detail.summary)
         val total = timelineDurationMs(detail)
+        val startProgress = startPositionMs.coerceIn(0L, total)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         binding.videoLessonSeek.max = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
-        binding.videoLessonSeek.progress = 0
+        binding.videoLessonSeek.progress = startProgress
         binding.videoLessonTime.text = getString(
             R.string.video_lesson_time_format,
-            LearningFormat.clock(0L),
+            LearningFormat.clock(startPositionMs),
             LearningFormat.clock(total)
         )
         binding.videoLessonSubtitleOverlay.isVisible = false
         lastSubtitleText = null
         lastSubtitleVisible = false
         lastTimeText = null
+        currentCue?.let { updateSubtitleOverlay(it, startPositionMs) }
         binding.videoLessonPlay.setImageResource(R.drawable.baseline_play_arrow_24)
         binding.videoLessonPlay.contentDescription = getString(R.string.video_play)
         binding.videoLessonPlay.isVisible = true
@@ -549,9 +725,8 @@ class VideoLessonActivity : AppCompatActivity() {
             usingHls = false
             binding.videoLessonQualityChip.isVisible = false
             videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
-            videoPlayer.prepare(Uri.parse(detail.summary.videoUri), 0L, Long.MAX_VALUE)
-            applyPendingSeek(detail)
-            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+            videoPlayer.prepare(Uri.parse(detail.summary.videoUri), startPositionMs, Long.MAX_VALUE)
+            finishInitialPrepare()
             return
         }
         binding.videoLessonQualityChip.isVisible = true
@@ -565,9 +740,8 @@ class VideoLessonActivity : AppCompatActivity() {
             usingHls = stream.isHls
             if (stream.isHls) hlsStreamCache[targetQuality] = stream
             videoPlayer.setSegment(0L, Long.MAX_VALUE, false)
-            videoPlayer.prepare(stream.uri, 0L, Long.MAX_VALUE, stream.mimeType)
-            applyPendingSeek(detail)
-            if (loopEnabled) applyPlaybackRangeForCurrentCue()
+            videoPlayer.prepare(stream.uri, startPositionMs, Long.MAX_VALUE, stream.mimeType)
+            finishInitialPrepare()
             updateQualityChip()
             if (!stream.isHls) showBuffering(true, R.string.video_buffering)
         }
@@ -730,16 +904,14 @@ class VideoLessonActivity : AppCompatActivity() {
         if (visible) binding.videoLessonBufferingText.setText(textRes)
     }
 
-    private fun applyPendingSeek(detail: LessonDetail) {
-        val seek = pendingSeekMs ?: return
+    private fun finishInitialPrepare() {
         pendingSeekMs = null
-        if (timeline.size == 0) return
-        val total = timelineDurationMs(detail)
-        val target = seek.coerceIn(0L, total)
-        val index = timeline.indexAt(target)
-        applyCueIndex(detail, index)
-        player?.seekTo(target)
-        timeline.get(index)?.let { updateSubtitleOverlay(it, target) }
+        pendingRestoreCueIndex = null
+        if (loopEnabled) applyPlaybackRangeForCurrentCue()
+        if (resumePlaybackOnPrepare) {
+            resumePlaybackOnPrepare = false
+            player?.play()
+        }
     }
 
     private fun maybeLoadPoster(summary: LessonSummary) {
@@ -864,7 +1036,10 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonCompleteCard.isVisible = false
             binding.videoLessonNext.isVisible = false
             binding.videoLessonQuizButton.isVisible = true
-            binding.videoLessonQuizButton.setText(R.string.video_lesson_quiz)
+            binding.videoLessonQuizButton.setText(
+                if (isLandscape()) R.string.video_lesson_quiz_short
+                else R.string.video_lesson_quiz
+            )
         }
 
         val keywords = keywordsForCue(segment, cueItem.text)
@@ -1130,6 +1305,7 @@ class VideoLessonActivity : AppCompatActivity() {
                 applyCueIndex(detail, 0)
                 applyPlaybackRangeForCurrentCue()
             }
+            if (blockVideoIfNeeded()) return
             videoPlayer.play()
         }
     }
@@ -1141,7 +1317,50 @@ class VideoLessonActivity : AppCompatActivity() {
         followModelPlaying = false
         applyPlaybackRangeForCurrentCue()
         player?.seekTo(cue.startMs)
+        if (blockVideoIfNeeded()) return
         player?.play()
+    }
+
+    private fun blockVideoIfNeeded(): Boolean {
+        val block = UsageLimitController.checkVideoStart(this) ?: return false
+        player?.pause()
+        showUsageBlock(block)
+        return true
+    }
+
+    private fun startVideoUsageTracking() {
+        if (usageTickerActive) return
+        usageTickerActive = true
+        lastUsageTickElapsedMs = SystemClock.elapsedRealtime()
+        usageHandler.removeCallbacks(videoUsageTicker)
+        usageHandler.postDelayed(videoUsageTicker, VIDEO_USAGE_TICK_MS)
+    }
+
+    private fun stopVideoUsageTracking() {
+        usageTickerActive = false
+        usageHandler.removeCallbacks(videoUsageTicker)
+    }
+
+    private fun showUsageBlock(block: UsageBlock) {
+        if (isFinishing || isDestroyed) return
+        val message = UsageLimitController.messageFor(this, block)
+        if (usageDialog?.isShowing == true) {
+            usageDialog?.dismiss()
+        }
+        val finishAfter = block.reason == UsageBlockReason.VIDEO_DISABLED ||
+            block.reason == UsageBlockReason.DAILY_LIMIT
+        val dialog = AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.usage_block_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.usage_block_ok) { d, _ ->
+                d.dismiss()
+                if (finishAfter) finish()
+            }
+            .setOnCancelListener {
+                if (finishAfter && !isFinishing) finish()
+            }
+            .show()
+        usageDialog = dialog
     }
 
     private fun toggleLoop() {
@@ -1227,7 +1446,7 @@ class VideoLessonActivity : AppCompatActivity() {
         applyPlaybackRangeForCurrentCue()
         player?.seekTo(cue.startMs)
         updateSubtitleOverlay(cue, cue.startMs)
-        if (wasPlaying) player?.play()
+        if (wasPlaying && !blockVideoIfNeeded()) player?.play()
     }
 
     private fun onStageTapped() {
@@ -1251,13 +1470,18 @@ class VideoLessonActivity : AppCompatActivity() {
         if (!::binding.isInitialized) return
         binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         binding.videoLessonPlay.isVisible = true
-        binding.videoLessonPlay.postDelayed(hideControlsRunnable, 2500L)
+        if (!TvMode.isTelevision(this)) {
+            binding.videoLessonPlay.postDelayed(hideControlsRunnable, 2500L)
+        }
     }
 
     private fun hidePlaybackControls() {
         if (!::binding.isInitialized) return
         binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
-        binding.videoLessonPlay.isVisible = false
+        // 电视端遥控器需要始终有一个可见、可回到的播放/暂停焦点。
+        if (!TvMode.isTelevision(this)) {
+            binding.videoLessonPlay.isVisible = false
+        }
     }
 
     private fun timelineDurationMs(detail: LessonDetail): Long {
@@ -1296,6 +1520,11 @@ class VideoLessonActivity : AppCompatActivity() {
         followModelPlaying = true
         player?.setSegment(cue.startMs, cue.endMs, false)
         player?.seekTo(cue.startMs)
+        if (blockVideoIfNeeded()) {
+            followModelPlaying = false
+            applyPlaybackRangeForCurrentCue()
+            return
+        }
         player?.play()
     }
 
@@ -1784,10 +2013,55 @@ class VideoLessonActivity : AppCompatActivity() {
         }
     }
 
+    private fun isLandscape(): Boolean =
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvMode.isTelevision(this) && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                    togglePlay()
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                    if (player?.isPlaying != true) togglePlay()
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                    if (player?.isPlaying == true) togglePlay()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER,
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    val focused = currentFocus
+                    val onControl = focused != null &&
+                        focused !== binding.videoLessonStage &&
+                        focused !== binding.videoLessonPlayer &&
+                        focused !== binding.videoLessonPoster &&
+                        focused.isClickable
+                    if (!onControl) {
+                        togglePlay()
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     companion object {
+        private const val VIDEO_USAGE_TICK_MS = 1_000L
         const val EXTRA_LESSON_ID = "lesson_id"
         const val EXTRA_SEEK_MS = "seek_ms"
         private const val MENU_QUALITY_AUTO = 9001
         private const val MENU_QUALITY_BASE = 9100
+        private const val STATE_POSITION_MS = "video_lesson_position_ms"
+        private const val STATE_WAS_PLAYING = "video_lesson_was_playing"
+        private const val STATE_CUE_INDEX = "video_lesson_cue_index"
+        private const val STATE_LOOP_ENABLED = "video_lesson_loop_enabled"
+        private const val STATE_FOLLOW_PANEL_VISIBLE = "video_lesson_follow_panel_visible"
+        private const val STATE_RECORDING_PATH = "video_lesson_recording_path"
+        private const val STATE_CUE_RECORDINGS = "video_lesson_cue_recordings"
     }
 }

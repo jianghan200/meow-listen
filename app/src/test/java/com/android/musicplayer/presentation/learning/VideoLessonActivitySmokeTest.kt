@@ -25,6 +25,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.core.context.stopKoin
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -91,5 +92,96 @@ class VideoLessonActivitySmokeTest {
             shadowOf(Looper.getMainLooper()).idle()
             runBlocking { repository.deleteLesson(lessonId) }
         }
+    }
+
+    @Test
+    fun rotationPreservesPlaybackPositionAndUsesLandscapeControls() {
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = runBlocking {
+            repository.importLesson(
+                LessonImportInput(
+                    title = "Rotation Lesson",
+                    videoUri = "content://test/rotation.mp4",
+                    videoDisplayName = "rotation.mp4",
+                    videoMimeType = "video/mp4",
+                    videoDurationMs = 12_000,
+                    thumbnailPath = null,
+                    subtitleSource = SubtitleSource.SRT,
+                    cues = listOf(
+                        SubtitleCue(0, 2_000, "The cat is happy.", "猫很开心。"),
+                        SubtitleCue(2_100, 4_000, "The dog can run.", "狗会跑。"),
+                        SubtitleCue(5_000, 7_000, "The cat likes apples.", "猫喜欢苹果。")
+                    )
+                )
+            )
+        }
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 5_000L)
+        ).setup()
+        try {
+            waitForContent(controller.get())
+            assertEquals(
+                "0:05 / 0:12",
+                controller.get().findViewById<TextView>(R.id.video_lesson_time).text.toString()
+            )
+            assertEquals(
+                "第 3 / 3 句",
+                controller.get().findViewById<TextView>(R.id.video_lesson_progress_text)
+                    .text.toString()
+            )
+
+            RuntimeEnvironment.setQualifiers("+land")
+            controller.recreate()
+            val landscape = controller.get()
+            waitForContent(landscape)
+            assertEquals(
+                "0:05 / 0:12",
+                landscape.findViewById<TextView>(R.id.video_lesson_time).text.toString()
+            )
+            assertEquals(
+                "第 3 / 3 句",
+                landscape.findViewById<TextView>(R.id.video_lesson_progress_text)
+                    .text.toString()
+            )
+            assertEquals(
+                "答题闯关",
+                landscape.findViewById<TextView>(R.id.video_lesson_quiz_button).text.toString()
+            )
+
+            RuntimeEnvironment.setQualifiers("+port")
+            controller.recreate()
+            val portrait = controller.get()
+            waitForContent(portrait)
+            assertEquals(
+                "0:05 / 0:12",
+                portrait.findViewById<TextView>(R.id.video_lesson_time).text.toString()
+            )
+            assertEquals(
+                "答题闯关（选做）",
+                portrait.findViewById<TextView>(R.id.video_lesson_quiz_button).text.toString()
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            RuntimeEnvironment.setQualifiers("+port")
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    private fun waitForContent(activity: VideoLessonActivity) {
+        var ready = false
+        repeat(200) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (activity.findViewById<View>(R.id.video_lesson_content_group).visibility == View.VISIBLE) {
+                ready = true
+                return@repeat
+            }
+            Thread.sleep(10)
+        }
+        assertTrue("lesson content should become visible", ready)
     }
 }

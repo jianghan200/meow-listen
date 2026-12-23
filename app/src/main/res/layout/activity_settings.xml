@@ -314,6 +314,22 @@
                         layout="@layout/view_settings_toggle_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
+
+                    <View style="@style/SettingsDividerStyle" />
+
+                    <include
+                        android:id="@+id/row_video_playback"
+                        layout="@layout/view_settings_toggle_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <View style="@style/SettingsDividerStyle" />
+
+                    <include
+                        android:id="@+id/row_usage_limits"
+                        layout="@layout/view_settings_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

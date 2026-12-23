@@ -9,6 +9,7 @@ import com.android.player.exo.ExoPlayerManager
 import com.android.player.exo.OnExoPlayerManagerCallback
 import com.android.player.notification.PlayerNotificationManager
 import com.android.player.util.PlayerPreferences
+import com.android.player.exo.PlaybackEnvironment
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -64,10 +65,22 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     }
 
     fun play() {
+        val gateMessage = PlaybackEnvironment.usageGate?.checkListeningStart(currentMediaItem)
+        if (gateMessage != null) {
+            mCallback?.onUsageLimitReached(gateMessage)
+            return
+        }
         exoPlayerManager?.play()
     }
 
     fun play(mediaItems: ArrayList<MediaItem>?, mediaItem: MediaItem?) {
+        val gateMessage = PlaybackEnvironment.usageGate?.checkListeningStart(
+            mediaItem ?: mediaItems?.firstOrNull()
+        )
+        if (gateMessage != null) {
+            mCallback?.onUsageLimitReached(gateMessage)
+            return
+        }
         mMediaItems = mediaItems
         currentMediaItem = mediaItem
         currentSessionId = newSessionId(mediaItem)
@@ -117,6 +130,12 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
     }
 
     fun toggle() {
+        val gateMessage = PlaybackEnvironment.usageGate?.checkListeningStart(currentMediaItem)
+        if (gateMessage != null) {
+            exoPlayerManager?.pause()
+            mCallback?.onUsageLimitReached(gateMessage)
+            return
+        }
         exoPlayerManager?.toggle()
     }
 
@@ -154,6 +173,13 @@ class SongPlayerService : Service(), OnExoPlayerManagerCallback {
         val delta = position - lastProgressPosition
         lastProgressPosition = position
         if (delta <= 0L || delta > MAX_PROGRESS_DELTA_MILLIS) return
+
+        val usageBlock = PlaybackEnvironment.usageGate?.onListeningProgress(delta, mediaItem)
+        if (usageBlock != null) {
+            exoPlayerManager?.pause()
+            mCallback?.onUsageLimitReached(usageBlock)
+            return
+        }
 
         val metadata = mediaItem.mediaMetadata
         val extras = metadata.extras

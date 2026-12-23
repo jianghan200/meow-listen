@@ -13,4 +13,5 @@ interface OnPlayerServiceCallback {
     fun onIsPlayingChanged(isPlaying: Boolean)
     fun updateUiForPlayingMediaItem(mediaItem: MediaItem?)
     fun onPlaybackError(mediaItem: MediaItem?, errorCode: Int, userMessage: String?) {}
+    fun onUsageLimitReached(message: String) {}
 }

@@ -12,8 +12,17 @@ import com.android.musicplayer.utils.AlbumArtLoader
 import com.android.musicplayer.data.source.remote.baidu.CloudPlaybackDataSourceFactory
 import com.android.musicplayer.data.source.remote.baidu.VideoPlaybackDataSourceFactory
 import com.android.musicplayer.domain.repository.CloudMusicRepository
+import com.android.musicplayer.domain.repository.FolderProfileRepository
+import com.android.musicplayer.usage.UsageLimitController
+import com.android.musicplayer.usage.listeningFolderPathFor
 import com.android.player.exo.PlaybackDataSourceProvider
 import com.android.player.exo.PlaybackEnvironment
+import com.android.player.exo.PlaybackUsageGate
+import androidx.media3.common.MediaItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext.startKoin
 
@@ -43,6 +52,53 @@ class MainApplication : Application() {
         PlaybackEnvironment.videoDataSourceProvider = PlaybackDataSourceProvider { context ->
             VideoPlaybackDataSourceFactory(context, cloudMusicRepository)
         }
+
+        UsageLimitController.initialize(this)
+        val folderProfileRepository = koinApplication.koin.get<FolderProfileRepository>()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                folderProfileRepository.observeAll().collect { profiles ->
+                    UsageLimitController.updateFolderProfiles(profiles)
+                }
+            }
+        }
+        PlaybackEnvironment.usageGate = object : PlaybackUsageGate {
+            override fun onListeningProgress(deltaMillis: Long, mediaItem: MediaItem?): String? {
+                val folderPath = usageFolderPath(mediaItem)
+                val block = UsageLimitController.onListeningProgress(
+                    this@MainApplication,
+                    deltaMillis,
+                    folderPath
+                ) ?: return null
+                return UsageLimitController.messageFor(this@MainApplication, block)
+            }
+
+            override fun checkListeningStart(mediaItem: MediaItem?): String? {
+                val block = UsageLimitController.checkListeningStart(
+                    this@MainApplication,
+                    usageFolderPath(mediaItem)
+                ) ?: return null
+                return UsageLimitController.messageFor(this@MainApplication, block)
+            }
+        }
+    }
+
+    private fun usageFolderPath(mediaItem: MediaItem?): String? {
+        val metadata = mediaItem?.mediaMetadata
+        val extras = metadata?.extras
+        val remotePath = extras?.getString(EXTRA_META_REMOTE_PATH)
+        val localPath = extras?.getString(EXTRA_META_LOCAL_PATH)
+            ?: mediaItem?.localConfiguration?.uri?.path
+        return listeningFolderPathFor(
+            remotePath = remotePath,
+            localPath = localPath,
+            fallback = mediaItem?.localConfiguration?.uri?.path
+        )
+    }
+
+    private companion object {
+        const val EXTRA_META_REMOTE_PATH = "meow.remotePath"
+        const val EXTRA_META_LOCAL_PATH = "meow.localFilePath"
     }
 
     override fun attachBaseContext(base: Context?) {

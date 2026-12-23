@@ -84,6 +84,12 @@
         <item name="android:textStyle">bold</item>
     </style>
 
+    <style name="Text.ToolbarTitleCompact" parent="">
+        <item name="android:textColor">@color/colorTextPrimary</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <style name="Text.ListTitle" parent="">
         <item name="android:textColor">@color/colorTextPrimary</item>
         <item name="android:textSize">@dimen/text_list_title</item>

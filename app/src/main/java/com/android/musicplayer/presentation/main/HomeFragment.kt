@@ -35,6 +35,8 @@ import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.presentation.learning.VideoLibraryActivity
+import com.android.musicplayer.usage.UsageLimitController
+import com.android.musicplayer.utils.AppPreferences
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import java.io.File
@@ -117,6 +119,14 @@ class HomeFragment : Fragment() {
         binding?.homeTopFolderCard?.setOnClickListener { openTopFolder() }
 
         binding?.homeVideoLearningCard?.setOnClickListener {
+            if (!UsageLimitController.isVideoPlaybackAllowed(requireContext())) {
+                android.widget.Toast.makeText(
+                    requireContext(),
+                    R.string.usage_block_video_disabled,
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
             startActivity(Intent(requireContext(), VideoLibraryActivity::class.java))
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -147,6 +157,8 @@ class HomeFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        binding?.homeVideoLearningCard?.isVisible =
+            AppPreferences.isVideoPlaybackAllowed(requireContext())
         loadData()
         syncManager.requestSync()
     }
@@ -173,6 +185,8 @@ class HomeFragment : Fragment() {
 
     private fun updateVideoLearningCard(lessons: List<LessonSummary>) {
         val b = binding ?: return
+        b.homeVideoLearningCard.isVisible =
+            AppPreferences.isVideoPlaybackAllowed(requireContext())
         if (lessons.isEmpty()) {
             b.homeVideoLearningSubtitle.setText(R.string.video_home_entry_subtitle_default)
             b.homeVideoLearningBadge.isVisible = true

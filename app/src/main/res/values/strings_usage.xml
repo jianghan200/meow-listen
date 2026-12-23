@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ==================== 设置页：使用时间限制入口 ==================== -->
+    <string name="settings_section_usage">使用时间限制</string>
+    <string name="settings_video_playback">支持视频播放</string>
+    <string name="settings_video_playback_summary_on">孩子可以看动画学英语；关闭后隐藏视频入口并停止视频播放</string>
+    <string name="settings_video_playback_summary_off">已关闭，孩子只能熏听音频</string>
+    <string name="settings_usage_limits">使用时间限制</string>
+    <string name="settings_usage_limits_summary">设置熏听与视频的每日总时长、单次时长、休息与中英文轮换</string>
+    <string name="settings_usage_limits_summary_unlimited">当前不限制时长</string>
+
+    <!-- ==================== 使用时间限制页 ==================== -->
+    <string name="usage_limits_title">使用时间限制</string>
+    <string name="usage_limits_today_summary">今日已用：熏听 %1$s · 视频 %2$s</string>
+    <string name="usage_limits_section_listening">熏听限制</string>
+    <string name="usage_limits_section_video">视频限制</string>
+    <string name="usage_limits_section_rotation">中英文熏听轮换</string>
+    <string name="usage_limits_section_parent">家长管理</string>
+
+    <string name="usage_limits_listening_daily">每日总时长</string>
+    <string name="usage_limits_listening_daily_summary">每天累计熏听达到上限后当天不能再播放</string>
+    <string name="usage_limits_listening_session">单次最长时长</string>
+    <string name="usage_limits_listening_session_summary">连续熏听达到上限后需要休息</string>
+    <string name="usage_limits_listening_rest">单次后休息时长</string>
+    <string name="usage_limits_listening_rest_summary">达到单次上限后必须休息的时间</string>
+    <string name="usage_limits_video_daily">每日总时长</string>
+    <string name="usage_limits_video_daily_summary">每天累计看视频达到上限后当天不能再播放</string>
+    <string name="usage_limits_video_session">单次最长时长</string>
+    <string name="usage_limits_video_session_summary">连续看视频达到上限后需要休息</string>
+    <string name="usage_limits_video_rest">单次后休息时长</string>
+    <string name="usage_limits_video_rest_summary">达到单次上限后必须休息的时间</string>
+    <string name="usage_limits_rotation_english">英文熏听时长</string>
+    <string name="usage_limits_rotation_english_summary">每轮英文熏听的时间，到点后切换到中文</string>
+    <string name="usage_limits_rotation_chinese">中文熏听时长</string>
+    <string name="usage_limits_rotation_chinese_summary">每轮中文熏听的时间，到点后切回英文</string>
+    <string name="usage_limits_rotation_hint">需要同时设置英文和中文时长才会开启轮换；未标记中英文的文件夹不受语言限制。</string>
+    <string name="usage_limits_rotation_summary">英文 %1$s → 中文 %2$s</string>
+    <string name="usage_limits_rotation_summary_off">不轮换</string>
+    <string name="usage_limits_rotation_now">当前阶段：%1$s</string>
+    <string name="usage_limits_reset_today">清除今日使用记录</string>
+    <string name="usage_limits_reset_today_summary">重新开始今日计时，不修改上面的限制设置</string>
+    <string name="usage_limits_reset_done">今日使用记录已清除</string>
+    <string name="usage_limits_reset_confirm_title">清除今日使用记录？</string>
+    <string name="usage_limits_reset_confirm_message">只会把今天的熏听/视频计时和轮换阶段清零，上面的时长限制设置会保留。</string>
+    <string name="usage_limits_reset_confirm">清除</string>
+    <string name="usage_limits_parent_locked">需要家长验证</string>
+    <string name="usage_limits_parent_locked_body">输入家长密码后才能修改使用时间限制。</string>
+
+    <string name="usage_limits_value_unlimited">不限制</string>
+    <string name="usage_limits_value_minutes">%1$d 分钟</string>
+    <string name="usage_limits_value_rest_none">不休息</string>
+    <string name="usage_limits_pick_daily">每日总时长</string>
+    <string name="usage_limits_pick_session">单次最长时长</string>
+    <string name="usage_limits_pick_rest">休息时长</string>
+    <string name="usage_limits_pick_rotation">每轮时长</string>
+    <string name="usage_limits_language_english">英文</string>
+    <string name="usage_limits_language_chinese">中文</string>
+
+    <!-- ==================== 播放拦截提示 ==================== -->
+    <string name="usage_block_title">使用时间提醒</string>
+    <string name="usage_block_video_disabled">家长已关闭视频播放，现在只能熏听音频</string>
+    <string name="usage_block_listening_daily">今天的熏听时间已经用完（每日 %1$d 分钟），明天再来吧</string>
+    <string name="usage_block_video_daily">今天的视频时间已经用完（每日 %1$d 分钟），明天再看吧</string>
+    <string name="usage_block_listening_session_rest">已经连续熏听 %1$d 分钟啦，休息 %2$d 分钟再继续吧</string>
+    <string name="usage_block_listening_session">已经连续熏听 %1$d 分钟啦，先休息一下吧</string>
+    <string name="usage_block_video_session_rest">已经连续看了 %1$d 分钟啦，休息 %2$d 分钟再继续吧</string>
+    <string name="usage_block_video_session">已经连续看了 %1$d 分钟啦，先休息一下吧</string>
+    <string name="usage_block_listening_resting">熏听休息中，还有 %1$d 分钟可以继续</string>
+    <string name="usage_block_video_resting">视频休息中，还有 %1$d 分钟可以继续</string>
+    <string name="usage_block_switch_to_chinese">英文熏听时间到啦，接下来换成中文熏听吧</string>
+    <string name="usage_block_switch_to_english">中文熏听时间到啦，接下来换成英文熏听吧</string>
+    <string name="usage_block_need_english">现在是英文熏听时间，请切换到英文内容</string>
+    <string name="usage_block_need_chinese">现在是中文熏听时间，请切换到中文内容</string>
+    <string name="usage_block_ok">知道了</string>
+</resources>

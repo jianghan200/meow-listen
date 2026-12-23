@@ -143,6 +143,8 @@ class SettingsActivity : AppCompatActivity() {
             binding.rowParentalLock.rowIcon to R.color.surface_tint_cream,
             binding.rowNoisyPause.rowIcon to R.color.peach,
             binding.rowResumePosition.rowIcon to R.color.mint,
+            binding.rowVideoPlayback.rowIcon to R.color.sky,
+            binding.rowUsageLimits.rowIcon to R.color.lilac,
             binding.rowPrune.rowIcon to R.color.destructive_container,
             binding.rowAbout.rowIcon to R.color.sky
         ).forEach { (icon, color) ->
@@ -207,6 +209,28 @@ class SettingsActivity : AppCompatActivity() {
             AppPreferences.setResumePositionEnabled(this, isChecked)
         }
 
+        binding.rowVideoPlayback.rowIcon.setImageResource(R.drawable.ic_play_circle)
+        binding.rowVideoPlayback.rowTitle.setText(R.string.settings_video_playback)
+        binding.rowVideoPlayback.rowSwitch.isChecked = AppPreferences.isVideoPlaybackAllowed(this)
+        updateVideoPlaybackSummary()
+        binding.rowVideoPlayback.root.setOnClickListener {
+            binding.rowVideoPlayback.rowSwitch.performClick()
+        }
+        binding.rowVideoPlayback.rowSwitch.setOnCheckedChangeListener { _, isChecked ->
+            AppPreferences.setVideoPlaybackAllowed(this, isChecked)
+            updateVideoPlaybackSummary()
+        }
+
+        binding.rowUsageLimits.rowIcon.setImageResource(R.drawable.ic_timer_24)
+        binding.rowUsageLimits.rowTitle.setText(R.string.settings_usage_limits)
+        updateUsageLimitsSummary()
+        binding.rowUsageLimits.root.setOnClickListener {
+            startActivity(
+                Intent(this, UsageLimitActivity::class.java)
+                    .putExtra(UsageLimitActivity.EXTRA_PARENT_UNLOCKED, unlocked)
+            )
+        }
+
         binding.rowPrune.rowIcon.setImageResource(R.drawable.ic_settings_clean)
         binding.rowPrune.rowTitle.setText(R.string.settings_prune_invalid)
         binding.rowPrune.rowSummary.setText(R.string.settings_prune_invalid_summary)
@@ -251,6 +275,37 @@ class SettingsActivity : AppCompatActivity() {
             if (ThemeManager.getThemeMode(this) != mode) {
                 ThemeManager.setThemeMode(this, mode)
             }
+        }
+    }
+
+    private fun updateVideoPlaybackSummary() {
+        binding.rowVideoPlayback.rowSummary.setText(
+            if (AppPreferences.isVideoPlaybackAllowed(this)) {
+                R.string.settings_video_playback_summary_on
+            } else {
+                R.string.settings_video_playback_summary_off
+            }
+        )
+    }
+
+    private fun updateUsageLimitsSummary() {
+        val settings = AppPreferences.getUsageLimitSettings(this)
+        val anyLimit = settings.listening.dailyMinutes > 0 ||
+            settings.listening.sessionMinutes > 0 ||
+            settings.video.dailyMinutes > 0 ||
+            settings.video.sessionMinutes > 0 ||
+            settings.languageRotationEnabled
+        binding.rowUsageLimits.rowSummary.setText(
+            if (anyLimit) R.string.settings_usage_limits_summary
+            else R.string.settings_usage_limits_summary_unlimited
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) {
+            updateVideoPlaybackSummary()
+            updateUsageLimitsSummary()
         }
     }
 

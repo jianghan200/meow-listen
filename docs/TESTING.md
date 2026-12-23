@@ -77,6 +77,8 @@
   - `BaiduOAuthCallbackActivityTest`（Robolectric）：深链仅转发 status/reason 并打开云盘页；
   - `KoinModuleTest` 与原有仓库/播放器测试继续保留。
 - Player：Mockito 5（兼容 JDK 17/21）下的原有 `ExoPlayerManagerTest`。
+- 使用时间限制：`UsageLimitEngineTest`（纯 JVM：视频开关、每日上限与跨天重置、单次上限/休息/不限、中英文轮换、清除记录）；
+  `UsageLimitSettingsTest`（Robolectric：设置读写、设置页视频开关持久化、使用限制页展示、关闭视频后拦截视频库与学习页）。
 
 ### 仍需真机/真实环境的验证
 

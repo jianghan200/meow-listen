@@ -101,4 +101,9 @@
     <color name="video_quiz_correct_bg">#1F3A2C</color>
     <color name="video_quiz_wrong_bg">#4A2620</color>
     <color name="video_word_placeholder">#453139</color>
+    <!-- ==================== TV ==================== -->
+    <color name="tv_focus_ring">#FFF5E6</color>
+    <color name="tv_button_focus">#FFD166</color>
+    <color name="tv_now_playing_background">#312C35</color>
+
 </resources>

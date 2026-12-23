@@ -19,6 +19,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import android.widget.Toast
+import com.android.player.exo.PlaybackEnvironment
 import com.android.player.exo.findPlaybackUserMessage
 
 open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback {
@@ -78,9 +79,9 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
      * Defines callbacks for service binding, passed to bindService()
      */
     private val mConnection = object : ServiceConnection {
-        override fun onServiceConnected(className: ComponentName, service: IBinder) {
-            // We've bound to SongPlayerService, cast the IBinder and get SongPlayerService instance
-            val binder = service as SongPlayerService.LocalBinder
+        override fun onServiceConnected(className: ComponentName?, service: IBinder?) {
+            // 绑定回调可能拿到空 binder（例如服务刚被系统回收）：安全忽略，等待下次绑定。
+            val binder = service as? SongPlayerService.LocalBinder ?: return
             mService = binder.service
             mBound = true
             mService?.subscribeToSongPlayerUpdates()
@@ -95,7 +96,7 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
             }
         }
 
-        override fun onServiceDisconnected(classname: ComponentName) {
+        override fun onServiceDisconnected(classname: ComponentName?) {
             mBound = false
             mService?.removeListener()
             mService = null
@@ -132,6 +133,11 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     fun play(mediaItems: ArrayList<MediaItem>, song: MediaItem?) {
+        val gateMessage = PlaybackEnvironment.usageGate?.checkListeningStart(song)
+        if (gateMessage != null) {
+            Toast.makeText(applicationContext, gateMessage, Toast.LENGTH_LONG).show()
+            return
+        }
         msg = ACTION_PLAY_SONG_IN_LIST
         mMediaItem = song
         mMediaItems = mediaItems
@@ -240,6 +246,11 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
 
     override fun updateUiForPlayingMediaItem(mediaItem: MediaItem?) {
         songPlayerViewModel.updateMediaItem(mediaItem)
+    }
+
+    override fun onUsageLimitReached(message: String) {
+        if (isFinishing || isDestroyed) return
+        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
     }
 
     override fun onPlaybackError(mediaItem: MediaItem?, errorCode: Int, userMessage: String?) {

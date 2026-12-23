@@ -37,6 +37,8 @@ import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.utils.MusicScanner
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
+import com.android.musicplayer.presentation.tv.TvHomeActivity
 import com.android.musicplayer.utils.displayArtist
 import android.text.InputType
 import android.widget.EditText
@@ -83,6 +85,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingCloudSection: CloudSection? = null
     private var cloudAccountState: CloudAccountState? = null
+    private var redirectedToTv = false
     
     companion object {
         const val EXTRA_OPEN_CLOUD = "extra_open_cloud"
@@ -97,6 +100,12 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
         // Apply theme before setting content view
         ThemeManager.applySavedTheme(this)
         super.onCreate(savedInstanceState)
+        if (TvMode.isTelevision(this)) {
+            redirectedToTv = true
+            startActivity(Intent(this, TvHomeActivity::class.java))
+            finish()
+            return
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -325,6 +334,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun onStart() {
         super.onStart()
+        if (redirectedToTv) return
         // Data is already loaded in onCreate, but refresh if needed
         // viewModel.loadData() // Commented out - data loaded in onCreate
         
@@ -344,6 +354,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun onResume() {
         super.onResume()
+        if (redirectedToTv) return
         viewModel.loadFolders()
         // 定时关闭可能在别处被设置过，回到前台时重新对表
         com.android.musicplayer.playback.SleepTimerController.sync(this)
@@ -352,6 +363,7 @@ class MainActivity : BaseSongPlayerActivity(), OnPlaylistAdapterListener {
 
     override fun onStop() {
         super.onStop()
+        if (redirectedToTv) return
         try {
             unregisterReceiver(refreshReceiver)
         } catch (e: Exception) {

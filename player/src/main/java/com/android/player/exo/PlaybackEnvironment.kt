@@ -1,6 +1,7 @@
 package com.android.player.exo
 
 import android.content.Context
+import androidx.media3.common.MediaItem
 import androidx.media3.datasource.DataSource
 import java.io.IOException
 
@@ -20,6 +21,22 @@ object PlaybackEnvironment {
     /** Optional video-learning provider; includes the edge playback cache. */
     @Volatile
     var videoDataSourceProvider: PlaybackDataSourceProvider? = null
+
+    /**
+     * App 层注入的播放限制检查（家长设置的使用时间限制）。
+     * 返回非空字符串表示必须拦截播放，并作为用户提示展示。
+     */
+    @Volatile
+    var usageGate: PlaybackUsageGate? = null
+}
+
+/** 播放内核与 App 使用时间策略之间的最小扩展点，避免 player 模块依赖 App 设置。 */
+interface PlaybackUsageGate {
+    /** 每次播放进度更新时调用，deltaMillis 为本次新增的有效播放时长。 */
+    fun onListeningProgress(deltaMillis: Long, mediaItem: MediaItem?): String?
+
+    /** 开始/恢复播放前检查当前是否允许播放。 */
+    fun checkListeningStart(mediaItem: MediaItem?): String? = null
 }
 
 /**

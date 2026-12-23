@@ -385,3 +385,15 @@ player/DataSource 适配        CloudPlaybackDataSourceFactory → PlaybackEnvir
   视频文件不复制，也不上传学习后端；网盘视频 AI 字幕尚未支持。
 - 后端契约：[`LEARNING_BACKEND_API.md`](LEARNING_BACKEND_API.md)；实现与验证状态：
   [`VIDEO_LEARNING.md`](VIDEO_LEARNING.md)。
+
+## 使用时间限制
+
+- 策略与状态：`usage/UsageLimit.kt`（纯 Kotlin `UsageLimitEngine`，可注入时钟、日期和状态存储），
+  `usage/UsageLimitController.kt` 连接 `AppPreferences`、文件夹中英文分类与播放/视频页面；
+  `AppPreferences` 保存设置、当日累计、单次计时、休息截止与轮换阶段，不修改 Room 表结构。
+- 熏听：`PlaybackEnvironment.usageGate` 由 `MainApplication` 注入，`SongPlayerService` 在开始/恢复播放和
+  进度回调中检查限额与中英文阶段；超限暂停并通过 `OnPlayerServiceCallback.onUsageLimitReached` 提示。
+- 视频：`VideoLessonActivity` 播放中按秒累计，进入页和播放前检查「支持视频播放」开关与时长限制；
+  `VideoLibraryActivity`、首页视频卡片与 TV 看动画入口在关闭时拦截/隐藏。
+- 设置：`SettingsActivity` 的「家长守护」区域提供视频播放开关与「使用时间限制」入口，
+  `UsageLimitActivity` 配置熏听/视频每日时长、单次时长、休息时长与中英文轮换，受家长锁保护。

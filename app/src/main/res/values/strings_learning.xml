@@ -133,6 +133,7 @@
     <string name="video_lesson_phrase_label">重点句型</string>
     <string name="video_lesson_keywords_label">今天的词</string>
     <string name="video_lesson_quiz">答题闯关（选做）</string>
+    <string name="video_lesson_quiz_short">答题闯关</string>
     <string name="video_lesson_episode_quiz">结课挑战</string>
     <string name="video_lesson_follow">跟读练习</string>
     <string name="video_lesson_replay">再听一遍</string>

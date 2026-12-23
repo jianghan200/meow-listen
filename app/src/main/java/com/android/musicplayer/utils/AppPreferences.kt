@@ -1,6 +1,12 @@
 package com.android.musicplayer.utils
 
 import android.content.Context
+import com.android.musicplayer.usage.ActivityLimit
+import com.android.musicplayer.usage.ActivityUsageState
+import com.android.musicplayer.usage.ListeningLanguage
+import com.android.musicplayer.usage.RotationState
+import com.android.musicplayer.usage.UsageActivity
+import com.android.musicplayer.usage.UsageLimitSettings
 import java.security.MessageDigest
 
 /**
@@ -21,6 +27,17 @@ object AppPreferences {
     private const val KEY_CLOUD_AUTO_ADD_LIBRARY = "cloud_download_auto_add_library"
     private const val KEY_CLOUD_VIDEO_JUMP_NO_REMIND = "cloud_video_jump_no_remind"
     private const val KEY_VIDEO_QUALITY_PREFERENCE = "video_quality_preference"
+
+    // 使用时间限制（家长设置）
+    private const val KEY_VIDEO_PLAYBACK_ENABLED = "usage_video_playback_enabled"
+    private const val KEY_LISTENING_DAILY_MINUTES = "usage_listening_daily_minutes"
+    private const val KEY_LISTENING_SESSION_MINUTES = "usage_listening_session_minutes"
+    private const val KEY_LISTENING_REST_MINUTES = "usage_listening_rest_minutes"
+    private const val KEY_VIDEO_DAILY_MINUTES = "usage_video_daily_minutes"
+    private const val KEY_VIDEO_SESSION_MINUTES = "usage_video_session_minutes"
+    private const val KEY_VIDEO_REST_MINUTES = "usage_video_rest_minutes"
+    private const val KEY_ROTATION_ENGLISH_MINUTES = "usage_rotation_english_minutes"
+    private const val KEY_ROTATION_CHINESE_MINUTES = "usage_rotation_chinese_minutes"
 
     private const val MAX_LOCK_FAILURES = 5
 
@@ -154,5 +171,131 @@ object AppPreferences {
 
     fun setVideoQualityPreference(context: Context, value: String) {
         prefs(context).edit().putString(KEY_VIDEO_QUALITY_PREFERENCE, value).apply()
+    }
+
+    // ---------- 使用时间限制（仅家长设置页可修改） ----------
+
+    fun isVideoPlaybackAllowed(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_VIDEO_PLAYBACK_ENABLED, true)
+
+    fun setVideoPlaybackAllowed(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VIDEO_PLAYBACK_ENABLED, enabled).apply()
+    }
+
+    fun getUsageLimitSettings(context: Context): UsageLimitSettings {
+        val p = prefs(context)
+        return UsageLimitSettings(
+            videoPlaybackEnabled = p.getBoolean(KEY_VIDEO_PLAYBACK_ENABLED, true),
+            listening = ActivityLimit(
+                dailyMinutes = p.getInt(KEY_LISTENING_DAILY_MINUTES, 0).coerceAtLeast(0),
+                sessionMinutes = p.getInt(KEY_LISTENING_SESSION_MINUTES, 0).coerceAtLeast(0),
+                restMinutes = p.getInt(
+                    KEY_LISTENING_REST_MINUTES,
+                    ActivityLimit.DEFAULT_REST_MINUTES
+                ).coerceAtLeast(0)
+            ),
+            video = ActivityLimit(
+                dailyMinutes = p.getInt(KEY_VIDEO_DAILY_MINUTES, 0).coerceAtLeast(0),
+                sessionMinutes = p.getInt(KEY_VIDEO_SESSION_MINUTES, 0).coerceAtLeast(0),
+                restMinutes = p.getInt(
+                    KEY_VIDEO_REST_MINUTES,
+                    ActivityLimit.DEFAULT_REST_MINUTES
+                ).coerceAtLeast(0)
+            ),
+            rotationEnglishMinutes = p.getInt(KEY_ROTATION_ENGLISH_MINUTES, 0).coerceAtLeast(0),
+            rotationChineseMinutes = p.getInt(KEY_ROTATION_CHINESE_MINUTES, 0).coerceAtLeast(0)
+        )
+    }
+
+    fun setActivityLimit(context: Context, activity: UsageActivity, limit: ActivityLimit) {
+        val editor = prefs(context).edit()
+        when (activity) {
+            UsageActivity.LISTENING -> {
+                editor.putInt(KEY_LISTENING_DAILY_MINUTES, limit.dailyMinutes.coerceAtLeast(0))
+                editor.putInt(KEY_LISTENING_SESSION_MINUTES, limit.sessionMinutes.coerceAtLeast(0))
+                editor.putInt(KEY_LISTENING_REST_MINUTES, limit.restMinutes.coerceAtLeast(0))
+            }
+            UsageActivity.VIDEO -> {
+                editor.putInt(KEY_VIDEO_DAILY_MINUTES, limit.dailyMinutes.coerceAtLeast(0))
+                editor.putInt(KEY_VIDEO_SESSION_MINUTES, limit.sessionMinutes.coerceAtLeast(0))
+                editor.putInt(KEY_VIDEO_REST_MINUTES, limit.restMinutes.coerceAtLeast(0))
+            }
+        }
+        editor.apply()
+    }
+
+    fun setLanguageRotation(context: Context, englishMinutes: Int, chineseMinutes: Int) {
+        prefs(context).edit()
+            .putInt(KEY_ROTATION_ENGLISH_MINUTES, englishMinutes.coerceAtLeast(0))
+            .putInt(KEY_ROTATION_CHINESE_MINUTES, chineseMinutes.coerceAtLeast(0))
+            .apply()
+    }
+
+    private fun activityUsagePrefix(activity: UsageActivity): String =
+        if (activity == UsageActivity.LISTENING) "usage_listening_" else "usage_video_"
+
+    fun getActivityUsageState(context: Context, activity: UsageActivity): ActivityUsageState {
+        val p = prefs(context)
+        val prefix = activityUsagePrefix(activity)
+        return ActivityUsageState(
+            dayKey = p.getString(prefix + "day_key", "") ?: "",
+            dailyUsedMs = p.getLong(prefix + "daily_used_ms", 0L),
+            sessionUsedMs = p.getLong(prefix + "session_used_ms", 0L),
+            lastActiveAtMs = p.getLong(prefix + "last_active_at_ms", 0L),
+            restUntilMs = p.getLong(prefix + "rest_until_ms", 0L)
+        )
+    }
+
+    fun saveActivityUsageState(
+        context: Context,
+        activity: UsageActivity,
+        state: ActivityUsageState
+    ) {
+        val prefix = activityUsagePrefix(activity)
+        prefs(context).edit()
+            .putString(prefix + "day_key", state.dayKey)
+            .putLong(prefix + "daily_used_ms", state.dailyUsedMs)
+            .putLong(prefix + "session_used_ms", state.sessionUsedMs)
+            .putLong(prefix + "last_active_at_ms", state.lastActiveAtMs)
+            .putLong(prefix + "rest_until_ms", state.restUntilMs)
+            .apply()
+    }
+
+    fun getRotationState(context: Context): RotationState {
+        val p = prefs(context)
+        val phase = runCatching {
+            ListeningLanguage.valueOf(p.getString("usage_rotation_phase", null).orEmpty())
+        }.getOrDefault(ListeningLanguage.ENGLISH)
+        return RotationState(
+            dayKey = p.getString("usage_rotation_day_key", "") ?: "",
+            phase = if (phase == ListeningLanguage.UNSPECIFIED) ListeningLanguage.ENGLISH else phase,
+            phaseUsedMs = p.getLong("usage_rotation_phase_used_ms", 0L)
+        )
+    }
+
+    fun saveRotationState(context: Context, state: RotationState) {
+        prefs(context).edit()
+            .putString("usage_rotation_day_key", state.dayKey)
+            .putString("usage_rotation_phase", state.phase.name)
+            .putLong("usage_rotation_phase_used_ms", state.phaseUsedMs)
+            .apply()
+    }
+
+    fun resetUsageState(context: Context) {
+        prefs(context).edit()
+            .remove("usage_listening_day_key")
+            .remove("usage_listening_daily_used_ms")
+            .remove("usage_listening_session_used_ms")
+            .remove("usage_listening_last_active_at_ms")
+            .remove("usage_listening_rest_until_ms")
+            .remove("usage_video_day_key")
+            .remove("usage_video_daily_used_ms")
+            .remove("usage_video_session_used_ms")
+            .remove("usage_video_last_active_at_ms")
+            .remove("usage_video_rest_until_ms")
+            .remove("usage_rotation_day_key")
+            .remove("usage_rotation_phase")
+            .remove("usage_rotation_phase_used_ms")
+            .apply()
     }
 }
