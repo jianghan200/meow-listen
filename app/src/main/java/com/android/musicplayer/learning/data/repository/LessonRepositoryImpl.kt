@@ -25,6 +25,7 @@ import com.android.musicplayer.learning.domain.StarRules
 import com.android.musicplayer.learning.domain.SubtitleSegmenter
 import com.android.musicplayer.learning.model.LearningReport
 import com.android.musicplayer.learning.model.LessonDetail
+import com.android.musicplayer.learning.model.LessonSource
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.LexiconEntry
@@ -104,13 +105,19 @@ class LessonRepositoryImpl(
             val keywords = parseKeywords(entity.keywordsJson)
             var quiz = parseQuiz(entity.quizJson)
             if (quiz.isEmpty() && keywords.isNotEmpty()) {
+                val preferred = when (entity.position % 3) {
+                    0 -> com.android.musicplayer.learning.model.QuizQuestionType.SENTENCE_BLANK
+                    1 -> com.android.musicplayer.learning.model.QuizQuestionType.WORD_MEANING
+                    else -> com.android.musicplayer.learning.model.QuizQuestionType.MEANING_TO_WORD
+                }
                 quiz = QuizGenerator.forSegment(
                     seedKey = "$lessonId:${entity.position}",
                     text = entity.text,
                     translation = entity.translation,
                     keywords = keywords,
                     lexicon = lexicon,
-                    maxQuestions = 2
+                    maxQuestions = 1,
+                    preferredType = preferred
                 )
                 if (quiz.isNotEmpty()) {
                     quizUpdates.add(entity.id to gson.toJson(quiz))
@@ -182,7 +189,21 @@ class LessonRepositoryImpl(
         val title = input.title.trim().take(120).ifBlank { "未命名动画" }
         val hasCues = input.cues.isNotEmpty()
         val previous = lessonDao.getAll()
-        val canUnlock = previous.all { lessonProgressDao.get(it.id)?.completed == true }
+        val seriesKey = seriesKeyOf(input.sourceType, input.videoUri, input.remotePath)
+        // 逐级解锁按“系列”生效：同一文件夹/网盘目录里的动画按导入顺序解锁；
+        // 不同的本地文件夹或网盘目录互不阻塞，避免孩子的其他系列被一集没看完的课程卡住。
+        val sameSeries = previous.filter {
+            seriesKeyOf(it.sourceType, it.videoUri, it.remotePath) == seriesKey
+        }
+        val completedIds = if (sameSeries.isEmpty()) {
+            emptySet()
+        } else {
+            lessonProgressDao.getForLessons(sameSeries.map { it.id })
+                .filter { it.completed }
+                .map { it.lessonId }
+                .toSet()
+        }
+        val canUnlock = sameSeries.all { it.id in completedIds }
         val segments = if (hasCues) buildSegments(id, input.cues, now) else emptyList()
         val subtitleSource = if (hasCues) input.subtitleSource else SubtitleSource.NONE
         val lesson = LessonEntity(
@@ -214,6 +235,118 @@ class LessonRepositoryImpl(
             lessonProgressDao.upsert(progress)
         }
         id
+    }
+
+    override suspend fun unlockLesson(lessonId: String) = withContext(Dispatchers.IO) {
+        val progress = lessonProgressDao.get(lessonId) ?: return@withContext
+        val segmentCount = segmentDao.getForLesson(lessonId).size
+        if (progress.unlocked && progress.unlockedSegmentCount == segmentCount) return@withContext
+        lessonProgressDao.upsert(
+            progress.copy(
+                unlocked = true,
+                unlockedSegmentCount = maxOf(progress.unlockedSegmentCount, segmentCount),
+                updatedAt = clock()
+            )
+        )
+    }
+
+    override suspend fun grantReward(
+        id: String,
+        type: String,
+        title: String,
+        detail: String?,
+        stars: Int,
+        lessonId: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (stars <= 0) return@withContext false
+        val inserted = rewardDao.insertAll(
+            listOf(
+                RewardEntity(
+                    id = id,
+                    type = type,
+                    title = title,
+                    detail = detail,
+                    stars = stars,
+                    lessonId = lessonId,
+                    createdAt = clock(),
+                    synced = false
+                )
+            )
+        )
+        inserted.any { it != -1L }
+    }
+
+    override suspend fun spendStars(amount: Int, title: String, detail: String?): Boolean =
+        withContext(Dispatchers.IO) {
+            if (amount <= 0) return@withContext false
+            var spent = false
+            db.withTransaction {
+                val balance = rewardDao.totalStars()
+                if (balance < amount) return@withTransaction
+                val inserted = rewardDao.insertAll(
+                    listOf(
+                        RewardEntity(
+                            id = "spend:${UUID.randomUUID()}",
+                            type = "SPEND",
+                            title = title,
+                            detail = detail,
+                            stars = -amount,
+                            createdAt = clock(),
+                            synced = true
+                        )
+                    )
+                )
+                spent = inserted.any { it != -1L }
+            }
+            spent
+        }
+
+    override suspend fun unlockLessonWithStars(lessonId: String, cost: Int): Boolean =
+        withContext(Dispatchers.IO) {
+            if (cost <= 0) return@withContext false
+            var unlocked = false
+            db.withTransaction {
+                val lesson = lessonDao.getById(lessonId) ?: return@withTransaction
+                val progress = lessonProgressDao.get(lessonId) ?: return@withTransaction
+                if (progress.unlocked) return@withTransaction
+                if (rewardDao.totalStars() < cost) return@withTransaction
+                val segmentCount = segmentDao.getForLesson(lessonId).size
+                val inserted = rewardDao.insertAll(
+                    listOf(
+                        RewardEntity(
+                            id = "unlock:$lessonId",
+                            type = "SPEND",
+                            title = "提前解锁《${lesson.title}》",
+                            detail = "用 $cost 颗小星星提前解锁了这一集",
+                            stars = -cost,
+                            lessonId = lessonId,
+                            createdAt = clock(),
+                            synced = true
+                        )
+                    )
+                )
+                if (inserted.none { it != -1L }) return@withTransaction
+                lessonProgressDao.upsert(
+                    progress.copy(
+                        unlocked = true,
+                        unlockedSegmentCount = maxOf(progress.unlockedSegmentCount, segmentCount),
+                        updatedAt = clock()
+                    )
+                )
+                unlocked = true
+            }
+            unlocked
+        }
+
+    private fun seriesKeyOf(sourceType: String, videoUri: String, remotePath: String?): String {
+        if (sourceType == LessonSource.BAIDU) {
+            val path = remotePath?.replace('\\', '/')?.trimEnd('/').orEmpty()
+            val parent = if (path.contains('/')) path.substringBeforeLast('/') else path
+            return "baidu:$parent"
+        }
+        val uri = videoUri.trimEnd('/')
+        val parent = uri.substringBeforeLast('/', "")
+        return "local:$parent"
     }
 
     override suspend fun replaceSubtitle(lessonId: String, cues: List<SubtitleCue>, source: String) =
@@ -317,7 +450,13 @@ class LessonRepositoryImpl(
                 maxKeywords = 8
             )
         }
-        QuizGenerator.forWords("episode:$lessonId", entries, lexicon, maxQuestions = 5)
+        QuizGenerator.forWords(
+            "episode:$lessonId",
+            entries,
+            lexicon,
+            maxQuestions = 5,
+            mixedTypes = true
+        )
     }
 
     override suspend fun completeSegment(
@@ -491,7 +630,7 @@ class LessonRepositoryImpl(
             totalActiveMillis = totalMillis,
             sessions = sessions.size,
             segmentsCompleted = segmentProgressDao.countCompletedAll(),
-            stars = rewardDao.totalStars(),
+            stars = rewardDao.earnedStars(),
             wordsAdded = activeWords.size,
             wordsMastered = wordDao.countMastered(),
             activeDays = dayKeys.size,
@@ -625,14 +764,6 @@ class LessonRepositoryImpl(
         val drafts = SubtitleSegmenter.group(cues)
         return drafts.mapIndexed { index, draft ->
             val keywords = KeywordExtractor.extract(draft.text, lexicon, known, maxKeywords = 4)
-            val questions = QuizGenerator.forSegment(
-                seedKey = "$lessonId:$index",
-                text = draft.text,
-                translation = draft.translation,
-                keywords = keywords,
-                lexicon = lexicon,
-                maxQuestions = 2
-            )
             SegmentEntity(
                 id = UUID.randomUUID().toString(),
                 lessonId = lessonId,
@@ -644,7 +775,9 @@ class LessonRepositoryImpl(
                 cuesJson = gson.toJson(draft.cues),
                 keywordsJson = gson.toJson(keywords.map { it.word }),
                 phrase = PhrasePatternExtractor.extract(draft.text),
-                quizJson = gson.toJson(questions),
+                // Quizzes are generated lazily on first lesson open so importing only
+                // stores the address/subtitle and returns immediately.
+                quizJson = null,
                 createdAt = now,
                 updatedAt = now
             )

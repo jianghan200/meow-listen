@@ -31,6 +31,20 @@ interface LessonRepository {
     suspend fun getLessonDetail(lessonId: String): LessonDetail?
     suspend fun getLessonSummary(lessonId: String): LessonSummary?
     suspend fun importLesson(input: LessonImportInput): String
+    suspend fun unlockLesson(lessonId: String)
+    /** Idempotently grants a local reward (used by time-based star rules and achievements). */
+    suspend fun grantReward(
+        id: String,
+        type: String,
+        title: String,
+        detail: String?,
+        stars: Int,
+        lessonId: String? = null
+    ): Boolean
+    /** Spends stars for a redemption. Returns false when the balance is not enough. */
+    suspend fun spendStars(amount: Int, title: String, detail: String?): Boolean
+    /** Unlocks one lesson in exchange for stars. Returns false when locked/insufficient. */
+    suspend fun unlockLessonWithStars(lessonId: String, cost: Int): Boolean
     suspend fun updateThumbnail(lessonId: String, thumbnailPath: String?)
     suspend fun replaceSubtitle(lessonId: String, cues: List<SubtitleCue>, source: String)
     suspend fun renameLesson(lessonId: String, title: String)

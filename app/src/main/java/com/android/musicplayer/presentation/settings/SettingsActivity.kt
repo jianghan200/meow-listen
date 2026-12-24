@@ -25,11 +25,14 @@ import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.presentation.parent.ParentGate
 import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,11 +82,14 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        unlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED) ?: false
+        unlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED)
+            ?: ParentGate.isSessionUnlocked()
 
         setupStatusBar()
         setSupportActionBar(binding.toolbar)
@@ -95,11 +101,56 @@ class SettingsActivity : AppCompatActivity() {
         binding.lockIllustration.clipToOutline = true
         binding.lockedUnlockButton.setOnClickListener { showLockGate { finish() } }
         applyLockedState()
+        if (isTv) setupTvFocus()
 
         if (AppPreferences.isParentalLockEnabled(this) && !unlocked) {
             showLockGate { finish() }
         } else {
             refreshLibraryState()
+        }
+    }
+
+    private fun setupTvFocus() {
+        val rows = listOf(
+            binding.rowFolders.root,
+            binding.rowSync.root,
+            binding.rowSleep.root,
+            binding.rowListening.root,
+            binding.rowParentalLock.root,
+            binding.rowNoisyPause.root,
+            binding.rowResumePosition.root,
+            binding.rowVideoPlayback.root,
+            binding.rowUsageLimits.root,
+            binding.rowPrune.root,
+            binding.rowAbout.root
+        )
+        rows.forEach { TvFocusStyler.install(it, 1.01f) }
+        listOf(
+            binding.rowParentalLock.rowSwitch,
+            binding.rowNoisyPause.rowSwitch,
+            binding.rowResumePosition.rowSwitch,
+            binding.rowVideoPlayback.rowSwitch
+        ).forEach {
+            it.isFocusable = false
+            it.isFocusableInTouchMode = false
+        }
+        listOf(
+            binding.statusGrant,
+            binding.themeOptionLight,
+            binding.themeOptionDark,
+            binding.themeOptionSystem,
+            binding.lockedUnlockButton
+        ).forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+        binding.root.post {
+            if (!::binding.isInitialized || isFinishing) return@post
+            val target = if (binding.settingsLockedState.isShown) {
+                binding.lockedUnlockButton
+            } else {
+                binding.rowFolders.root
+            }
+            if (target.isShown && !target.hasFocus()) {
+                if (!target.requestFocus()) target.requestFocusFromTouch()
+            }
         }
     }
 
@@ -668,10 +719,16 @@ class SettingsActivity : AppCompatActivity() {
             .setOnCancelListener { onCancel() }
             .create()
         dialog.show()
+        if (TvMode.isTelevision(this)) {
+            dialog.window?.decorView?.post {
+                if (input.isShown) input.requestFocus()
+            }
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val pin = input.text.toString()
             if (AppPreferences.verifyPin(this, pin)) {
                 unlocked = true
+                ParentGate.markUnlocked()
                 dialog.dismiss()
                 applyLockedState()
                 refreshLibraryState()

@@ -38,11 +38,22 @@ class VideoMetadataReader(private val context: Context) {
         val displayName = queryDisplayName(uri)
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "未命名动画"
-        val mime = resolver.getType(uri)
+        val mime = if (uri.scheme == "file") {
+            android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(
+                    displayName.substringAfterLast('.', "").lowercase()
+                )
+        } else {
+            runCatching { resolver.getType(uri) }.getOrNull()
+        }
         val retriever = MediaMetadataRetriever()
         val duration: Long
         try {
-            retriever.setDataSource(context, uri)
+            if (uri.scheme == "file") {
+                retriever.setDataSource(uri.path)
+            } else {
+                retriever.setDataSource(context, uri)
+            }
             duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull()
                 ?.coerceAtLeast(0L) ?: 0L
@@ -62,6 +73,32 @@ class VideoMetadataReader(private val context: Context) {
             mimeType = mime,
             durationMs = duration,
             thumbnailPath = thumbnailPath
+        )
+    }
+
+    /**
+     * Fast path for adding a local video: only reads the lightweight display name and MIME
+     * type. Duration/thumbnail extraction is best-effort later and never blocks selection.
+     */
+    fun readQuick(uri: Uri): PickedVideo {
+        val resolver = context.contentResolver
+        val displayName = queryDisplayName(uri)
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+            ?: "未命名动画"
+        val mime = if (uri.scheme == "file") {
+            android.webkit.MimeTypeMap.getSingleton()
+                .getMimeTypeFromExtension(
+                    displayName.substringAfterLast('.', "").lowercase()
+                )
+        } else {
+            runCatching { resolver.getType(uri) }.getOrNull()
+        }
+        return PickedVideo(
+            uri = uri,
+            displayName = displayName,
+            mimeType = mime,
+            durationMs = 0L,
+            thumbnailPath = null
         )
     }
 
@@ -109,6 +146,9 @@ class VideoMetadataReader(private val context: Context) {
         }
 
         fun persistPermission(context: Context, uri: Uri): Boolean {
+            // 电视端内置文件选择器返回的是本机/外接存储的 file:// 路径，
+            // 访问能力来自运行时存储权限，不需要 SAF 持久化授权。
+            if (uri.scheme == "file") return true
             return try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,

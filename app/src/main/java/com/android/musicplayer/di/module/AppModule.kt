@@ -24,6 +24,7 @@ import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
 import com.android.musicplayer.presentation.album.AlbumViewModel
 import com.android.musicplayer.presentation.artist.ArtistViewModel
 import com.android.musicplayer.presentation.cloud.CloudViewModel
+import com.android.musicplayer.presentation.tv.TvCloudBindViewModel
 import com.android.musicplayer.presentation.genre.GenreViewModel
 import com.android.musicplayer.presentation.main.MainViewModel
 import com.android.musicplayer.presentation.playlist.PlaylistViewModel
@@ -74,6 +75,9 @@ val AppModule = module {
             downloadStorage = get(),
             folderProfileRepository = get()
         )
+    }
+    viewModel {
+        TvCloudBindViewModel(accountManager = get())
     }
     single { createGetSongsUseCase(get()) }
     single { createDeleteSongUseCase(get()) }

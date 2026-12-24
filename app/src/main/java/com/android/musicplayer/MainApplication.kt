@@ -2,7 +2,13 @@ package com.android.musicplayer
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
 import androidx.multidex.MultiDex
+import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.di.module.AppModule
 import com.android.musicplayer.di.module.DatabaseModule
 import com.android.musicplayer.di.module.LearningModule
@@ -54,6 +60,8 @@ class MainApplication : Application() {
         }
 
         UsageLimitController.initialize(this)
+        val syncManager = koinApplication.koin.get<LearningSyncManager>()
+        installNetworkSyncObserver(syncManager)
         val folderProfileRepository = koinApplication.koin.get<FolderProfileRepository>()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
@@ -79,6 +87,47 @@ class MainApplication : Application() {
                     usageFolderPath(mediaItem)
                 ) ?: return null
                 return UsageLimitController.messageFor(this@MainApplication, block)
+            }
+        }
+    }
+
+    /**
+     * 离线时把同步标记为等待；网络恢复后自动补一次同步。只做能力检测，不采集任何网络信息。
+     */
+    private fun installNetworkSyncObserver(syncManager: LearningSyncManager) {
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            fun isOnline(): Boolean {
+                val network = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }
+            syncManager.setOnline(isOnline())
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    syncManager.setOnline(isOnline())
+                }
+
+                override fun onLost(network: Network) {
+                    syncManager.setOnline(isOnline())
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    syncManager.setOnline(isOnline())
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                cm.registerDefaultNetworkCallback(callback)
+            } else {
+                cm.registerNetworkCallback(
+                    NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .build(),
+                    callback
+                )
             }
         }
     }

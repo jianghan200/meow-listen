@@ -65,7 +65,13 @@ class WordReviewViewModel(
                     )
                 }
                 val seed = "review:" + due.joinToString("|") { "${it.word}:${it.dueAt}" }
-                val questions = QuizGenerator.forWords(seed, entries, lexicon, entries.size)
+                val questions = QuizGenerator.forWords(
+                    seed,
+                    entries,
+                    lexicon,
+                    entries.size,
+                    mixedTypes = true
+                )
                 val emojis = due.associate { it.word to it.emoji }
                 _state.value = if (questions.isEmpty()) {
                     WordReviewUiState(loading = false, empty = true, emojis = emojis)

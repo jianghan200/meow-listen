@@ -59,4 +59,22 @@ class CloudVideoMetadataReader(
             remotePath = file.path
         )
     }
+
+    companion object {
+        /**
+         * Builds the lesson video reference without resolving a dlink or touching the network.
+         * Adding a Netdisk animation should only store its address; playback resolves a fresh
+         * stream URL later through CloudPlaybackDataSourceFactory.
+         */
+        fun fromFile(file: CloudFile): PickedVideo = PickedVideo(
+            uri = Song.cloudUri(file.fsId, file.path),
+            displayName = file.fileName,
+            mimeType = CloudLearningFiles.videoMimeType(file.fileName),
+            durationMs = 0L,
+            thumbnailPath = null,
+            sourceType = LessonSource.BAIDU,
+            remoteFsId = file.fsId,
+            remotePath = file.path
+        )
+    }
 }

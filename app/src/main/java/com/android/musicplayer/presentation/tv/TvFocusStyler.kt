@@ -13,7 +13,11 @@ object TvFocusStyler {
     const val CARD_FOCUS_SCALE = 1.04f
     const val BUTTON_FOCUS_SCALE = 1.06f
 
-    fun install(view: View, focusedScale: Float = CARD_FOCUS_SCALE) {
+    fun install(
+        view: View,
+        focusedScale: Float = CARD_FOCUS_SCALE,
+        onFocusChanged: ((Boolean) -> Unit)? = null
+    ) {
         view.isFocusable = true
         view.isFocusableInTouchMode = false
         if (view.foreground == null) {
@@ -30,6 +34,7 @@ object TvFocusStyler {
                 .translationZ(if (hasFocus) 12f else 0f)
                 .setDuration(130L)
                 .start()
+            onFocusChanged?.invoke(hasFocus)
         }
     }
 }

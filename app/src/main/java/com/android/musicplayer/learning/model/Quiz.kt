@@ -2,6 +2,7 @@ package com.android.musicplayer.learning.model
 
 enum class QuizQuestionType {
     WORD_MEANING,
+    MEANING_TO_WORD,
     SENTENCE_BLANK
 }
 

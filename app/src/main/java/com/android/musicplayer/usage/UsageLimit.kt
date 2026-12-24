@@ -64,7 +64,8 @@ enum class UsageBlockReason {
     SESSION_LIMIT,
     RESTING,
     LANGUAGE_SWITCH,
-    LANGUAGE_MISMATCH
+    LANGUAGE_MISMATCH,
+    EXCHANGE_REQUIRED
 }
 
 data class UsageBlock(

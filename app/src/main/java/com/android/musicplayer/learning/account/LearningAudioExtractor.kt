@@ -30,7 +30,11 @@ object LearningAudioExtractor {
         var muxerStarted = false
         try {
             try {
-                extractor.setDataSource(context, source, null)
+                if (source.scheme == "file") {
+                    extractor.setDataSource(source.path ?: throw LearningAudioException("source_unreadable"))
+                } else {
+                    extractor.setDataSource(context, source, null)
+                }
             } catch (e: Exception) {
                 throw LearningAudioException("source_unreadable")
             }

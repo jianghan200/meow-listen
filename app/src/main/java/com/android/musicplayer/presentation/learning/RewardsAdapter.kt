@@ -36,8 +36,12 @@ class RewardsAdapter : ListAdapter<RewardItem, RewardsAdapter.RewardViewHolder>(
             rewardTitle.text = item.title
             rewardDetail.isVisible = !item.detail.isNullOrBlank()
             rewardDetail.text = item.detail
-            rewardAmount.isVisible = !isBadge && item.stars > 0
-            rewardAmount.text = context.getString(R.string.rewards_more_stars, item.stars)
+            rewardAmount.isVisible = !isBadge && item.stars != 0
+            rewardAmount.text = if (item.stars < 0) {
+                context.getString(R.string.rewards_spend_stars, -item.stars)
+            } else {
+                context.getString(R.string.rewards_more_stars, item.stars)
+            }
         }
     }
 

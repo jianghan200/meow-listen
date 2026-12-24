@@ -184,10 +184,23 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/tv_growth_rewards"
+            android:id="@+id/tv_growth_hub"
             style="@style/TvPrimaryAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:foreground="@drawable/tv_focus_foreground"
+            android:text="@string/tv_growth_hub"
+            app:icon="@drawable/ic_play_circle"
+            app:iconGravity="textStart"
+            app:iconPadding="6dp"
+            app:iconSize="20dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tv_growth_rewards"
+            style="@style/TvSecondaryAction"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
             android:foreground="@drawable/tv_focus_foreground"
             android:text="@string/tv_growth_rewards"
             app:icon="@drawable/ic_star"

@@ -1,6 +1,7 @@
 package com.android.musicplayer.presentation.main
 
 import com.android.musicplayer.presentation.bindStoryCover
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -47,6 +48,9 @@ class GrowthFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding?.growthScene?.clipToOutline = true
+        binding?.growthLearningHubButton?.setOnClickListener {
+            startActivity(Intent(requireContext(), com.android.musicplayer.presentation.learning.LearningHubActivity::class.java))
+        }
         binding?.growthFolderStatsEmpty?.apply {
             emptyStateTitle.setText(R.string.empty_growth_title)
             emptyStateDesc.setText(R.string.empty_growth_desc)

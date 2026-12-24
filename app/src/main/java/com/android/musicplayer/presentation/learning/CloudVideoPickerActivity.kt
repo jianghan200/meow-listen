@@ -18,7 +18,10 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.CloudFile
 import com.android.musicplayer.databinding.ActivityCloudVideoPickerBinding
 import com.android.musicplayer.presentation.main.MainActivity
+import com.android.musicplayer.presentation.tv.TvCloudBindActivity
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.android.musicplayer.utils.message
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Job
@@ -37,9 +40,14 @@ class CloudVideoPickerActivity : AppCompatActivity() {
     private val viewModel: CloudVideoPickerViewModel by viewModel()
     private lateinit var adapter: CloudPickerAdapter
     private var pickJob: Job? = null
+    private val isTv: Boolean get() = TvMode.isTelevision(this)
+    private var lastTvListKey: Any? = null
+    private var tvFocusPending = false
+    private var tvFocusAttempts = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityCloudVideoPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -69,6 +77,7 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         binding.cloudPickerUp.setOnClickListener {
             if (!viewModel.goUp()) finish()
         }
+        if (isTv) setupTvControls()
 
         adapter = CloudPickerAdapter(object : CloudPickerAdapter.Listener {
             override fun onFolderClick(row: CloudPickerRow.Folder) {
@@ -77,7 +86,9 @@ class CloudVideoPickerActivity : AppCompatActivity() {
 
             override fun onFileClick(row: CloudPickerRow.File) {
                 if (viewModel.state.value.mode == CloudPickMode.VIDEO) {
-                    pickVideoAndMatchSubtitle(row.file)
+                    // Return immediately with the selected address; only reuse a subtitle
+                    // that is already visible on the panel, without extra network requests.
+                    returnFile(row.file, viewModel.findLoadedMatchingSubtitle(row.file))
                 } else {
                     returnFile(row.file)
                 }
@@ -112,10 +123,46 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onDestroy() {
+        tvFocusPending = false
+        pickJob = null
+        super.onDestroy()
+    }
+
+    private fun setupTvControls() {
+        findViewById<android.view.View?>(R.id.cloud_picker_tv_back)?.let { back ->
+            back.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            TvFocusStyler.install(back, 1.08f)
+        }
+        TvFocusStyler.install(binding.cloudPickerUp, 1.08f)
+        TvFocusStyler.install(
+            binding.cloudPickerConnect,
+            TvFocusStyler.BUTTON_FOCUS_SCALE
+        )
+        TvFocusStyler.install(
+            binding.cloudPickerEmpty.emptyStateAction,
+            TvFocusStyler.BUTTON_FOCUS_SCALE
+        )
+    }
+
     private fun render(state: CloudPickerUiState) {
         binding.cloudPickerConnectedGroup.isVisible = state.connected
         binding.cloudPickerDisconnectedGroup.isVisible = !state.connected
-        if (!state.connected) return
+        if (!state.connected) {
+            lastTvListKey = null
+            tvFocusPending = false
+            if (isTv) {
+                binding.cloudPickerConnect.post {
+                    if (!isFinishing && !isDestroyed &&
+                        binding.cloudPickerConnect.isShown &&
+                        !binding.cloudPickerConnect.hasFocus()
+                    ) {
+                        binding.cloudPickerConnect.requestFocus()
+                    }
+                }
+            }
+            return
+        }
 
         binding.cloudPickerUp.isVisible = state.canGoUp
         binding.cloudPickerUp.isEnabled = state.canGoUp
@@ -131,6 +178,18 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         val showEmpty = !state.loading && state.items.isEmpty()
         binding.cloudPickerLoading.isVisible = showLoading
         binding.cloudPickerList.isVisible = showList
+        if (isTv) {
+            if (showLoading || state.items.isEmpty()) {
+                lastTvListKey = null
+            } else if (showList) {
+                val listKey = (state.path ?: "") to state.items.map { it.key }
+                if (listKey != lastTvListKey) {
+                    lastTvListKey = listKey
+                    binding.cloudPickerList.scrollToPosition(0)
+                    requestTvListFocus()
+                }
+            }
+        }
         val empty = binding.cloudPickerEmpty
         empty.root.isVisible = showEmpty
         if (showEmpty) {
@@ -160,19 +219,46 @@ class CloudVideoPickerActivity : AppCompatActivity() {
                 )
                 empty.emptyStateAction.setOnClickListener(null)
             }
+            if (isTv) focusTvEmptyAction()
         }
     }
 
-    private fun pickVideoAndMatchSubtitle(file: CloudFile) {
-        if (pickJob?.isActive == true) return
-        Snackbar.make(
-            binding.root,
-            R.string.cloud_picker_matching_subtitle,
-            Snackbar.LENGTH_SHORT
-        ).show()
-        pickJob = lifecycleScope.launch {
-            val subtitle = runCatching { viewModel.findMatchingSubtitle(file) }.getOrNull()
-            returnFile(file, subtitle)
+    private fun requestTvListFocus() {
+        tvFocusPending = true
+        tvFocusAttempts = 0
+        binding.cloudPickerList.post { focusTvFirstRow() }
+    }
+
+    private fun focusTvFirstRow() {
+        if (!isTv || !tvFocusPending || isFinishing || isDestroyed) return
+        val layoutManager = binding.cloudPickerList.layoutManager as? LinearLayoutManager ?: return
+        val first = layoutManager.findViewByPosition(0)
+        if (first != null && first.isFocusable && first.isShown) {
+            first.requestFocus()
+            if (first.hasFocus()) {
+                tvFocusPending = false
+                return
+            }
+        }
+        if (++tvFocusAttempts < 20) {
+            binding.cloudPickerList.postDelayed({ focusTvFirstRow() }, 100L)
+        } else {
+            tvFocusPending = false
+        }
+    }
+
+    private fun focusTvEmptyAction() {
+        tvFocusPending = false
+        val empty = binding.cloudPickerEmpty
+        val target = when {
+            empty.emptyStateAction.isVisible -> empty.emptyStateAction
+            binding.cloudPickerUp.isVisible -> binding.cloudPickerUp
+            else -> findViewById<android.view.View?>(R.id.cloud_picker_tv_back)
+        } ?: return
+        target.post {
+            if (!isFinishing && !isDestroyed && target.isShown && !target.hasFocus()) {
+                target.requestFocus()
+            }
         }
     }
 
@@ -195,6 +281,11 @@ class CloudVideoPickerActivity : AppCompatActivity() {
     }
 
     private fun openCloudTab() {
+        if (isTv) {
+            startActivity(Intent(this, TvCloudBindActivity::class.java))
+            finish()
+            return
+        }
         startActivity(
             Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

@@ -170,6 +170,9 @@ interface RewardDao {
     @Query("SELECT COALESCE(SUM(stars), 0) FROM learning_rewards")
     suspend fun totalStars(): Int
 
+    @Query("SELECT COALESCE(SUM(stars), 0) FROM learning_rewards WHERE stars > 0")
+    suspend fun earnedStars(): Int
+
     @Query("SELECT COALESCE(SUM(stars), 0) FROM learning_rewards")
     fun observeTotalStars(): Flow<Int>
 

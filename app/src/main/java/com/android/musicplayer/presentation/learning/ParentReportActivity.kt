@@ -21,7 +21,10 @@ import com.android.musicplayer.databinding.ActivityParentReportBinding
 import com.android.musicplayer.learning.model.LearningReport
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.RewardItem
+import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.TvScrollKeys
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -34,9 +37,19 @@ class ParentReportActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityParentReportBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (isTv) {
+            TvFocusStyler.install(
+                binding.reportEmpty.emptyStateAction,
+                TvFocusStyler.BUTTON_FOCUS_SCALE
+            )
+            TvScrollKeys.install(binding.reportScroll)
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())

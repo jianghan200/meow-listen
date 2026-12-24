@@ -9,7 +9,9 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ItemCloudFolderBinding
 import com.android.musicplayer.databinding.ItemCloudPickFileBinding
 import com.android.musicplayer.learning.domain.CloudLearningFiles
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.AudioFormats
+import com.android.musicplayer.utils.TvMode
 
 class CloudPickerAdapter(
     private val listener: Listener
@@ -44,6 +46,13 @@ class CloudPickerAdapter(
     inner class FolderViewHolder(
         private val binding: ItemCloudFolderBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            if (TvMode.isTelevision(binding.root.context)) {
+                TvFocusStyler.install(binding.root)
+            }
+        }
+
         fun bind(row: CloudPickerRow.Folder) {
             val context = binding.root.context
             binding.folderTitle.text = row.folder.name
@@ -52,6 +61,8 @@ class CloudPickerAdapter(
             } else {
                 context.getString(R.string.cloud_folder_label)
             }
+            binding.root.contentDescription =
+                "${binding.folderTitle.text}，${binding.folderSubtitle.text}"
             binding.root.setOnClickListener { listener.onFolderClick(row) }
         }
     }
@@ -59,6 +70,13 @@ class CloudPickerAdapter(
     inner class FileViewHolder(
         private val binding: ItemCloudPickFileBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            if (TvMode.isTelevision(binding.root.context)) {
+                TvFocusStyler.install(binding.root)
+            }
+        }
+
         fun bind(row: CloudPickerRow.File) {
             val context = binding.root.context
             val file = row.file
@@ -70,6 +88,8 @@ class CloudPickerAdapter(
                 format,
                 AudioFormats.formatBytes(file.sizeBytes)
             )
+            binding.root.contentDescription =
+                "${binding.cloudPickFileTitle.text}，${binding.cloudPickFileSubtitle.text}"
             binding.root.setOnClickListener { listener.onFileClick(row) }
         }
     }

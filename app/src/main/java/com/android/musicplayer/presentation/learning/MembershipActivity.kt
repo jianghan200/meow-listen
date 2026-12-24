@@ -15,7 +15,9 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityMembershipBinding
 import com.android.musicplayer.learning.account.AccountState
 import com.android.musicplayer.learning.account.isActiveAt
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -29,6 +31,8 @@ class MembershipActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityMembershipBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -44,6 +48,16 @@ class MembershipActivity : AppCompatActivity() {
             startActivity(Intent(this, AccountActivity::class.java))
         }
         binding.membershipRedeemButton.setOnClickListener { redeem() }
+        if (isTv) {
+            TvFocusStyler.install(
+                binding.membershipLoginButton,
+                TvFocusStyler.BUTTON_FOCUS_SCALE
+            )
+            TvFocusStyler.install(
+                binding.membershipRedeemButton,
+                TvFocusStyler.BUTTON_FOCUS_SCALE
+            )
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -135,6 +149,21 @@ class MembershipActivity : AppCompatActivity() {
         if (!configured) {
             binding.membershipLoginCard.isVisible = false
             binding.membershipRedeemCard.isVisible = false
+        }
+        if (TvMode.isTelevision(this)) {
+            binding.root.post {
+                if (isFinishing || isDestroyed) return@post
+                val current = currentFocus
+                if (current != null && current.isShown) return@post
+                val target: android.view.View = when {
+                    binding.membershipLoginCard.isShown -> binding.membershipLoginButton
+                    binding.membershipRedeemCard.isShown -> binding.membershipCode
+                    else -> return@post
+                }
+                if (target.isShown && !target.hasFocus()) {
+                    if (!target.requestFocus()) target.requestFocusFromTouch()
+                }
+            }
         }
     }
 

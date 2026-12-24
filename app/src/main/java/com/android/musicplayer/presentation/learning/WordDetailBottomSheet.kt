@@ -26,7 +26,10 @@ import com.android.musicplayer.learning.media.WordContextDraft
 import com.android.musicplayer.learning.model.LessonSource
 import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.WordContext
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.AppPreferences
+import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -151,6 +154,7 @@ class WordDetailBottomSheet : BottomSheetDialogFragment() {
         b.wordExampleGroup.setOnClickListener { toggleAudio() }
 
         bindContext()
+        setupTvFocus()
 
         viewLifecycleOwner.lifecycleScope.launch {
             val existing = runCatching { wordbookRepository.getWordbookItem(e.word) }.getOrNull()
@@ -167,6 +171,7 @@ class WordDetailBottomSheet : BottomSheetDialogFragment() {
                 bindContext()
             }
             bindButtons(e)
+            focusTvPrimaryAction()
         }
 
         if (!liveLesson) {
@@ -283,6 +288,39 @@ class WordDetailBottomSheet : BottomSheetDialogFragment() {
         b.wordContextActions.isVisible =
             b.wordContextAudio.isVisible || showJump
         b.wordContextHint.isVisible = liveLesson && !added
+    }
+
+    private fun setupTvFocus() {
+        val context = context ?: return
+        if (!TvMode.isTelevision(context)) return
+        val b = binding ?: return
+        listOf(
+            b.wordAiButton,
+            b.wordAddButton,
+            b.wordRemoveButton,
+            b.wordCloseButton,
+            b.wordContextAudio,
+            b.wordContextJump,
+            b.wordExampleGroup
+        ).forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+    }
+
+    private fun focusTvPrimaryAction() {
+        val context = context ?: return
+        if (!TvMode.isTelevision(context)) return
+        val b = binding ?: return
+        b.root.post {
+            val current = binding ?: return@post
+            val target = when {
+                current.wordAddButton.isShown && current.wordAddButton.isEnabled ->
+                    current.wordAddButton
+                current.wordCloseButton.isShown -> current.wordCloseButton
+                else -> return@post
+            }
+            if (!target.hasFocus()) {
+                if (!target.requestFocus()) target.requestFocusFromTouch()
+            }
+        }
     }
 
     private fun canPrepareAudio(): Boolean {

@@ -10,6 +10,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ItemWordbookBinding
 import com.android.musicplayer.learning.model.LessonSource
+import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.utils.TvMode
 
 class WordbookAdapter(
     private val onOpenWord: (WordbookEntry) -> Unit
@@ -31,6 +33,12 @@ class WordbookAdapter(
     inner class WordViewHolder(
         private val binding: ItemWordbookBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            if (TvMode.isTelevision(binding.root.context)) {
+                TvFocusStyler.install(binding.root, 1.02f)
+            }
+        }
 
         fun bind(entry: WordbookEntry) = with(binding) {
             val item = entry.item

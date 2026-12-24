@@ -1,12 +1,16 @@
 package com.android.musicplayer.presentation.learning
 
+import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -20,7 +24,9 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityVideoQuizBinding
 import com.android.musicplayer.learning.account.LearningSessionTracker
 import com.android.musicplayer.learning.model.QuizQuestionType
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -38,6 +44,9 @@ class VideoQuizActivity : AppCompatActivity() {
     private var mode: QuizMode = QuizMode.SEGMENT
     private var saveErrorShown = false
     private var lastScrollKey = ""
+    private val isTv: Boolean get() = TvMode.isTelevision(this)
+    private val tvOptionButtons = mutableListOf<MaterialButton>()
+    private var lastTvFocusKey: String? = null
 
     private val backCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
@@ -52,6 +61,7 @@ class VideoQuizActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv_Quiz)
         super.onCreate(savedInstanceState)
         binding = ActivityVideoQuizBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -85,6 +95,7 @@ class VideoQuizActivity : AppCompatActivity() {
         binding.quizNext.setOnClickListener { viewModel.nextQuestion() }
         binding.quizResultDone.setOnClickListener { finish() }
         binding.quizEmptyBack.setOnClickListener { finish() }
+        if (isTv) setupTvMode()
 
         viewModel.start(lessonId, segmentId, mode)
         lifecycleScope.launch {
@@ -104,6 +115,12 @@ class VideoQuizActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    private fun setupTvMode() {
+        TvFocusStyler.install(binding.quizNext, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        TvFocusStyler.install(binding.quizResultDone, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        TvFocusStyler.install(binding.quizEmptyBack, TvFocusStyler.BUTTON_FOCUS_SCALE)
+    }
+
     private fun render(state: VideoQuizUiState) {
         binding.quizLoadingGroup.isVisible = state.loading
         binding.quizContentGroup.isVisible = !state.loading && !state.empty && !state.finished && !state.loadError
@@ -119,9 +136,13 @@ class VideoQuizActivity : AppCompatActivity() {
         }
         if (state.finished) {
             renderResult(state)
+            applyTvFocus(state)
             return
         }
-        if (state.loading || state.empty || state.loadError) return
+        if (state.loading || state.empty || state.loadError) {
+            applyTvFocus(state)
+            return
+        }
 
         val question = state.question ?: return
         val total = state.total.coerceAtLeast(1)
@@ -132,7 +153,15 @@ class VideoQuizActivity : AppCompatActivity() {
             state.index + 1,
             state.total
         )
-        binding.quizQuestionType.setText(R.string.quiz_question_type)
+        binding.quizQuestionType.text = getString(
+            if (mode == QuizMode.EPISODE) R.string.quiz_kind_challenge
+            else R.string.quiz_kind_practice,
+            when (question.type) {
+                QuizQuestionType.WORD_MEANING -> getString(R.string.quiz_type_word_meaning)
+                QuizQuestionType.MEANING_TO_WORD -> getString(R.string.quiz_type_meaning_to_word)
+                QuizQuestionType.SENTENCE_BLANK -> getString(R.string.quiz_type_sentence_blank)
+            }
+        )
         binding.quizPrompt.text = question.prompt
 
         val example = question.exampleSentence?.takeIf { it.isNotBlank() }
@@ -155,12 +184,54 @@ class VideoQuizActivity : AppCompatActivity() {
         } else if (state.selectedIndex == null) {
             lastScrollKey = ""
         }
+        applyTvFocus(state)
+    }
+
+    private fun applyTvFocus(state: VideoQuizUiState) {
+        if (!isTv) return
+        val key = when {
+            state.finished -> "finished"
+            state.empty || state.loadError -> "empty"
+            state.loading -> "loading"
+            else -> "${state.index}:${state.selectedIndex}:${state.answeredCorrectly}:${state.saving}"
+        }
+        if (key == lastTvFocusKey) return
+        lastTvFocusKey = key
+        binding.root.post {
+            if (isFinishing || isDestroyed) return@post
+            when {
+                state.finished -> focusTv(binding.quizResultDone)
+                state.empty || state.loadError -> focusTv(binding.quizEmptyBack)
+                state.loading -> Unit
+                state.answeredCorrectly -> focusTv(binding.quizNext)
+                state.selectedIndex != null -> tvOptionButtons.getOrNull(state.selectedIndex)
+                    ?.let(::focusTv)
+                else -> tvOptionButtons.firstOrNull()?.let(::focusTv)
+            }
+        }
+    }
+
+    private fun focusTv(view: View) {
+        if (!view.isShown) {
+            binding.root.post { if (view.isShown) focusTv(view) }
+            return
+        }
+        if (!view.requestFocus()) view.requestFocusFromTouch()
+    }
+
+    private fun showTvDialogFocus(dialog: AlertDialog, positive: Boolean) {
+        if (!isTv) return
+        dialog.window?.decorView?.post {
+            val which = if (positive) DialogInterface.BUTTON_POSITIVE else DialogInterface.BUTTON_NEGATIVE
+            dialog.getButton(which)?.let(::focusTv)
+        }
     }
 
     private fun renderOptions(state: VideoQuizUiState) {
         val question = state.question ?: return
         val container = binding.quizOptions
         container.removeAllViews()
+        tvOptionButtons.clear()
         val answered = state.answeredCorrectly
         val selected = state.selectedIndex
         val neutralBg = ContextCompat.getColor(this, R.color.surface_card)
@@ -178,13 +249,48 @@ class VideoQuizActivity : AppCompatActivity() {
             R.string.quiz_answer_c,
             R.string.quiz_answer_d
         )
+        val density = resources.displayMetrics.density
+        var tvRow: LinearLayout? = null
 
         question.options.forEachIndexed { index, optionText ->
+            val parentForInflate: ViewGroup = if (isTv) {
+                if (index % 2 == 0) {
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (8 * density).toInt() }
+                    }.also {
+                        tvRow = it
+                        container.addView(it)
+                    }
+                } else {
+                    tvRow ?: container
+                }
+            } else {
+                container
+            }
             val option = LayoutInflater.from(this).inflate(
                 R.layout.view_quiz_option,
-                container,
+                parentForInflate,
                 false
             ) as MaterialButton
+            if (isTv) {
+                option.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (index % 2 == 0) {
+                        marginEnd = (5 * density).toInt()
+                    } else {
+                        marginStart = (5 * density).toInt()
+                    }
+                }
+                TvFocusStyler.install(option, 1.03f)
+                tvOptionButtons.add(option)
+            }
             val label = if (index < labels.size) getString(labels[index]) else ""
             option.text = if (label.isNotEmpty()) "$label. $optionText" else optionText
             val isCorrectOption = index == question.answerIndex
@@ -206,7 +312,11 @@ class VideoQuizActivity : AppCompatActivity() {
                 }
             }
             option.setOnClickListener { viewModel.selectOption(index) }
-            container.addView(option)
+            if (isTv) {
+                (tvRow ?: container).addView(option)
+            } else {
+                container.addView(option)
+            }
         }
     }
 
@@ -223,8 +333,9 @@ class VideoQuizActivity : AppCompatActivity() {
             else R.drawable.bg_video_quiz_wrong
         )
         binding.quizFeedbackTitle.text = when {
-            state.answeredCorrectly && state.wrongAttempts == 0 -> getString(R.string.quiz_correct_first)
-            state.answeredCorrectly -> getString(R.string.quiz_correct_retry)
+            state.answeredCorrectly && state.wrongAttempts == 0 ->
+                getString(R.string.quiz_feedback_correct_first)
+            state.answeredCorrectly -> getString(R.string.quiz_feedback_correct_retry)
             else -> getString(R.string.quiz_wrong)
         }
         binding.quizExplanation.isVisible = state.answeredCorrectly
@@ -262,7 +373,7 @@ class VideoQuizActivity : AppCompatActivity() {
     }
 
     private fun showSaveErrorDialog() {
-        MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+        val dialog = MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.quiz_save_error)
             .setCancelable(false)
             .setPositiveButton(R.string.video_retry) { _, _ ->
@@ -271,15 +382,17 @@ class VideoQuizActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.quiz_exit_confirm) { _, _ -> finish() }
             .show()
+        showTvDialogFocus(dialog, positive = true)
     }
 
     private fun confirmExit() {
-        MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+        val dialog = MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
             .setTitle(R.string.quiz_exit_title)
             .setMessage(R.string.quiz_exit_message)
             .setNegativeButton(R.string.quiz_continue, null)
             .setPositiveButton(R.string.quiz_exit_confirm) { _, _ -> finish() }
             .show()
+        showTvDialogFocus(dialog, positive = false)
     }
 
     companion object {

@@ -5,6 +5,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.FolderCategory
 import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.FolderProfileMatcher
+import com.android.musicplayer.learning.progress.LearningProgressStore
 import com.android.musicplayer.utils.AppPreferences
 
 /**
@@ -25,6 +26,7 @@ object UsageLimitController {
             val app = context.applicationContext
             if (appContext === app && engine != null) return
             appContext = app
+            LearningProgressStore.init(app)
             engine = UsageLimitEngine(
                 settingsProvider = { AppPreferences.getUsageLimitSettings(app) },
                 store = PrefsUsageStateStore(app)
@@ -55,24 +57,54 @@ object UsageLimitController {
         return ListeningLanguage.UNSPECIFIED
     }
 
-    fun checkListeningStart(context: Context, folderPath: String?): UsageBlock? =
-        engine(context).peek(UsageActivity.LISTENING, classifyFolderPath(folderPath))
+    fun checkListeningStart(context: Context, folderPath: String?): UsageBlock? {
+        val language = classifyFolderPath(folderPath)
+        val block = engine(context).peek(UsageActivity.LISTENING, language)
+        if (block != null) return block
+        if (language == ListeningLanguage.CHINESE && exchangeBlocked(context)) {
+            return UsageBlock(
+                reason = UsageBlockReason.EXCHANGE_REQUIRED,
+                activity = UsageActivity.LISTENING,
+                language = ListeningLanguage.CHINESE
+            )
+        }
+        return null
+    }
 
     fun onListeningProgress(
         context: Context,
         deltaMillis: Long,
         folderPath: String?
-    ): UsageBlock? = engine(context).record(
-        UsageActivity.LISTENING,
-        deltaMillis,
-        classifyFolderPath(folderPath)
-    )
+    ): UsageBlock? {
+        val language = classifyFolderPath(folderPath)
+        val block = engine(context).record(UsageActivity.LISTENING, deltaMillis, language)
+        LearningProgressStore.recordListening(context, language, deltaMillis)
+        if (block != null) return block
+        if (language == ListeningLanguage.CHINESE && exchangeBlocked(context)) {
+            return UsageBlock(
+                reason = UsageBlockReason.EXCHANGE_REQUIRED,
+                activity = UsageActivity.LISTENING,
+                language = ListeningLanguage.CHINESE
+            )
+        }
+        return null
+    }
+
+    private fun exchangeBlocked(context: Context): Boolean {
+        if (!AppPreferences.isEnglishTimeExchangeEnabled(context)) return false
+        // 每次检查都从当前上下文刷新，避免家长刚切换开关/跨进程恢复时读到旧账本。
+        LearningProgressStore.refresh(context)
+        return LearningProgressStore.state.value.remainingChineseExchangeMs <= 0L
+    }
 
     fun checkVideoStart(context: Context): UsageBlock? =
         engine(context).peek(UsageActivity.VIDEO)
 
-    fun onVideoActiveTime(context: Context, deltaMillis: Long): UsageBlock? =
-        engine(context).record(UsageActivity.VIDEO, deltaMillis)
+    fun onVideoActiveTime(context: Context, deltaMillis: Long): UsageBlock? {
+        val block = engine(context).record(UsageActivity.VIDEO, deltaMillis)
+        if (block == null) LearningProgressStore.recordVideoStudy(context, deltaMillis)
+        return block
+    }
 
     fun usedTodayMillis(context: Context, activity: UsageActivity): Long =
         engine(context).usedTodayMillis(activity)
@@ -85,6 +117,7 @@ object UsageLimitController {
 
     fun resetToday(context: Context) {
         engine(context).resetToday()
+        LearningProgressStore.resetToday(context)
     }
 
     fun messageFor(context: Context, block: UsageBlock): String = when (block.reason) {
@@ -138,6 +171,8 @@ object UsageLimitController {
             ListeningLanguage.CHINESE -> context.getString(R.string.usage_block_need_chinese)
             else -> context.getString(R.string.usage_block_need_english)
         }
+        UsageBlockReason.EXCHANGE_REQUIRED ->
+            context.getString(R.string.usage_block_chinese_exchange_required)
     }
 
     fun formatMinutes(minutes: Int): String {

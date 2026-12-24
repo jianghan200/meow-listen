@@ -18,13 +18,20 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.CloudAccountState
+import com.android.musicplayer.data.model.CloudFailureReason
 import com.android.musicplayer.data.model.MusicFolder
+import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.data.model.Song.Companion.createMediaItem
 import com.android.musicplayer.databinding.ActivityTvHomeBinding
+import com.android.musicplayer.learning.account.LearningSyncManager
+import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.presentation.learning.AccountActivity
 import com.android.musicplayer.presentation.learning.LearningFormat
+import com.android.musicplayer.presentation.learning.LearningHubActivity
+import com.android.musicplayer.presentation.learning.LessonUnlockDialog
 import com.android.musicplayer.presentation.learning.ParentReportActivity
 import com.android.musicplayer.presentation.learning.RewardsActivity
 import com.android.musicplayer.presentation.learning.VideoImportActivity
@@ -32,6 +39,7 @@ import com.android.musicplayer.presentation.learning.VideoLessonActivity
 import com.android.musicplayer.presentation.learning.VideoLibraryActivity
 import com.android.musicplayer.presentation.learning.VideoLibraryViewModel
 import com.android.musicplayer.presentation.main.MainViewModel
+import com.android.musicplayer.presentation.parent.ParentGate
 import com.android.musicplayer.presentation.songplayer.PlaybackQueueStore
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
 import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
@@ -42,6 +50,7 @@ import com.android.player.BaseSongPlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlin.math.roundToInt
 
@@ -56,6 +65,9 @@ class TvHomeActivity : BaseSongPlayerActivity() {
     private lateinit var binding: ActivityTvHomeBinding
     internal val viewModel: MainViewModel by viewModel()
     private val videoViewModel: VideoLibraryViewModel by viewModel()
+    private val baiduAccountManager: BaiduAccountManager by inject()
+    private val lessonRepository: LessonRepository by inject()
+    private val syncManager: LearningSyncManager by inject()
 
     private lateinit var folderAdapter: TvFolderAdapter
     private lateinit var songRowAdapter: TvSongAdapter
@@ -98,6 +110,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
 
         selectSection(TvSection.LISTEN, focusContent = true)
         updateVideoAvailability()
+        updateCloudBindingSummary()
         viewModel.loadData()
         bindPlayerService()
     }
@@ -106,9 +119,11 @@ class TvHomeActivity : BaseSongPlayerActivity() {
         super.onResume()
         if (::binding.isInitialized) {
             updateVideoAvailability()
+            updateCloudBindingSummary()
             updateHero()
         }
         viewModel.loadData()
+        syncManager.requestSync()
     }
 
     private fun updateVideoAvailability() {
@@ -204,7 +219,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
                     focusView(binding.tvWatch.tvWatchEmptyAction)
                 }
             }
-            TvSection.GROWTH -> focusView(binding.tvGrowth.tvGrowthRewards)
+            TvSection.GROWTH -> focusView(binding.tvGrowth.tvGrowthHub)
             TvSection.SETTINGS -> focusView(binding.tvSettings.tvSettingManage)
         }
     }
@@ -466,11 +481,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
         lessonAdapter = TvLessonAdapter(object : TvLessonAdapter.Listener {
             override fun onOpenLesson(lesson: LessonSummary) = openLesson(lesson)
             override fun onLockedLesson(lesson: LessonSummary) {
-                Toast.makeText(
-                    this@TvHomeActivity,
-                    R.string.tv_watch_locked,
-                    Toast.LENGTH_SHORT
-                ).show()
+                LessonUnlockDialog.show(this@TvHomeActivity, lesson, lessonRepository)
             }
         })
         val manager = GridLayoutManager(this, initialLessonSpanCount())
@@ -488,12 +499,18 @@ class TvHomeActivity : BaseSongPlayerActivity() {
             }
         }
         binding.tvWatch.tvWatchManage.setOnClickListener {
-            if (!ensureVideoPlaybackAllowed()) return@setOnClickListener
-            startActivity(Intent(this, VideoLibraryActivity::class.java))
+            ParentGate.require(this) {
+                if (ensureVideoPlaybackAllowed()) {
+                    startActivity(Intent(this, VideoLibraryActivity::class.java))
+                }
+            }
         }
         binding.tvWatch.tvWatchEmptyAction.setOnClickListener {
-            if (!ensureVideoPlaybackAllowed()) return@setOnClickListener
-            startActivity(Intent(this, VideoImportActivity::class.java))
+            ParentGate.require(this) {
+                if (ensureVideoPlaybackAllowed()) {
+                    startActivity(Intent(this, VideoImportActivity::class.java))
+                }
+            }
         }
         TvFocusStyler.install(
             binding.tvWatch.tvWatchManage,
@@ -552,6 +569,9 @@ class TvHomeActivity : BaseSongPlayerActivity() {
     // ---------------------------------------------------------------- 成长
 
     private fun setupGrowthSection() {
+        binding.tvGrowth.tvGrowthHub.setOnClickListener {
+            startActivity(Intent(this, LearningHubActivity::class.java))
+        }
         binding.tvGrowth.tvGrowthRewards.setOnClickListener {
             startActivity(Intent(this, RewardsActivity::class.java))
         }
@@ -562,6 +582,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
             startActivity(Intent(this, ListeningHistoryActivity::class.java))
         }
         listOf(
+            binding.tvGrowth.tvGrowthHub,
             binding.tvGrowth.tvGrowthRewards,
             binding.tvGrowth.tvGrowthReport,
             binding.tvGrowth.tvGrowthHistory
@@ -602,39 +623,68 @@ class TvHomeActivity : BaseSongPlayerActivity() {
 
     private fun setupSettingsSection() {
         binding.tvSettings.tvSettingManage.setOnClickListener {
-            if (!ensureVideoPlaybackAllowed()) return@setOnClickListener
-            startActivity(Intent(this, VideoLibraryActivity::class.java))
+            ParentGate.require(this) {
+                if (ensureVideoPlaybackAllowed()) {
+                    startActivity(Intent(this, VideoLibraryActivity::class.java))
+                }
+            }
         }
         binding.tvSettings.tvSettingImport.setOnClickListener {
-            if (!ensureVideoPlaybackAllowed()) return@setOnClickListener
-            startActivity(Intent(this, VideoImportActivity::class.java))
+            ParentGate.require(this) {
+                if (ensureVideoPlaybackAllowed()) {
+                    startActivity(Intent(this, VideoImportActivity::class.java))
+                }
+            }
+        }
+        binding.tvSettings.tvSettingCloud.setOnClickListener {
+            ParentGate.require(this) {
+                startActivity(Intent(this, TvCloudBindActivity::class.java))
+            }
         }
         binding.tvSettings.tvSettingAccount.setOnClickListener {
-            startActivity(Intent(this, AccountActivity::class.java))
+            ParentGate.require(this) {
+                startActivity(Intent(this, AccountActivity::class.java))
+            }
         }
         binding.tvSettings.tvSettingApp.setOnClickListener {
-            startActivity(Intent(this, com.android.musicplayer.presentation.settings.SettingsActivity::class.java))
+            ParentGate.require(this) {
+                startActivity(
+                    Intent(this, com.android.musicplayer.presentation.settings.SettingsActivity::class.java)
+                )
+            }
         }
         listOf(
             binding.tvSettings.tvSettingManage,
             binding.tvSettings.tvSettingImport,
+            binding.tvSettings.tvSettingCloud,
             binding.tvSettings.tvSettingAccount,
             binding.tvSettings.tvSettingApp
         ).forEach {
-            it.isFocusable = true
-            it.isFocusableInTouchMode = false
-            it.setOnFocusChangeListener { target, hasFocus ->
-                target.animate().cancel()
-                target.animate()
-                    .scaleX(if (hasFocus) 1.02f else 1f)
-                    .scaleY(if (hasFocus) 1.02f else 1f)
-                    .setDuration(130L)
-                    .start()
-            }
+            TvFocusStyler.install(it, 1.02f)
         }
     }
 
     // ---------------------------------------------------------------- 播放条
+
+    private fun updateCloudBindingSummary() {
+        val account = baiduAccountManager.state.value
+        val summary = when {
+            !baiduAccountManager.isConfigured ->
+                getString(R.string.tv_setting_cloud_unconfigured)
+            account is CloudAccountState.Connected -> getString(
+                R.string.tv_setting_cloud_connected,
+                account.profile?.name?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.tv_cloud_profile_default)
+            )
+            account is CloudAccountState.Authorizing ->
+                getString(R.string.tv_setting_cloud_waiting)
+            (account as? CloudAccountState.Disconnected)?.failure ==
+                CloudFailureReason.AUTH_REQUIRED ->
+                getString(R.string.tv_setting_cloud_expired)
+            else -> getString(R.string.tv_setting_cloud_desc)
+        }
+        binding.tvSettings.tvSettingCloudDesc.text = summary
+    }
 
     private fun setupNowPlaying() {
         binding.tvNowPlayingPlayPause.setOnClickListener {

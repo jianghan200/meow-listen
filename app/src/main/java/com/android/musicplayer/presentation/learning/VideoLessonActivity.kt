@@ -25,7 +25,9 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -56,6 +58,7 @@ import com.android.musicplayer.learning.domain.AutoQualityController
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
 import com.android.musicplayer.learning.domain.LessonCueItem
 import com.android.musicplayer.learning.domain.LessonCueTimeline
+import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.WordTokenizer
@@ -64,6 +67,8 @@ import com.android.musicplayer.learning.media.CloudVideoStreamResolver
 import com.android.musicplayer.learning.media.LearningMediaCapture
 import com.android.musicplayer.learning.media.PcmRecorder
 import com.android.musicplayer.learning.media.ResolvedVideoStream
+import com.android.musicplayer.learning.media.WordContextDraft
+import com.android.musicplayer.learning.progress.LearningProgressStore
 import com.android.musicplayer.learning.model.LessonDetail
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
@@ -71,6 +76,8 @@ import com.android.musicplayer.learning.model.LexiconEntry
 import com.android.musicplayer.learning.model.SegmentContent
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.learning.model.VideoQuality
+import com.android.musicplayer.learning.model.WordContext
+import com.android.musicplayer.learning.model.WordToken
 import com.android.musicplayer.usage.UsageBlock
 import com.android.musicplayer.usage.UsageBlockReason
 import com.android.musicplayer.usage.UsageLimitController
@@ -78,9 +85,13 @@ import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.TvMode
 import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.TvLocalMediaPickerActivity
+import com.android.musicplayer.presentation.tv.TvMediaPickMode
 import com.android.musicplayer.utils.userMessage
 import com.android.player.video.VideoLessonPlayer
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -91,6 +102,7 @@ class VideoLessonActivity : AppCompatActivity() {
     private lateinit var binding: ActivityVideoLessonBinding
     private val viewModel: VideoLessonViewModel by viewModel()
     private val wordbookRepository: WordbookRepository by inject()
+    private val lessonRepository: LessonRepository by inject()
     private val sessionTracker: LearningSessionTracker by inject()
     private val cloudSubtitleReader: CloudSubtitleReader by inject()
     private val mediaCapture: LearningMediaCapture by inject()
@@ -157,7 +169,38 @@ class VideoLessonActivity : AppCompatActivity() {
                 showUsageBlock(block)
                 return
             }
+            awardTimeStarMilestones()
             usageHandler.postDelayed(this, VIDEO_USAGE_TICK_MS)
+        }
+    }
+
+    /** 每专注看动画 10 分钟奖励 1 颗小星星，每天最多 3 颗；不打断播放，只轻提示。 */
+    private fun awardTimeStarMilestones() {
+        val buckets = LearningProgressStore.consumeTimeStarGrants(this)
+        if (buckets.isEmpty()) return
+        val day = LearningProgressStore.state.value.dayKey
+        lifecycleScope.launch {
+            var grantedAny = false
+            for (bucket in buckets) {
+                val granted = runCatching {
+                    lessonRepository.grantReward(
+                        id = "time:$day:$bucket",
+                        type = "STAR",
+                        title = getString(R.string.reward_time_star_title, bucket * 10),
+                        detail = getString(R.string.reward_time_star_detail),
+                        stars = 1,
+                        lessonId = lessonId
+                    )
+                }.getOrDefault(false)
+                grantedAny = grantedAny || granted
+            }
+            if (grantedAny && !isFinishing && !isDestroyed) {
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    getString(R.string.reward_time_star_toast, buckets.last() * 10),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -169,6 +212,46 @@ class VideoLessonActivity : AppCompatActivity() {
         }
     }
     private var tvInitialFocusRequested = false
+    private var tvControlsVisible = true
+    private var tvWordOverlayVisible = false
+    private var tvTopOverlay: View? = null
+    private var tvBottomOverlay: View? = null
+    private var tvWordOverlay: View? = null
+    private var tvWordScroll: HorizontalScrollView? = null
+    private var tvWordRow: LinearLayout? = null
+    private var tvWordHint: TextView? = null
+    private var tvWordEmoji: TextView? = null
+    private var tvWordTitle: TextView? = null
+    private var tvWordPhonetic: TextView? = null
+    private var tvWordPos: TextView? = null
+    private var tvWordLevel: TextView? = null
+    private var tvWordMeaning: TextView? = null
+    private var tvWordDefinition: TextView? = null
+    private var tvWordExampleEn: TextView? = null
+    private var tvWordExampleZh: TextView? = null
+    private var tvWordAddButton: MaterialButton? = null
+    private var tvWordCloseButton: MaterialButton? = null
+    private var tvWordEntries: Map<String, LexiconEntry> = emptyMap()
+    private var tvRenderedWordKey: String? = null
+    private var tvCurrentWordKey: String? = null
+    private var tvWordLoading = false
+    private var tvWordAdding = false
+    private var tvWordAdded = false
+    private var tvWordEntry: LexiconEntry? = null
+    private var tvWordExampleSentence: String? = null
+    private var tvWordExampleTranslation: String? = null
+    private var tvWordSegment: SegmentContent? = null
+    private var tvWordCue: LessonCueItem? = null
+    private var tvWordOriginView: View? = null
+    private var tvWordLookupJob: Job? = null
+    private val tvAutoHideHandler = Handler(Looper.getMainLooper())
+    private val tvAutoHideRunnable = Runnable {
+        if (!::binding.isInitialized || !TvMode.isTelevision(this)) return@Runnable
+        if (tvWordOverlayVisible) return@Runnable
+        if (player?.isPlaying == true && !isRecording) {
+            setTvControlsVisible(false)
+        }
+    }
 
     private val recordPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -182,6 +265,14 @@ class VideoLessonActivity : AppCompatActivity() {
         if (uri != null) importSubtitle(uri)
     }
 
+    private val pickTvSubtitle = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            result.data?.data?.let(::importSubtitle)
+        }
+    }
+
     private val pickCloudSubtitle = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -192,6 +283,7 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private val backCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (dismissTvWordOverlay()) return
             finish()
         }
     }
@@ -278,6 +370,7 @@ class VideoLessonActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        if (TvMode.isTelevision(this)) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityVideoLessonBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -467,9 +560,38 @@ class VideoLessonActivity : AppCompatActivity() {
         if (TvMode.isTelevision(this)) setupTvMode()
     }
 
-    /** 电视端：保留常驻播放焦点、放大焦点反馈，遥控器确认/媒体键都能直接控制播放。 */
+    /** 电视端全屏视频 + 遥控器学习交互：播放控制、逐词学习、答题弹框。 */
     private fun setupTvMode() {
-        val controls = listOf(
+        binding.videoLessonStage.fitBounds = true
+        binding.videoLessonStage.isFocusable = true
+        binding.videoLessonStage.isFocusableInTouchMode = false
+        tvTopOverlay = findViewById(R.id.tv_video_top_overlay)
+        tvBottomOverlay = findViewById(R.id.tv_video_bottom_overlay)
+        tvWordOverlay = findViewById(R.id.tv_word_dialog_scrim)
+        tvWordScroll = findViewById(R.id.tv_video_word_scroll)
+        tvWordRow = findViewById(R.id.tv_video_word_row)
+        tvWordHint = findViewById(R.id.tv_video_word_hint)
+        tvWordEmoji = findViewById(R.id.tv_word_emoji)
+        tvWordTitle = findViewById(R.id.tv_word_title)
+        tvWordPhonetic = findViewById(R.id.tv_word_phonetic)
+        tvWordPos = findViewById(R.id.tv_word_pos)
+        tvWordLevel = findViewById(R.id.tv_word_level)
+        tvWordMeaning = findViewById(R.id.tv_word_meaning)
+        tvWordDefinition = findViewById(R.id.tv_word_definition)
+        tvWordExampleEn = findViewById(R.id.tv_word_example_en)
+        tvWordExampleZh = findViewById(R.id.tv_word_example_zh)
+        tvWordAddButton = findViewById(R.id.tv_word_add_button)
+        tvWordCloseButton = findViewById(R.id.tv_word_close_button)
+
+        findViewById<View?>(R.id.tv_video_top_back)?.let { back ->
+            back.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            TvFocusStyler.install(back, 1.08f)
+        }
+        findViewById<View?>(R.id.tv_video_top_more)?.let { more ->
+            more.setOnClickListener { binding.videoLessonToolbar.showOverflowMenu() }
+            TvFocusStyler.install(more, 1.08f)
+        }
+        val controls = listOfNotNull(
             binding.videoLessonPlay,
             binding.videoLessonControlReplay,
             binding.videoLessonControlLoop,
@@ -477,10 +599,22 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonNextSentence,
             binding.videoLessonQuizButton,
             binding.videoLessonTranslationToggle,
-            binding.videoLessonFollowButton,
-            binding.videoLessonQualityChip
+            binding.videoLessonQualityChip,
+            binding.videoLessonNext,
+            tvWordAddButton,
+            tvWordCloseButton,
+            binding.videoLessonAddSubtitle,
+            binding.videoLessonAddCloudSubtitle,
+            binding.videoLessonAiSubtitle
         )
         controls.forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+        if (tvWordAddButton != null) {
+            tvWordAddButton?.setOnClickListener { addTvWordToWordbook() }
+        }
+        if (tvWordCloseButton != null) {
+            tvWordCloseButton?.setOnClickListener { dismissTvWordOverlay() }
+        }
+        setTvControlsVisible(true)
     }
 
     private fun requestTvInitialFocus() {
@@ -492,12 +626,34 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun ensureTvFocus() {
         if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
-        if (!binding.videoLessonContentGroup.isVisible) return
+        if (!binding.videoLessonContentGroup.isVisible) {
+            focusTvMissingActionIfNeeded()
+            return
+        }
         val current = currentFocus
         if (current != null && current.isShown) return
-        val play = binding.videoLessonPlay
-        if (!play.isShown) return
-        if (!play.requestFocus()) play.requestFocusFromTouch()
+        if (tvWordOverlayVisible) {
+            focusTvWordPrimaryAction()
+            return
+        }
+        if (!tvControlsVisible) {
+            binding.videoLessonStage.requestFocus()
+            return
+        }
+        val target = binding.videoLessonPlay.takeIf { it.isShown }
+            ?: binding.videoLessonQuizButton.takeIf { it.isShown }
+            ?: binding.root
+        if (!target.requestFocus()) target.requestFocusFromTouch()
+    }
+
+    private fun focusTvMissingActionIfNeeded() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (!binding.videoLessonMissingGroup.isVisible) return
+        val target = binding.videoLessonAddSubtitle.takeIf { it.isShown }
+            ?: binding.videoLessonAddCloudSubtitle.takeIf { it.isShown }
+            ?: binding.videoLessonAiSubtitle.takeIf { it.isShown }
+            ?: return
+        target.post { if (target.isShown && !target.hasFocus()) target.requestFocus() }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -528,6 +684,7 @@ class VideoLessonActivity : AppCompatActivity() {
 
     override fun onPause() {
         stopVideoUsageTracking()
+        cancelTvControlsAutoHide()
         lastWasPlayingBeforePause = player?.isPlaying == true
         lastPositionBeforePauseMs = player?.currentPositionMs ?: pendingSeekMs ?: 0L
         sessionTracker.onActivityPaused()
@@ -568,6 +725,9 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        cancelTvControlsAutoHide()
+        tvWordLookupJob?.cancel()
+        tvWordLookupJob = null
         stopVideoUsageTracking()
         usageDialog?.dismiss()
         usageDialog = null
@@ -649,6 +809,7 @@ class VideoLessonActivity : AppCompatActivity() {
             currentCueIndex = 0
             currentSegment = null
             player?.pause()
+            focusTvMissingActionIfNeeded()
             return
         }
 
@@ -1048,6 +1209,7 @@ class VideoLessonActivity : AppCompatActivity() {
         renderPronunciation(detail, segment, state)
         updateFollowButtons()
         updateTransportEnabled()
+        if (TvMode.isTelevision(this)) renderTvCue(detail, cueItem, segment, state)
     }
 
     private fun keywordsForCue(segment: SegmentContent, text: String): List<LexiconEntry> {
@@ -1163,6 +1325,470 @@ class VideoLessonActivity : AppCompatActivity() {
             }
             row.addView(chip)
         }
+    }
+
+    private fun renderTvCue(
+        detail: LessonDetail,
+        cueItem: LessonCueItem,
+        segment: SegmentContent,
+        state: LessonUiState
+    ) {
+        if (!TvMode.isTelevision(this)) return
+        val wordKey = "${cueItem.index}:${cueItem.text}"
+        tvCurrentWordKey = wordKey
+        if (tvControlsVisible) {
+            ensureTvWordStrip(cueItem, segment, wordKey)
+        }
+        val focused = currentFocus
+        if (focused == null || !isDescendantOfView(focused, tvWordRow)) {
+            tvWordHint?.setText(R.string.tv_video_word_hint_default)
+        }
+        val position = player?.currentPositionMs ?: cueItem.startMs
+        updateSubtitleOverlay(cueItem, position)
+    }
+
+    private fun ensureTvWordStrip(cueItem: LessonCueItem, segment: SegmentContent, key: String) {
+        val row = tvWordRow ?: return
+        if (tvRenderedWordKey == key && row.childCount > 0) return
+        renderTvWordStrip(cueItem, segment, key)
+    }
+
+    private fun renderTvWordStrip(
+        cueItem: LessonCueItem,
+        segment: SegmentContent,
+        key: String
+    ) {
+        val row = tvWordRow ?: return
+        val hadFocus = isDescendantOfView(currentFocus, row)
+        row.removeAllViews()
+        tvRenderedWordKey = key
+        val keywords = keywordsForCue(segment, cueItem.text)
+        val keywordMap = HashMap<String, LexiconEntry>()
+        keywords.forEach { entry ->
+            keywordMap[entry.word.lowercase()] = entry
+            entry.forms.forEach { keywordMap[it.lowercase()] = entry }
+        }
+        tvWordEntries = keywordMap
+        val tokens = WordTokenizer.tokenize(cueItem.text)
+        tvWordScroll?.isVisible = tokens.isNotEmpty()
+        if (tokens.isEmpty()) {
+            tvWordHint?.setText(R.string.tv_video_word_hint_default)
+            return
+        }
+        val density = resources.displayMetrics.density
+        tokens.forEach { token ->
+            val keyword = keywordMap[token.normalized]
+            val chip = TextView(this).apply {
+                text = token.surface
+                setTextColor(ContextCompat.getColor(context, R.color.text_on_media))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setTypeface(
+                    typeface,
+                    if (keyword != null) android.graphics.Typeface.BOLD
+                    else android.graphics.Typeface.NORMAL
+                )
+                background = ContextCompat.getDrawable(context, R.drawable.bg_tv_video_word_chip)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(
+                    (14 * density).toInt(),
+                    (8 * density).toInt(),
+                    (14 * density).toInt(),
+                    (8 * density).toInt()
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * density).toInt() }
+                isClickable = true
+                isFocusable = true
+                isFocusableInTouchMode = false
+                contentDescription = token.surface
+                setOnClickListener {
+                    openTvWord(token, keyword, segment, cueItem, this)
+                }
+            }
+            TvFocusStyler.install(chip, 1.08f) { hasFocus ->
+                if (hasFocus) {
+                    updateTvWordHint(token, keyword)
+                    val scroll = tvWordScroll ?: return@install
+                    scroll.post {
+                        val target = (chip.left - (scroll.width - chip.width) / 2)
+                            .coerceAtLeast(0)
+                        scroll.smoothScrollTo(target, 0)
+                    }
+                }
+            }
+            row.addView(chip)
+        }
+        if (hadFocus) {
+            row.post { row.getChildAt(0)?.requestFocus() }
+        }
+    }
+
+    private fun updateTvWordHint(token: WordToken, keyword: LexiconEntry?) {
+        val hint = tvWordHint ?: return
+        val meaning = keyword?.meaningZh?.takeIf { it.isNotBlank() }
+        hint.text = if (meaning != null) {
+            getString(R.string.tv_video_word_hint_meaning, token.surface, meaning)
+        } else {
+            getString(R.string.tv_video_word_hint_focus, token.surface)
+        }
+    }
+
+    private fun openTvWord(
+        token: WordToken,
+        keyword: LexiconEntry?,
+        segment: SegmentContent,
+        cueItem: LessonCueItem,
+        origin: View
+    ) {
+        if (tvWordOverlayVisible) return
+        pauseForReading()
+        cancelTvControlsAutoHide()
+        tvWordOriginView = origin
+        tvWordSegment = segment
+        tvWordCue = cueItem
+        tvWordExampleSentence = cueItem.text
+        tvWordExampleTranslation = cueItem.translation ?: segment.translation
+        tvWordEntry = null
+        tvWordAdded = false
+        tvWordAdding = false
+        tvWordLoading = true
+        tvWordLookupJob?.cancel()
+        bindTvWordDialog(token.surface, keyword, null, loading = true)
+        showTvWordOverlay()
+        tvWordLookupJob = lifecycleScope.launch {
+            val looked = runCatching { wordbookRepository.lookup(token.surface) }.getOrNull()
+                ?: runCatching { wordbookRepository.lookup(token.normalized) }.getOrNull()
+            val merged = mergeTvWordEntry(looked, keyword) ?: LexiconEntry(
+                word = token.surface,
+                phonetic = null,
+                meaningZh = "",
+                emoji = null,
+                level = 2
+            )
+            val existing = runCatching { wordbookRepository.getWordbookItem(merged.word) }.getOrNull()
+                ?: runCatching { wordbookRepository.getWordbookItem(token.surface) }.getOrNull()
+            if (!tvWordOverlayVisible) return@launch
+            tvWordEntry = merged
+            tvWordAdded = existing != null
+            tvWordLoading = false
+            bindTvWordDialog(merged.word, keyword, merged, loading = false)
+            focusTvWordPrimaryAction()
+        }
+    }
+
+    private fun mergeTvWordEntry(
+        primary: LexiconEntry?,
+        keyword: LexiconEntry?
+    ): LexiconEntry? {
+        if (primary == null) return keyword
+        if (keyword == null) return primary
+        return primary.copy(
+            phonetic = primary.phonetic ?: keyword.phonetic,
+            meaningZh = primary.meaningZh.ifBlank { keyword.meaningZh },
+            emoji = primary.emoji ?: keyword.emoji,
+            partOfSpeech = primary.partOfSpeech ?: keyword.partOfSpeech,
+            definitionEn = primary.definitionEn ?: keyword.definitionEn,
+            forms = if (primary.forms.isEmpty()) keyword.forms else primary.forms
+        )
+    }
+
+    private fun bindTvWordDialog(
+        displayWord: String,
+        keyword: LexiconEntry?,
+        entry: LexiconEntry?,
+        loading: Boolean
+    ) {
+        val word = entry?.word?.takeIf { it.isNotBlank() } ?: displayWord
+        tvWordEmoji?.text = if (loading) {
+            "🔍"
+        } else {
+            entry?.emoji?.takeIf { it.isNotBlank() } ?: word.take(1).uppercase()
+        }
+        tvWordTitle?.text = word
+        val phonetic = entry?.phonetic?.takeIf { it.isNotBlank() }
+        tvWordPhonetic?.isVisible = !loading && phonetic != null
+        if (!loading && phonetic != null) {
+            tvWordPhonetic?.text = getString(R.string.word_phonetic_format, phonetic)
+        }
+        val pos = entry?.partOfSpeech?.takeIf { it.isNotBlank() }
+        tvWordPos?.isVisible = !loading && pos != null
+        if (!loading && pos != null) tvWordPos?.text = pos
+        tvWordLevel?.isVisible = !loading
+        if (!loading) tvWordLevel?.setText(levelLabelRes(entry?.level ?: 2))
+        tvWordMeaning?.text = when {
+            loading -> getString(R.string.tv_video_word_loading)
+            else -> entry?.meaningZh?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.word_not_found)
+        }
+        val definition = entry?.definitionEn?.takeIf { it.isNotBlank() }
+        tvWordDefinition?.isVisible = !loading && definition != null
+        if (!loading && definition != null) tvWordDefinition?.text = definition
+        tvWordExampleEn?.text = tvWordExampleSentence.orEmpty()
+        val translation = tvWordExampleTranslation?.takeIf { it.isNotBlank() }
+        tvWordExampleZh?.isVisible = translation != null
+        if (translation != null) tvWordExampleZh?.text = translation
+        val add = tvWordAddButton ?: return
+        when {
+            loading -> {
+                add.isEnabled = false
+                add.alpha = 0.55f
+                add.setText(R.string.word_add)
+            }
+            tvWordAdding -> {
+                add.isEnabled = true
+                add.alpha = 0.75f
+                add.setText(R.string.word_add_saving)
+            }
+            tvWordAdded -> {
+                add.isEnabled = false
+                add.alpha = 0.55f
+                add.setText(R.string.word_added)
+            }
+            else -> {
+                add.isEnabled = true
+                add.alpha = 1f
+                add.setText(R.string.word_add)
+            }
+        }
+    }
+
+    private fun showTvWordOverlay() {
+        val overlay = tvWordOverlay ?: return
+        tvWordOverlayVisible = true
+        cancelTvControlsAutoHide()
+        setTvBackgroundFocusBlocked(true)
+        tvWordOverlay?.isVisible = true
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(150L).start()
+        refreshTvSubtitle()
+    }
+
+    private fun dismissTvWordOverlay(): Boolean {
+        if (!tvWordOverlayVisible) return false
+        tvWordOverlayVisible = false
+        tvWordLookupJob?.cancel()
+        tvWordLookupJob = null
+        tvWordOverlay?.animate()?.cancel()
+        tvWordOverlay?.isVisible = false
+        setTvBackgroundFocusBlocked(false)
+        refreshTvSubtitle()
+        val origin = tvWordOriginView
+        tvWordOriginView = null
+        binding.root.post {
+            if (!::binding.isInitialized) return@post
+            val target = when {
+                origin != null && origin.isShown -> origin
+                tvControlsVisible && binding.videoLessonPlay.isShown -> binding.videoLessonPlay
+                else -> binding.videoLessonStage
+            }
+            if (!target.requestFocus()) target.requestFocusFromTouch()
+            if (player?.isPlaying == true) scheduleTvControlsAutoHide()
+        }
+        return true
+    }
+
+    private fun focusTvWordPrimaryAction() {
+        val target = when {
+            tvWordLoading || tvWordAdded -> tvWordCloseButton
+            else -> tvWordAddButton
+        } ?: tvWordCloseButton ?: tvWordAddButton ?: return
+        target.post {
+            if (tvWordOverlayVisible && target.isShown) {
+                if (!target.requestFocus()) target.requestFocusFromTouch()
+            }
+        }
+    }
+
+    private fun addTvWordToWordbook() {
+        if (tvWordLoading || tvWordAdding || tvWordAdded) return
+        val entry = tvWordEntry ?: return
+        val cue = tvWordCue ?: return
+        val detail = viewModel.state.value.detail ?: return
+        tvWordAdding = true
+        bindTvWordDialog(entry.word, null, entry, loading = false)
+        lifecycleScope.launch {
+            val entryToSave = if (entry.meaningZh.isBlank()) {
+                entry.copy(meaningZh = getString(R.string.word_no_meaning))
+            } else {
+                entry
+            }
+            val context = WordContext(
+                lessonId = lessonId,
+                lessonTitle = detail.summary.title,
+                startMs = cue.startMs,
+                endMs = cue.endMs
+            )
+            val ok = runCatching {
+                wordbookRepository.addWord(
+                    entryToSave,
+                    tvWordExampleSentence,
+                    tvWordExampleTranslation,
+                    lessonId,
+                    context
+                )
+            }.getOrDefault(false)
+            val nowAdded = ok || runCatching {
+                wordbookRepository.getWordbookItem(entryToSave.word) != null
+            }.getOrDefault(false)
+            if (isFinishing || isDestroyed) return@launch
+            tvWordAdding = false
+            if (nowAdded) {
+                tvWordEntry = entryToSave
+                tvWordAdded = true
+                if (tvWordOverlayVisible) {
+                    bindTvWordDialog(entryToSave.word, null, entryToSave, loading = false)
+                    focusTvWordPrimaryAction()
+                }
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    R.string.word_book_added_message,
+                    Toast.LENGTH_SHORT
+                ).show()
+                val draft = WordContextDraft(
+                    videoUri = detail.summary.videoUri,
+                    positionMs = cue.startMs,
+                    startMs = cue.startMs,
+                    endMs = cue.endMs
+                )
+                mediaCapture.extractWordContextAsync(
+                    word = entryToSave.word,
+                    draft = draft,
+                    needImage = true,
+                    needAudio = true
+                )
+            } else {
+                if (tvWordOverlayVisible) {
+                    bindTvWordDialog(entryToSave.word, null, entryToSave, loading = false)
+                }
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    R.string.word_add_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun setTvBackgroundFocusBlocked(blocked: Boolean) {
+        val focusability = if (blocked) {
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        } else {
+            ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        (tvTopOverlay as? ViewGroup)?.descendantFocusability = focusability
+        (tvBottomOverlay as? ViewGroup)?.descendantFocusability = focusability
+        binding.videoLessonStage.isFocusable = !blocked
+    }
+
+    private fun setTvControlsVisible(visible: Boolean) {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (tvControlsVisible == visible) {
+            if (visible) {
+                ensureTvWordStripForCurrentCue()
+                refreshTvSubtitle()
+            }
+            return
+        }
+        tvControlsVisible = visible
+        tvTopOverlay?.isVisible = visible
+        tvBottomOverlay?.isVisible = visible
+        binding.videoLessonPlay.isVisible = visible
+        if (visible) {
+            ensureTvWordStripForCurrentCue()
+            refreshTvSubtitle()
+            if (player?.isPlaying == true) scheduleTvControlsAutoHide() else cancelTvControlsAutoHide()
+            if (!tvWordOverlayVisible) {
+                val current = currentFocus
+                if (current == null || !current.isShown) focusTvPlayButton()
+            }
+        } else {
+            cancelTvControlsAutoHide()
+            val focused = currentFocus
+            if (focused === binding.videoLessonPlay ||
+                isDescendantOfView(focused, tvTopOverlay) ||
+                isDescendantOfView(focused, tvBottomOverlay)
+            ) {
+                binding.videoLessonStage.requestFocus()
+            }
+            refreshTvSubtitle()
+        }
+    }
+
+    private fun ensureTvWordStripForCurrentCue() {
+        if (!TvMode.isTelevision(this)) return
+        val cue = currentCue ?: return
+        val segment = currentSegment ?: return
+        val key = "${cue.index}:${cue.text}"
+        tvCurrentWordKey = key
+        ensureTvWordStrip(cue, segment, key)
+    }
+
+    private fun refreshTvSubtitle() {
+        val cue = currentCue ?: return
+        val position = player?.currentPositionMs ?: cue.startMs
+        updateSubtitleOverlay(cue, position)
+    }
+
+    private fun scheduleTvControlsAutoHide() {
+        if (!TvMode.isTelevision(this)) return
+        tvAutoHideHandler.removeCallbacks(tvAutoHideRunnable)
+        if (player?.isPlaying == true && !tvWordOverlayVisible && !isRecording) {
+            tvAutoHideHandler.postDelayed(tvAutoHideRunnable, TV_AUTO_HIDE_MS)
+        }
+    }
+
+    private fun cancelTvControlsAutoHide() {
+        tvAutoHideHandler.removeCallbacks(tvAutoHideRunnable)
+    }
+
+    private fun focusTvPlayButton() {
+        val play = binding.videoLessonPlay
+        if (!play.isShown) return
+        if (!play.requestFocus()) play.requestFocusFromTouch()
+    }
+
+    private fun focusFirstTvWord() {
+        ensureTvWordStripForCurrentCue()
+        val first = tvWordRow?.getChildAt(0)
+        if (first != null && first.isShown) {
+            if (!first.requestFocus()) first.requestFocusFromTouch()
+        } else {
+            focusTvPlayButton()
+        }
+    }
+
+    private fun isDescendantOfView(view: View?, parent: View?): Boolean {
+        if (view == null || parent == null) return false
+        var current: Any? = view
+        while (current is View) {
+            if (current === parent) return true
+            current = current.parent
+        }
+        return false
+    }
+
+    private fun seekBy(deltaMs: Long) {
+        val detail = viewModel.state.value.detail ?: return
+        if (timeline.size == 0) return
+        val total = timelineDurationMs(detail)
+        val target = ((player?.currentPositionMs ?: 0L) + deltaMs).coerceIn(0L, total)
+        followModelPlaying = false
+        applyCueIndex(detail, timeline.indexAt(target))
+        applyPlaybackRangeForCurrentCue()
+        player?.seekTo(target)
+        currentCue?.let { updateSubtitleOverlay(it, target) }
+        if (tvControlsVisible) scheduleTvControlsAutoHide()
+    }
+
+    private fun levelLabelRes(level: Int): Int = when (level) {
+        1 -> R.string.word_level_1
+        2 -> R.string.word_level_2
+        3 -> R.string.word_level_3
+        4 -> R.string.word_level_4
+        else -> R.string.word_level_2
     }
 
     private fun openWordFromToken(
@@ -1451,6 +2077,14 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun onStageTapped() {
         if (!::binding.isInitialized) return
+        if (TvMode.isTelevision(this)) {
+            if (!tvControlsVisible) {
+                setTvControlsVisible(true)
+            } else {
+                togglePlay()
+            }
+            return
+        }
         if (player?.isPlaying == true) {
             showPlaybackControlsTemporarily()
         } else if (binding.videoLessonPlay.isVisible) {
@@ -1464,13 +2098,20 @@ class VideoLessonActivity : AppCompatActivity() {
         if (!::binding.isInitialized) return
         binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         binding.videoLessonPlay.isVisible = true
+        if (TvMode.isTelevision(this)) {
+            setTvControlsVisible(true)
+            scheduleTvControlsAutoHide()
+        }
     }
 
     private fun showPlaybackControlsTemporarily() {
         if (!::binding.isInitialized) return
         binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         binding.videoLessonPlay.isVisible = true
-        if (!TvMode.isTelevision(this)) {
+        if (TvMode.isTelevision(this)) {
+            setTvControlsVisible(true)
+            scheduleTvControlsAutoHide()
+        } else {
             binding.videoLessonPlay.postDelayed(hideControlsRunnable, 2500L)
         }
     }
@@ -1478,8 +2119,10 @@ class VideoLessonActivity : AppCompatActivity() {
     private fun hidePlaybackControls() {
         if (!::binding.isInitialized) return
         binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
-        // 电视端遥控器需要始终有一个可见、可回到的播放/暂停焦点。
-        if (!TvMode.isTelevision(this)) {
+        if (TvMode.isTelevision(this)) {
+            if (player?.isPlaying == true) scheduleTvControlsAutoHide()
+            else setTvControlsVisible(true)
+        } else {
             binding.videoLessonPlay.isVisible = false
         }
     }
@@ -1492,8 +2135,15 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     private fun updateLoopUi() {
+        val colorRes = if (loopEnabled) {
+            R.color.colorPrimary
+        } else if (TvMode.isTelevision(this)) {
+            R.color.text_on_media
+        } else {
+            R.color.iconColor
+        }
         binding.videoLessonControlLoop.setColorFilter(
-            ContextCompat.getColor(this, if (loopEnabled) R.color.colorPrimary else R.color.iconColor)
+            ContextCompat.getColor(this, colorRes)
         )
         binding.videoLessonControlLoop.contentDescription = getString(
             if (loopEnabled) R.string.video_lesson_loop_on else R.string.video_lesson_loop_off
@@ -1741,7 +2391,15 @@ class VideoLessonActivity : AppCompatActivity() {
     }
 
     private fun launchSubtitlePicker() {
-        pickSubtitle.launch(arrayOf("*/*"))
+        if (TvMode.isTelevision(this)) {
+            pickTvSubtitle.launch(TvLocalMediaPickerActivity.intent(this, TvMediaPickMode.SUBTITLE))
+            return
+        }
+        try {
+            pickSubtitle.launch(arrayOf("*/*"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, R.string.video_error_generic, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun chooseCloudSubtitle() {
@@ -2003,9 +2661,11 @@ class VideoLessonActivity : AppCompatActivity() {
                 binding.videoLessonSubtitleOverlay.text = cue.text
                 lastSubtitleText = cue.text
             }
-            if (lastSubtitleVisible != true) {
-                binding.videoLessonSubtitleOverlay.isVisible = true
-                lastSubtitleVisible = true
+            val tvSubtitleVisible = !TvMode.isTelevision(this) ||
+                (!tvControlsVisible && !tvWordOverlayVisible)
+            if (lastSubtitleVisible != tvSubtitleVisible) {
+                binding.videoLessonSubtitleOverlay.isVisible = tvSubtitleVisible
+                lastSubtitleVisible = tvSubtitleVisible
             }
         } else if (lastSubtitleVisible != false) {
             binding.videoLessonSubtitleOverlay.isVisible = false
@@ -2018,6 +2678,16 @@ class VideoLessonActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (TvMode.isTelevision(this) && event.action == KeyEvent.ACTION_DOWN) {
+            if (tvWordOverlayVisible) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    KeyEvent.KEYCODE_MEDIA_PLAY,
+                    KeyEvent.KEYCODE_MEDIA_PAUSE,
+                    KeyEvent.KEYCODE_MEDIA_REWIND,
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                     togglePlay()
@@ -2031,18 +2701,55 @@ class VideoLessonActivity : AppCompatActivity() {
                     if (player?.isPlaying == true) togglePlay()
                     return true
                 }
-                KeyEvent.KEYCODE_DPAD_CENTER,
-                KeyEvent.KEYCODE_ENTER,
-                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    val focused = currentFocus
-                    val onControl = focused != null &&
-                        focused !== binding.videoLessonStage &&
-                        focused !== binding.videoLessonPlayer &&
-                        focused !== binding.videoLessonPoster &&
-                        focused.isClickable
-                    if (!onControl) {
+                KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    seekBy(-TV_SEEK_STEP_MS)
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    seekBy(TV_SEEK_STEP_MS)
+                    return true
+                }
+            }
+            if (!tvControlsVisible) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        setTvControlsVisible(true)
                         togglePlay()
                         return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_MENU,
+                    KeyEvent.KEYCODE_INFO -> {
+                        setTvControlsVisible(true)
+                        if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                            focusFirstTvWord()
+                        } else {
+                            focusTvPlayButton()
+                        }
+                        return true
+                    }
+                }
+            } else {
+                scheduleTvControlsAutoHide()
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        val focused = currentFocus
+                        val onControl = focused != null &&
+                            focused !== binding.videoLessonStage &&
+                            focused !== binding.videoLessonPlayer &&
+                            focused !== binding.videoLessonPoster &&
+                            focused.isClickable
+                        if (!onControl) {
+                            togglePlay()
+                            return true
+                        }
                     }
                 }
             }
@@ -2052,6 +2759,8 @@ class VideoLessonActivity : AppCompatActivity() {
 
     companion object {
         private const val VIDEO_USAGE_TICK_MS = 1_000L
+        private const val TV_AUTO_HIDE_MS = 3_500L
+        private const val TV_SEEK_STEP_MS = 10_000L
         const val EXTRA_LESSON_ID = "lesson_id"
         const val EXTRA_SEEK_MS = "seek_ms"
         private const val MENU_QUALITY_AUTO = 9001

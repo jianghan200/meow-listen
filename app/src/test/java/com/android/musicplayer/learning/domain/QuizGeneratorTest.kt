@@ -61,6 +61,48 @@ class QuizGeneratorTest {
     }
 
     @Test
+    fun preferredMeaningToWordQuestionUsesEnglishOptions() {
+        val question = QuizGenerator.forSegment(
+            seedKey = "pref-m2w",
+            text = "The cat is sleeping.",
+            translation = null,
+            keywords = listOf(entries[0]),
+            lexicon = lexicon,
+            maxQuestions = 1,
+            preferredType = QuizQuestionType.MEANING_TO_WORD
+        ).single()
+        assertEquals(QuizQuestionType.MEANING_TO_WORD, question.type)
+        assertEquals("cat", question.options[question.answerIndex])
+        assertTrue(question.options.all { option -> option.all { it.code < 128 } })
+        assertEquals("cat", question.word)
+    }
+
+    @Test
+    fun episodeQuizMixesQuestionDirections() {
+        val questions = QuizGenerator.forWords(
+            seedKey = "mixed",
+            words = entries,
+            lexicon = lexicon,
+            maxQuestions = 4,
+            mixedTypes = true
+        )
+        assertEquals(4, questions.size)
+        assertEquals(2, questions.count { it.type == QuizQuestionType.WORD_MEANING })
+        assertEquals(2, questions.count { it.type == QuizQuestionType.MEANING_TO_WORD })
+        assertEquals(4, questions.map { it.word }.distinct().size)
+    }
+
+    @Test
+    fun starRules_rewardSinglePracticeStarsAndScaleEpisodeChallenge() {
+        assertEquals(0, StarRules.starsFor(0, 0))
+        assertEquals(1, StarRules.starsFor(1, 1))
+        assertEquals(0, StarRules.starsFor(0, 1))
+        assertEquals(3, StarRules.starsFor(5, 5))
+        assertEquals(2, StarRules.starsFor(4, 5))
+        assertEquals(1, StarRules.starsFor(2, 5))
+    }
+
+    @Test
     fun episodeQuizDeduplicatesWords() {
         val questions = QuizGenerator.forWords(
             "episode-1",

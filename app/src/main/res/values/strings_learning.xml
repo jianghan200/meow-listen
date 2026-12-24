@@ -103,6 +103,7 @@
     <string name="cloud_picker_error_title">网盘目录读取失败</string>
     <string name="cloud_picker_retry">重试</string>
     <string name="cloud_picker_matching_subtitle">正在自动匹配同名字幕…</string>
+    <string name="video_import_saved_locked">已经导入到动画库。这一集在同一系列的上一集之后解锁，也可以用 6 颗小星星提前解锁。</string>
     <string name="video_import_subtitle_auto_matched">已自动匹配同名字幕：%1$s</string>
 
     <!-- ==================== 学习页 ==================== -->
@@ -320,7 +321,7 @@
 
     <!-- ==================== 家长账号 ==================== -->
     <string name="account_title">家长账号</string>
-    <string name="account_intro">登录后可以同步生词本和奖励。AI 功能需要有效会员。</string>
+    <string name="account_intro">孩子熏听、看动画和背单词不需要登录；家长登录后可同步生词本和星星奖励，并管理会员与 AI 功能。</string>
     <string name="account_email">邮箱</string>
     <string name="account_password">密码</string>
     <string name="account_display_name">昵称</string>
@@ -527,4 +528,90 @@
     <string name="video_ai_title">AI 功能</string>
     <string name="account_privacy_view">查看隐私说明</string>
     <string name="account_privacy_policy_body">《猫听听家长同意与隐私说明》（版本 2026-12）\n\n1. 使用对象：本应用面向家长和 5–10 岁儿童。账号由家长创建和管理，儿童不在应用内注册账号。\n\n2. 账号信息：注册时提供邮箱、昵称和密码。密码只以单向哈希保存在后端，不保存明文；邮箱用于登录和家长联系。\n\n3. 学习数据：动画、字幕、收藏单词时的画面快照和原句音频、跟读录音保存在本机。登录家长账号后，生词本文字内容（词语与例句）和奖励会同步到后端，用于多设备恢复和游戏联动；画面快照和音频不会同步。\n\n4. AI 功能：只有开通有效会员并完成家长同意后才能使用。AI 字幕只上传从视频中提取的音频（不上传画面），AI 发音评测只上传当次跟读录音，AI 小老师只发送单词和例句文本。这些内容交给所配置的 AI 服务提供方处理，用于完成当次请求；请不要在录音或例句中提供敏感个人信息。\n\n5. 删除：注销账号会删除后端账号、同步快照和奖励记录；本机学习数据不会自动删除，你可以在系统设置中清除应用数据。\n\n6. 未成年人保护：应用不包含广告或社交功能，不收集儿童姓名、位置、通讯录等信息。AI 生成内容可能不准确，请家长陪同使用。\n\n如有问题，请联系应用发布者（上线前请补充有效联系方式）。</string>
+
+    <!-- ==================== 学习星球 / 时间银行 / 奖励规则 ==================== -->
+    <string name="learning_hub_title">学习星球</string>
+    <string name="learning_hub_hero_title">今天已学英语 %1$d 分钟</string>
+    <string name="learning_hub_hero_title_under_one">今天开始学英语啦</string>
+    <string name="learning_hub_hero_goal">每日目标 %1$d 分钟 · %2$s</string>
+    <string name="learning_hub_hero_done">今日目标达成啦！</string>
+    <string name="learning_hub_hero_remaining">还差 %1$d 分钟</string>
+    <string name="learning_hub_stat_english">英语熏听</string>
+    <string name="learning_hub_stat_chinese">中文熏听</string>
+    <string name="learning_hub_stat_video">看动画学习</string>
+    <string name="learning_hub_minutes">%1$d 分钟</string>
+    <string name="learning_hub_minutes_under_one">不到 1 分钟</string>
+    <string name="learning_hub_sync_title">学习记录与同步</string>
+    <string name="learning_hub_sync_offline">当前离线 · 数据已保存在本机，联网后会自动同步</string>
+    <string name="learning_hub_sync_logged_out">未登录家长账号 · 本机可以正常学习，登录后同步生词本和星星</string>
+    <string name="learning_hub_sync_syncing">正在同步生词本和星星…</string>
+    <string name="learning_hub_sync_error">上次同步没有成功 · 点这里重试</string>
+    <string name="learning_hub_start_watch">去看动画</string>
+    <string name="learning_hub_sync_waiting">已登录家长账号 · 点下面按钮同步生词本和星星</string>
+    <string name="learning_hub_sync_done">已同步 · %1$s</string>
+    <string name="learning_hub_sync_action_login">去登录家长账号</string>
+    <string name="learning_hub_sync_action_retry">立即同步</string>
+    <string name="learning_hub_sync_note">视频、字幕、学习进度和今天的时长只保存在本机；生词本和星星（包括提前解锁记录）会跟随家长账号同步。</string>
+    <string name="learning_hub_exchange_title">英语时间换中文时间</string>
+    <string name="learning_hub_exchange_off">家长没有开启兑换。开启后，英语学习 1 分钟可以换中文熏听 1 分钟，每天最多 30 分钟。</string>
+    <string name="learning_hub_exchange_on_ready">已开启 · 今天英语学习 %1$s，最多可以听 %2$s中文</string>
+    <string name="learning_hub_exchange_on_starting">已开启 · 今天英语学习不到 1 分钟，再积累一点就能换中文熏听时间啦</string>
+    <string name="learning_hub_exchange_on_used">已开启 · 中文已经听了 %1$s，还可以听 %2$s</string>
+    <string name="learning_hub_exchange_note">中文是孩子的母语，默认不限制。开启后也请把它当作“先输入英语，再自由听中文”的温和平衡。</string>
+    <string name="learning_hub_rewards_title">小星星与奖励规则</string>
+    <string name="learning_hub_stars_balance">现在有 %1$d 颗小星星</string>
+    <string name="learning_hub_rule_time">每专注看动画 10 分钟，得到 1 颗小星星（每天最多 3 颗）</string>
+    <string name="learning_hub_rule_quiz">每 30 秒左右（约 2–6 句）只有 1 道小练习，不打断看动画；小练习第一次就答对得 1 颗星，整集 5 道结课挑战第一次答对得 1–3 颗星</string>
+    <string name="learning_hub_rule_spend">小星星可以提前解锁下一集动画；家长开启「英语时间换中文时间」后，英语学习时间也可以按 1:1 换成中文熏听时间</string>
+    <string name="learning_hub_unlock_next">用 %1$d 颗星提前解锁《%2$s》</string>
+    <string name="learning_hub_no_locked">没有等待解锁的动画</string>
+    <string name="learning_hub_unlock_hint">不花星星也能完成上一集免费解锁；提前解锁只是多一个选择。</string>
+    <string name="learning_hub_wordbook_title">生词本管理</string>
+    <string name="learning_hub_wordbook_summary">已收藏 %1$d 个词 · 今天待复习 %2$d 个</string>
+    <string name="learning_hub_wordbook_manage">管理生词本</string>
+    <string name="learning_hub_wordbook_review">复习 %1$d 个词</string>
+    <string name="learning_hub_wordbook_review_all">复习全部生词</string>
+    <string name="learning_hub_wordbook_empty">还没有生词。看动画时按确认键选词，就能把喜欢的词收进生词本。</string>
+    <string name="learning_hub_wordbook_listen_note">熏听时不会弹出题目，保护孩子的沉浸感；想挑战时，可以来这里复习今天遇到的词。</string>
+    <string name="learning_hub_report">看家长学习报告</string>
+    <string name="learning_hub_refresh">刷新今天的记录</string>
+    <string name="unlock_lesson_title">《%1$s》还没解锁</string>
+    <string name="unlock_lesson_body_enough">完成上一集可以免费解锁。\n也可以用 %2$d 颗小星星提前解锁，你现在有 %3$d 颗。</string>
+    <string name="unlock_lesson_body_not_enough">完成上一集就能免费解锁。\n提前解锁需要 %2$d 颗星，你现在有 %3$d 颗；看动画、答题都能继续攒星星。</string>
+    <string name="unlock_lesson_use_stars">用 %1$d 颗星解锁</string>
+    <string name="unlock_lesson_need_more">星星还不够</string>
+    <string name="unlock_lesson_later">先去完成上一集</string>
+    <string name="unlock_lesson_stars_short">星星还不够，先去完成上一集或做做小练习吧</string>
+    <string name="unlock_lesson_success">用星星解锁成功，可以看这一集啦</string>
+    <string name="unlock_lesson_failed">解锁没有成功，请再试一次</string>
+    <string name="reward_time_star_title">专注看动画 %1$d 分钟</string>
+    <string name="reward_time_star_detail">认真看动画的小奖励</string>
+    <string name="reward_time_star_toast">专注看动画 %1$d 分钟，得到 1 颗小星星！</string>
+    <string name="usage_block_chinese_exchange_required">中文熏听时间用完啦。再去学一会儿英语（熏听或看动画），就能换更多中文时间。</string>
+    <string name="usage_limits_goal_title">每日英语小目标</string>
+    <string name="usage_limits_goal_summary">每天想让孩子学多少分钟英语（熏听 + 看动画）</string>
+    <string name="usage_limits_goal_pick">选择每日英语小目标</string>
+    <string name="usage_limits_exchange_title">英语时间换中文时间</string>
+    <string name="usage_limits_exchange_summary">英文熏听和看动画 1 分钟 = 中文熏听 1 分钟，每天最多 30 分钟</string>
+    <string name="usage_limits_exchange_on">已开启（1:1）</string>
+    <string name="usage_limits_exchange_off">未开启（不限制）</string>
+    <string name="usage_limits_section_learning">学习目标与时间银行</string>
+    <string name="usage_limits_exchange_confirm_title">开启「英语时间换中文时间」？</string>
+    <string name="usage_limits_exchange_confirm_body">开启后，孩子听中文内容前需要先积累英语熏听或看动画时间：1 分钟英语学习 = 1 分钟中文熏听，每天最多 30 分钟。\n\n默认关闭是因为中文是孩子的母语，不需要“挣”。如果你希望帮助孩子先输入英语、再听中文，可以开启；随时可以关闭。</string>
+    <string name="usage_limits_exchange_enable">开启</string>
+    <string name="usage_limits_today_summary_v2">今日已用：英语熏听 %1$s · 中文熏听 %2$s · 看动画 %3$s</string>
+    <string name="parent_gate_title">家长验证</string>
+    <string name="parent_gate_message">这里属于家长模式，请输入家长锁密码继续。</string>
+    <string name="parent_gate_too_many_attempts">密码错误次数太多，请先到家长锁里重置密码。</string>
+    <string name="rewards_spend_stars">使用 %1$d 颗星</string>
+    <string name="rewards_rule_hint">小星星可以提前解锁下一集动画；余额随家长账号同步。英语时间换中文时间由家长在「使用限制」中开启。</string>
+    <string name="quiz_kind_practice">小练习 · %1$s</string>
+    <string name="quiz_kind_challenge">结课挑战 · %1$s</string>
+    <string name="quiz_type_word_meaning">选词义</string>
+    <string name="quiz_type_meaning_to_word">中译英</string>
+    <string name="quiz_type_sentence_blank">补全句子</string>
+    <string name="quiz_practice_hint">答错没关系，再想一想，直到学会</string>
+    <string name="quiz_challenge_hint">先自己想一想，答对就能为整集赢得星星</string>
+    <string name="quiz_feedback_correct_first">第一次就答对！这颗星拿到啦。</string>
+    <string name="quiz_feedback_correct_retry">这次答对啦！再记一记。</string>
 </resources>

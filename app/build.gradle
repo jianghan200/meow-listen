@@ -128,6 +128,7 @@ dependencies {
     implementation 'io.coil-kt:coil:1.0.0'
 
     implementation 'com.google.code.gson:gson:2.9.0'
+    implementation 'com.google.zxing:core:3.5.3'
     implementation "androidx.media3:media3-exoplayer:$media3_version"
     implementation "androidx.media3:media3-exoplayer-hls:$media3_version"
     implementation "androidx.media3:media3-ui:$media3_version"

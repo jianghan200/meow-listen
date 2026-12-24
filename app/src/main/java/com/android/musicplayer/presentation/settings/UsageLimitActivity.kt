@@ -12,13 +12,17 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityUsageLimitsBinding
+import com.android.musicplayer.learning.progress.LearningProgressStore
 import com.android.musicplayer.usage.ActivityLimit
 import com.android.musicplayer.usage.ListeningLanguage
 import com.android.musicplayer.usage.UsageActivity
 import com.android.musicplayer.usage.UsageLimitController
+import com.android.musicplayer.presentation.parent.ParentGate
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 
 /** 家长设置：熏听/视频总时长、单次时长、休息与中英文轮换。 */
 class UsageLimitActivity : AppCompatActivity() {
@@ -28,11 +32,14 @@ class UsageLimitActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityUsageLimitsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        unlocked = savedInstanceState?.getBoolean(STATE_UNLOCKED)
-            ?: intent.getBooleanExtra(EXTRA_PARENT_UNLOCKED, false)
+        unlocked = (savedInstanceState?.getBoolean(STATE_UNLOCKED)
+            ?: intent.getBooleanExtra(EXTRA_PARENT_UNLOCKED, false)) ||
+            ParentGate.isSessionUnlocked()
 
         setupStatusBar()
         setSupportActionBar(binding.toolbar)
@@ -41,6 +48,7 @@ class UsageLimitActivity : AppCompatActivity() {
 
         bindIcons()
         bindRows()
+        if (isTv) setupTvFocus()
 
         val locked = AppPreferences.isParentalLockEnabled(this) && !unlocked
         binding.usageScrollContainer.visibility = if (locked) View.GONE else View.VISIBLE
@@ -48,6 +56,31 @@ class UsageLimitActivity : AppCompatActivity() {
             showLockGate { finish() }
         } else {
             refresh()
+        }
+    }
+
+    private fun setupTvFocus() {
+        val rows = listOf(
+            binding.rowListenDaily.root,
+            binding.rowListenSession.root,
+            binding.rowListenRest.root,
+            binding.rowVideoDaily.root,
+            binding.rowVideoSession.root,
+            binding.rowVideoRest.root,
+            binding.rowRotationEnglish.root,
+            binding.rowRotationChinese.root,
+            binding.rowLearningGoal.root,
+            binding.rowTimeExchange.root,
+            binding.rowResetToday.root
+        )
+        rows.forEach { TvFocusStyler.install(it, 1.01f) }
+        binding.root.post {
+            if (!::binding.isInitialized || isFinishing) return@post
+            if (!binding.usageScrollContainer.isShown) return@post
+            val target = binding.rowListenDaily.root
+            if (target.isShown && !target.hasFocus()) {
+                if (!target.requestFocus()) target.requestFocusFromTouch()
+            }
         }
     }
 
@@ -96,6 +129,8 @@ class UsageLimitActivity : AppCompatActivity() {
             binding.rowVideoRest.rowIcon to R.color.lilac,
             binding.rowRotationEnglish.rowIcon to R.color.mint,
             binding.rowRotationChinese.rowIcon to R.color.mint,
+            binding.rowLearningGoal.rowIcon to R.color.surface_tint_cream,
+            binding.rowTimeExchange.rowIcon to R.color.sky,
             binding.rowResetToday.rowIcon to R.color.destructive_container
         ).forEach { (icon, color) ->
             icon.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(color))
@@ -108,6 +143,8 @@ class UsageLimitActivity : AppCompatActivity() {
         binding.rowVideoRest.rowIcon.setImageResource(R.drawable.ic_timer_24)
         binding.rowRotationEnglish.rowIcon.setImageResource(R.drawable.ic_settings_audio)
         binding.rowRotationChinese.rowIcon.setImageResource(R.drawable.ic_settings_audio)
+        binding.rowLearningGoal.rowIcon.setImageResource(R.drawable.ic_star)
+        binding.rowTimeExchange.rowIcon.setImageResource(R.drawable.ic_growth_24)
         binding.rowResetToday.rowIcon.setImageResource(R.drawable.ic_settings_clean)
 
         binding.rowListenDaily.rowTitle.setText(R.string.usage_limits_listening_daily)
@@ -126,6 +163,11 @@ class UsageLimitActivity : AppCompatActivity() {
 
         binding.rowRotationEnglish.rowTitle.setText(R.string.usage_limits_rotation_english)
         binding.rowRotationEnglish.rowSummary.setText(R.string.usage_limits_rotation_english_summary)
+        binding.rowLearningGoal.rowTitle.setText(R.string.usage_limits_goal_title)
+        binding.rowLearningGoal.rowSummary.setText(R.string.usage_limits_goal_summary)
+        binding.rowTimeExchange.rowTitle.setText(R.string.usage_limits_exchange_title)
+        binding.rowTimeExchange.rowSummary.setText(R.string.usage_limits_exchange_summary)
+
         binding.rowRotationChinese.rowTitle.setText(R.string.usage_limits_rotation_chinese)
         binding.rowRotationChinese.rowSummary.setText(R.string.usage_limits_rotation_chinese_summary)
 
@@ -215,6 +257,42 @@ class UsageLimitActivity : AppCompatActivity() {
                 refresh()
             }
         }
+        binding.rowLearningGoal.root.setOnClickListener {
+            pickMinutes(
+                R.string.usage_limits_goal_pick,
+                GOAL_OPTIONS,
+                AppPreferences.getDailyEnglishGoalMinutes(this),
+                zeroLabelRes = R.string.usage_limits_value_unlimited
+            ) { minutes ->
+                AppPreferences.setDailyEnglishGoalMinutes(this, minutes.coerceAtLeast(5))
+                LearningProgressStore.refresh(this)
+                refresh()
+            }
+        }
+        binding.rowTimeExchange.root.setOnClickListener {
+            if (AppPreferences.isEnglishTimeExchangeEnabled(this)) {
+                AppPreferences.setEnglishTimeExchangeEnabled(this, false)
+                LearningProgressStore.refresh(this)
+                refresh()
+            } else {
+                val dialog = AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+                    .setTitle(R.string.usage_limits_exchange_confirm_title)
+                    .setMessage(R.string.usage_limits_exchange_confirm_body)
+                    .setPositiveButton(R.string.usage_limits_exchange_enable) { _, _ ->
+                        AppPreferences.setEnglishTimeExchangeEnabled(this, true)
+                        LearningProgressStore.refresh(this)
+                        refresh()
+                    }
+                    .setNegativeButton(R.string.settings_cancel, null)
+                    .create()
+                dialog.setOnShowListener {
+                    if (TvMode.isTelevision(this)) {
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.requestFocus()
+                    }
+                }
+                dialog.show()
+            }
+        }
         binding.rowResetToday.root.setOnClickListener { confirmResetToday() }
     }
 
@@ -228,15 +306,14 @@ class UsageLimitActivity : AppCompatActivity() {
         val settings = AppPreferences.getUsageLimitSettings(this)
         val listenLimit = settings.listening
         val videoLimit = settings.video
+        LearningProgressStore.refresh(this)
+        val stats = LearningProgressStore.state.value
 
         binding.usageTodaySummary.text = getString(
-            R.string.usage_limits_today_summary,
-            ListeningTimeFormatter.format(
-                UsageLimitController.usedTodayMillis(this, UsageActivity.LISTENING)
-            ),
-            ListeningTimeFormatter.format(
-                UsageLimitController.usedTodayMillis(this, UsageActivity.VIDEO)
-            )
+            R.string.usage_limits_today_summary_v2,
+            ListeningTimeFormatter.format(stats.englishListenMs),
+            ListeningTimeFormatter.format(stats.chineseListenMs),
+            ListeningTimeFormatter.format(stats.videoStudyMs)
         )
 
         bindValue(binding.rowListenDaily, listenLimit.dailyMinutes, daily = true)
@@ -247,6 +324,19 @@ class UsageLimitActivity : AppCompatActivity() {
         bindValue(binding.rowVideoRest, videoLimit.restMinutes, rest = true)
         bindValue(binding.rowRotationEnglish, settings.rotationEnglishMinutes, rotation = true)
         bindValue(binding.rowRotationChinese, settings.rotationChineseMinutes, rotation = true)
+        binding.rowLearningGoal.rowValue.visibility = View.VISIBLE
+        binding.rowLearningGoal.rowValue.text = getString(
+            R.string.usage_limits_value_minutes,
+            AppPreferences.getDailyEnglishGoalMinutes(this)
+        )
+        binding.rowTimeExchange.rowValue.visibility = View.VISIBLE
+        binding.rowTimeExchange.rowValue.text = getString(
+            if (AppPreferences.isEnglishTimeExchangeEnabled(this)) {
+                R.string.usage_limits_exchange_on
+            } else {
+                R.string.usage_limits_exchange_off
+            }
+        )
 
         binding.usageRotationSummary.text = if (settings.languageRotationEnabled) {
             val phase = UsageLimitController.currentRotationPhase(this)
@@ -292,7 +382,7 @@ class UsageLimitActivity : AppCompatActivity() {
             if (minutes <= 0) getString(zeroLabelRes)
             else getString(R.string.usage_limits_value_minutes, minutes)
         }.toTypedArray()
-        AlertDialog.Builder(this, R.style.AppTheme_TimerDialog)
+        val dialog = AlertDialog.Builder(this, R.style.AppTheme_TimerDialog)
             .setTitle(titleRes)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 onSelected(options[which])
@@ -300,6 +390,13 @@ class UsageLimitActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.settings_cancel, null)
             .show()
+        if (TvMode.isTelevision(this)) {
+            dialog.window?.decorView?.post {
+                dialog.listView?.let { list ->
+                    if (!list.hasFocus()) list.requestFocus()
+                }
+            }
+        }
     }
 
     private fun confirmResetToday() {
@@ -329,10 +426,14 @@ class UsageLimitActivity : AppCompatActivity() {
             .setOnCancelListener { onCancel() }
             .create()
         dialog.show()
+        if (TvMode.isTelevision(this)) {
+            dialog.window?.decorView?.post { if (input.isShown) input.requestFocus() }
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val pin = input.text.toString()
             if (AppPreferences.verifyPin(this, pin)) {
                 unlocked = true
+                ParentGate.markUnlocked()
                 dialog.dismiss()
                 binding.usageScrollContainer.visibility = View.VISIBLE
                 refresh()
@@ -360,6 +461,7 @@ class UsageLimitActivity : AppCompatActivity() {
         private const val STATE_UNLOCKED = "state_unlocked"
         private val DAILY_OPTIONS = intArrayOf(0, 15, 30, 45, 60, 90, 120, 180)
         private val SESSION_OPTIONS = intArrayOf(0, 10, 15, 20, 30, 45, 60, 90)
+        private val GOAL_OPTIONS = intArrayOf(10, 15, 20, 30, 45, 60)
         private val REST_OPTIONS = intArrayOf(0, 5, 10, 15, 20, 30, 45, 60)
         private val ROTATION_OPTIONS = intArrayOf(0, 5, 10, 15, 20, 30, 45, 60)
     }

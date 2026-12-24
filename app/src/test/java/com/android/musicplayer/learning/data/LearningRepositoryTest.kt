@@ -143,6 +143,78 @@ class LearningRepositoryTest {
     }
 
     @Test
+    fun grantRewardIsIdempotentAndSpendingCannotOverdrawStars() = runBlocking {
+        assertTrue(lessons.grantReward("test:gift", "STAR", "小奖励", null, 2))
+        assertFalse(lessons.grantReward("test:gift", "STAR", "小奖励", null, 2))
+        assertEquals(2, lessons.getAllRewards().sumOf { it.stars })
+
+        assertFalse(lessons.spendStars(3, "兑换", null))
+        assertEquals(2, lessons.getAllRewards().sumOf { it.stars })
+        assertTrue(lessons.spendStars(2, "兑换中文时间", "兑换 10 分钟"))
+        assertEquals(0, lessons.getAllRewards().sumOf { it.stars })
+        assertTrue(lessons.getAllRewards().any { it.type == "SPEND" && it.stars == -2 })
+    }
+
+    @Test
+    fun starsUnlockTheNextLockedLessonOnce() = runBlocking {
+        val first = import("Episode 1")
+        val second = import("Episode 2")
+        assertTrue(lessons.getLessonDetail(first)!!.summary.unlocked)
+        assertFalse(lessons.getLessonDetail(second)!!.summary.unlocked)
+
+        // Not enough stars yet.
+        assertTrue(lessons.grantReward("test:five", "STAR", "星星", null, 5))
+        assertFalse(lessons.unlockLessonWithStars(second, 6))
+        assertFalse(lessons.getLessonDetail(second)!!.summary.unlocked)
+
+        // Sixth star arrives, then unlock spends exactly 6 stars and unlocks.
+        assertTrue(lessons.grantReward("test:six", "STAR", "星星", null, 1))
+        assertTrue(lessons.unlockLessonWithStars(second, 6))
+        assertTrue(lessons.getLessonDetail(second)!!.summary.unlocked)
+        assertEquals(
+            lessons.getLessonDetail(second)!!.segments.size,
+            lessons.getLessonDetail(second)!!.unlockedSegmentCount
+        )
+        assertEquals(0, lessons.getAllRewards().sumOf { it.stars })
+        assertFalse(lessons.unlockLessonWithStars(second, 6))
+        assertEquals(0, lessons.getAllRewards().sumOf { it.stars })
+    }
+
+    @Test
+    fun lessonsInDifferentFoldersUnlockIndependently() = runBlocking {
+        suspend fun importFolder(folder: String, name: String): String = lessons.importLesson(
+            LessonImportInput(
+                title = name,
+                videoUri = "file:///storage/disk/$folder/$name.mp4",
+                videoDisplayName = "$name.mp4",
+                videoMimeType = "video/mp4",
+                videoDurationMs = 12_000,
+                thumbnailPath = null,
+                subtitleSource = SubtitleSource.SRT,
+                cues = cues()
+            )
+        )
+        val seriesAFirst = importFolder("SeriesA", "01")
+        val seriesBFirst = importFolder("SeriesB", "01")
+        val seriesASecond = importFolder("SeriesA", "02")
+
+        assertTrue(lessons.getLessonDetail(seriesAFirst)!!.summary.unlocked)
+        assertTrue(lessons.getLessonDetail(seriesBFirst)!!.summary.unlocked)
+        assertFalse(lessons.getLessonDetail(seriesASecond)!!.summary.unlocked)
+    }
+
+    @Test
+    fun unlockLessonMakesANewlyImportedLessonAvailableImmediately() = runBlocking {
+        import("Episode 1")
+        val second = import("Episode 2")
+        assertFalse(lessons.getLessonDetail(second)!!.summary.unlocked)
+        lessons.unlockLesson(second)
+        val unlocked = lessons.getLessonDetail(second)!!
+        assertTrue(unlocked.summary.unlocked)
+        assertEquals(unlocked.segments.size, unlocked.unlockedSegmentCount)
+    }
+
+    @Test
     fun legacySequentialUnlockCountIsNormalizedToWholeLesson() = runBlocking {
         val id = import("Episode 1")
         val progress = db.lessonProgressDao.get(id)!!

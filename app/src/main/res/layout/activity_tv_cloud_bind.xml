@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/tv_cloud_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/backgroundColor"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/tv_gutter"
+    android:paddingTop="18dp"
+    android:paddingEnd="@dimen/tv_gutter"
+    android:paddingBottom="18dp"
+    tools:context=".presentation.tv.TvCloudBindActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/tv_cloud_back"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_circle_icon"
+            android:contentDescription="@string/tv_cloud_back"
+            android:padding="11dp"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/iconColor" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:text="@string/tv_cloud_bind_title"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/tv_cloud_qr_card"
+            android:layout_width="344dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_tv_qr_card"
+            android:clipToOutline="true"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <FrameLayout
+                android:layout_width="300dp"
+                android:layout_height="300dp">
+
+                <ImageView
+                    android:id="@+id/tv_cloud_qr_image"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#FFFFFF"
+                    android:contentDescription="@string/tv_cloud_qr_desc"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/tv_cloud_qr_progress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:visibility="gone"
+                    app:indicatorColor="@color/colorPrimary"
+                    app:indicatorSize="56dp"
+                    app:trackColor="@color/progressBarBackground"
+                    app:trackThickness="5dp" />
+
+                <ImageView
+                    android:id="@+id/tv_cloud_qr_result_icon"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_check"
+                    android:visibility="gone"
+                    app:tint="@color/success" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tv_cloud_qr_caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:maxLines="2"
+                android:text="@string/tv_cloud_qr_caption"
+                android:textColor="#402B2C"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="28dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_cloud_status_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/tv_cloud_status_disconnected"
+                android:textColor="@color/colorTextAccent"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="等待手机扫码" />
+
+            <TextView
+                android:id="@+id/tv_cloud_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/tv_cloud_title_disconnected"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="32sp"
+                android:textStyle="bold"
+                tools:text="用手机扫码绑定百度网盘" />
+
+            <TextView
+                android:id="@+id/tv_cloud_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="3dp"
+                android:text="@string/tv_cloud_body_disconnected"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="16sp"
+                tools:text="在手机上授权后，电视会自动连接，不需要在电视上输入账号密码。" />
+
+            <TextView
+                android:id="@+id/tv_cloud_steps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="5dp"
+                android:text="@string/tv_cloud_steps_disconnected"
+                android:textColor="@color/colorTextPrimary"
+                android:textSize="15sp"
+                tools:text="1. 点「生成二维码」…" />
+
+            <TextView
+                android:id="@+id/tv_cloud_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="3"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="14sp"
+                android:visibility="gone"
+                tools:text="网络连接失败，请检查网络后重试"
+                tools:visibility="visible" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tv_cloud_primary_action"
+                    style="@style/TvPrimaryAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tv_cloud_primary_generate" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tv_cloud_secondary_action"
+                    style="@style/TvSecondaryAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/tv_cloud_secondary_back" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

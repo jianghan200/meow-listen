@@ -14,7 +14,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityWordbookBinding
 import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -27,6 +29,8 @@ class WordbookActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityWordbookBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -63,6 +67,7 @@ class WordbookActivity : AppCompatActivity() {
                     .putExtra(WordReviewActivity.EXTRA_REVIEW_ALL, due <= 0)
             )
         }
+        if (isTv) setupTvMode()
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -70,6 +75,36 @@ class WordbookActivity : AppCompatActivity() {
                     .collect { (words, due) ->
                         render(words, due)
                     }
+            }
+        }
+    }
+
+    private fun setupTvMode() {
+        TvFocusStyler.install(binding.wordbookReviewButton, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        TvFocusStyler.install(
+            binding.wordbookEmpty.emptyStateAction,
+            TvFocusStyler.BUTTON_FOCUS_SCALE
+        )
+    }
+
+    private var tvFocusRequested = false
+    private var tvLastEntryCount: Int? = null
+
+    private fun requestTvFocus(entryCount: Int) {
+        if (!TvMode.isTelevision(this)) return
+        if (tvFocusRequested && tvLastEntryCount == entryCount) return
+        tvFocusRequested = true
+        tvLastEntryCount = entryCount
+        binding.root.post {
+            if (isFinishing || isDestroyed) return@post
+            val current = currentFocus
+            if (current != null && current.isShown) return@post
+            if (entryCount > 0) {
+                binding.wordbookReviewButton.requestFocus()
+            } else if (binding.wordbookEmpty.emptyStateAction.isShown) {
+                if (!binding.wordbookEmpty.emptyStateAction.requestFocus()) {
+                    binding.wordbookEmpty.emptyStateAction.requestFocusFromTouch()
+                }
             }
         }
     }
@@ -85,6 +120,7 @@ class WordbookActivity : AppCompatActivity() {
         binding.wordbookReviewButton.setText(
             if (due > 0) R.string.wordbook_review else R.string.wordbook_review_all
         )
+        requestTvFocus(entries.size)
     }
 
     private fun showWordSheet(entry: WordbookEntry) {

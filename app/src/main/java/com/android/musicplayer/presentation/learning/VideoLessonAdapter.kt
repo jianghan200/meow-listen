@@ -12,6 +12,8 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ItemVideoLessonBinding
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
+import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.utils.TvMode
 import java.io.File
 
 class VideoLessonAdapter(
@@ -40,6 +42,13 @@ class VideoLessonAdapter(
     inner class LessonViewHolder(
         private val binding: ItemVideoLessonBinding
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            if (TvMode.isTelevision(binding.root.context)) {
+                TvFocusStyler.install(binding.root, 1.03f)
+                TvFocusStyler.install(binding.lessonMore, TvFocusStyler.BUTTON_FOCUS_SCALE)
+            }
+        }
 
         fun bind(item: LessonSummary) = with(binding) {
             val context = root.context

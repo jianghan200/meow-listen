@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,8 +24,11 @@ import com.android.musicplayer.databinding.ItemListeningBarBinding
 import com.android.musicplayer.databinding.ItemListeningHistoryBinding
 import com.android.musicplayer.domain.repository.ListeningStatsRepository
 import com.android.musicplayer.presentation.songplayer.SongPlayerActivity
+import com.android.musicplayer.presentation.tv.TvScrollKeys
 import com.android.musicplayer.utils.AudioFormats
 import com.android.musicplayer.utils.ListeningTimeFormatter
+import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +48,9 @@ class ListeningHistoryActivity : AppCompatActivity() {
     private var historyItems: List<ListeningHistoryItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityListeningHistoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -51,6 +58,11 @@ class ListeningHistoryActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.setDisplayShowHomeEnabled(true)
+        if (isTv) {
+            TvScrollKeys.install(
+                binding.root.findViewById<NestedScrollView>(R.id.history_scroll)
+            )
+        }
 
         binding.hourlyRecyclerView.setup(hourlyAdapter)
         binding.weekRecyclerView.setup(weekAdapter)
@@ -226,7 +238,13 @@ class ListeningHistoryActivity : AppCompatActivity() {
                     item.folderName ?: itemView.context.getString(R.string.home_folder_placeholder)
                 )
                 binding.historyTime.text = ListeningTimeFormatter.format(item.listenedMillis)
-                binding.root.setOnClickListener { onItemClick(item) }
+                if (TvMode.isTelevision(itemView.context)) {
+                    binding.root.isClickable = false
+                    binding.root.isFocusable = false
+                    binding.root.setOnClickListener(null)
+                } else {
+                    binding.root.setOnClickListener { onItemClick(item) }
+                }
             }
         }
     }

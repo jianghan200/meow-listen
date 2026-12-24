@@ -105,6 +105,15 @@
                     </com.android.musicplayer.presentation.StorybookCard>
 
                     <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_3"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/rewards_rule_hint"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="@dimen/text_caption" />
+
+                    <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_5"

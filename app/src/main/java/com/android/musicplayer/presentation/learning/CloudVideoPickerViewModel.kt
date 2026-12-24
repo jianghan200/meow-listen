@@ -144,6 +144,16 @@ class CloudVideoPickerViewModel(
     }
 
     /**
+     * Instant lookup constrained to rows already loaded on the panel. Selecting a video
+     * never triggers extra folder requests; the user can still attach any subtitle later.
+     */
+    fun findLoadedMatchingSubtitle(video: CloudFile): CloudFile? {
+        if (_state.value.mode != CloudPickMode.VIDEO) return null
+        val loaded = _state.value.items.filterIsInstance<CloudPickerRow.File>().map { it.file }
+        return CloudSubtitleMatcher.bestMatch(video, loaded)
+    }
+
+    /**
      * Searches the video's folder for a same-name SRT/VTT sidecar.  Already-loaded
      * rows are checked first, then remaining pages are scanned (bounded), so the
      * common case costs no extra request and a large folder cannot spin forever.

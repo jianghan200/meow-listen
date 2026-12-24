@@ -21,7 +21,9 @@ import kotlinx.coroutines.launch
 data class SyncUiState(
     val syncing: Boolean = false,
     val lastSyncedAt: Long? = null,
-    val error: Boolean = false
+    val error: Boolean = false,
+    /** 当前是否有可用网络；离线时本地照常学习，联网后自动补同步。 */
+    val online: Boolean = true
 )
 
 sealed interface SyncEvent {
@@ -66,9 +68,16 @@ class LearningSyncManager(
         }
     }
 
+    fun setOnline(online: Boolean) {
+        val wasOnline = _state.value.online
+        _state.update { it.copy(online = online) }
+        if (online && !wasOnline) requestSync()
+    }
+
     fun requestSync() {
         if (!api.isConfigured) return
         if (accountRepository.currentToken() == null) return
+        if (!_state.value.online) return
         if (syncJob?.isActive == true) return
         syncJob = scope.launch { runSync() }
     }
@@ -179,7 +188,7 @@ class LearningSyncManager(
         val current = _state.value
         if (current.lastSyncedAt == null && !current.syncing && !current.error) return
         prefs.edit().remove(KEY_LAST_SYNC).apply()
-        _state.value = SyncUiState()
+        _state.value = SyncUiState(online = current.online)
     }
 
     companion object {

@@ -55,16 +55,23 @@
     <string name="tv_growth_stars_value">%1$d 颗</string>
     <string name="tv_growth_words_label">待复习单词</string>
     <string name="tv_growth_words_value">%1$d 个</string>
+    <string name="tv_growth_hub">学习星球</string>
     <string name="tv_growth_rewards">我的奖励</string>
     <string name="tv_growth_report">学习报告</string>
     <string name="tv_growth_history">听歌记录</string>
 
     <string name="tv_settings_title">家长设置</string>
-    <string name="tv_settings_subtitle">动画、账号和电视端设置都在这里</string>
+    <string name="tv_settings_subtitle">家长模式 · 修改动画、账号和使用限制前需要家长验证</string>
     <string name="tv_setting_manage_title">动画管理</string>
     <string name="tv_setting_manage_desc">导入、重命名或删除动画</string>
     <string name="tv_setting_import_title">导入新动画</string>
     <string name="tv_setting_import_desc">从手机或百度网盘选择动画和字幕</string>
+    <string name="tv_setting_cloud_title">百度网盘</string>
+    <string name="tv_setting_cloud_desc">用手机扫码绑定，选择网盘里的动画和字幕</string>
+    <string name="tv_setting_cloud_connected">已连接：%1$s</string>
+    <string name="tv_setting_cloud_waiting">等待手机扫码授权</string>
+    <string name="tv_setting_cloud_unconfigured">服务未配置，暂时无法绑定</string>
+    <string name="tv_setting_cloud_expired">授权已失效，点这里重新扫码绑定</string>
     <string name="tv_setting_account_title">家长账号</string>
     <string name="tv_setting_account_desc">同步生词本、查看会员和学习报告</string>
     <string name="tv_setting_app_title">应用设置</string>
@@ -78,4 +85,81 @@
     <string name="tv_now_playing_next">下一首</string>
     <string name="tv_empty_music">还没有音乐，请家长先在手机上的猫听听里添加音乐文件夹</string>
     <string name="tv_folder_empty_toast">这个文件夹里还没有音乐</string>
+
+    <!-- ==================== 百度网盘扫码绑定 ==================== -->
+    <string name="tv_cloud_bind_title">绑定百度网盘</string>
+    <string name="tv_cloud_back">返回</string>
+    <string name="tv_cloud_qr_desc">百度网盘绑定二维码</string>
+    <string name="tv_cloud_qr_caption">微信或相机扫一扫</string>
+    <string name="tv_cloud_qr_generating">正在生成二维码…</string>
+    <string name="tv_cloud_connected_caption">已连接百度网盘</string>
+    <string name="tv_cloud_unavailable_caption">暂时无法绑定</string>
+    <string name="tv_cloud_waiting_caption">用手机扫码，在百度页面确认授权</string>
+    <string name="tv_cloud_status_generating">正在准备二维码</string>
+    <string name="tv_cloud_status_waiting">等待手机扫码</string>
+    <string name="tv_cloud_status_network">网络不稳定，继续等待授权</string>
+    <string name="tv_cloud_status_connected">已连接</string>
+    <string name="tv_cloud_status_disconnected">尚未绑定</string>
+    <string name="tv_cloud_status_unconfigured">服务未配置</string>
+    <string name="tv_cloud_title_scan">用手机扫码绑定百度网盘</string>
+    <string name="tv_cloud_title_connected">百度网盘已绑定</string>
+    <string name="tv_cloud_title_disconnected">连接孩子的百度网盘</string>
+    <string name="tv_cloud_title_unconfigured">百度网盘暂时不可用</string>
+    <string name="tv_cloud_body_scan">在手机上授权后，电视会自动连接，不需要在电视上输入账号密码。</string>
+    <string name="tv_cloud_body_connected">当前账号：%1$s\n授权范围：%2$s</string>
+    <string name="tv_cloud_body_disconnected">绑定后可以在电视上直接选择网盘里的动画和字幕，授权在百度官方页面完成。</string>
+    <string name="tv_cloud_body_unconfigured">这个版本还没有配置百度网盘服务，暂时无法绑定。</string>
+    <string name="tv_cloud_steps_scan">1. 打开手机相机或微信，扫描左侧二维码\n2. 在百度页面登录，确认要授权给猫听听的文件夹\n3. 授权完成后保持电视打开，几秒内会自动连接</string>
+    <string name="tv_cloud_steps_connected">手机授权完成后无需重复操作。\n如果换了百度账号，可以点「重新绑定」。</string>
+    <string name="tv_cloud_steps_disconnected">1. 点「生成二维码」，电视会显示一个绑定二维码\n2. 用手机扫码，在百度官方页面完成授权\n3. 授权结束后回到电视，会自动显示已连接</string>
+    <string name="tv_cloud_steps_unconfigured">请确认电视网络已连接，或联系维护人员检查百度网盘服务配置。</string>
+    <string name="tv_cloud_primary_generate">生成二维码</string>
+    <string name="tv_cloud_primary_regenerate">重新生成二维码</string>
+    <string name="tv_cloud_primary_rebind">重新绑定</string>
+    <string name="tv_cloud_primary_retry">重试绑定</string>
+    <string name="tv_cloud_secondary_back">返回</string>
+    <string name="tv_cloud_secondary_cancel">取消绑定</string>
+    <string name="tv_cloud_secondary_logout">退出绑定</string>
+    <string name="tv_cloud_auth_failure">上次连接没有完成：%1$s</string>
+    <string name="tv_cloud_scope_all">全盘已授权</string>
+    <string name="tv_cloud_scope_count">已授权 %1$d 个文件夹</string>
+    <string name="tv_cloud_scope_unknown">授权范围未知</string>
+    <string name="tv_cloud_profile_default">百度网盘用户</string>
+
+    <!-- ==================== 电视端全屏视频学习 ==================== -->
+    <string name="tv_video_back">返回</string>
+    <string name="tv_video_more">更多选项</string>
+    <string name="tv_video_word_hint_default">方向键选词 · 确认键查看释义</string>
+    <string name="tv_video_word_hint_focus">%1$s · 按确认键查看</string>
+    <string name="tv_video_word_hint_meaning">%1$s · %2$s</string>
+    <string name="tv_video_word_loading">正在查词…</string>
+    <string name="tv_video_word_example_label">动画里的句子</string>
+    <string name="tv_video_word_definition_label">英文释义</string>
+    <string name="tv_video_word_close">知道了</string>
+    <string name="tv_video_word_close_hint">返回键关闭</string>
+    <string name="tv_video_missing_subtitle">这部动画还没有字幕</string>
+    <string name="tv_video_missing_body">请家长先为动画添加 SRT / VTT 字幕，或从百度网盘选择字幕。</string>
+    <string name="tv_video_quiz_overlay_hint">按返回键可继续看动画</string>
+
+    <!-- ==================== 电视端本机/外接存储文件选择 ==================== -->
+    <string name="tv_local_picker_title_video">选择本机动画</string>
+    <string name="tv_local_picker_title_subtitle">选择字幕文件</string>
+    <string name="tv_local_picker_up">返回上一级</string>
+    <string name="tv_local_picker_roots">选择存储设备</string>
+    <string name="tv_local_picker_external_storage">外接存储 %1$s</string>
+    <string name="tv_local_picker_internal_storage">电视内部存储</string>
+    <string name="tv_local_picker_external_desc">外接硬盘 / U 盘</string>
+    <string name="tv_local_picker_internal_desc">电视自带存储空间</string>
+    <string name="tv_local_picker_folder_desc">文件夹</string>
+    <string name="tv_local_picker_loading">正在读取文件…</string>
+    <string name="tv_local_picker_empty_video_title">没有找到动画文件</string>
+    <string name="tv_local_picker_empty_video_desc">这个文件夹里没有支持的视频格式（MP4、MKV、MOV、WebM 等），可以返回上一级或换一个存储设备。</string>
+    <string name="tv_local_picker_empty_subtitle_title">没有找到字幕文件</string>
+    <string name="tv_local_picker_empty_subtitle_desc">这个文件夹里没有 SRT 或 VTT 字幕，可以返回上一级或换一个存储设备。</string>
+    <string name="tv_local_picker_permission_title">需要读取存储权限</string>
+    <string name="tv_local_picker_permission_desc">授权读取存储后，才能浏览外接硬盘里的动画和字幕。</string>
+    <string name="tv_local_picker_grant">授权访问</string>
+    <string name="tv_local_picker_rescan">重新读取</string>
+    <string name="tv_local_picker_empty_roots">没有找到可读取的存储设备，请检查外接硬盘是否已连接。</string>
+    <string name="tv_local_picker_file_unreadable">这个文件暂时无法读取，请换一个试试</string>
 </resources>

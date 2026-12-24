@@ -176,6 +176,29 @@ class TvHomeActivitySmokeTest {
     }
 
     @Test
+    fun tvSettings_cloudRowOpensQrBindActivity() {
+        val controller = Robolectric.buildActivity(TvHomeActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        try {
+            activity.findViewById<View>(R.id.tv_nav_settings).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val cloudRow = activity.findViewById<View>(R.id.tv_setting_cloud)
+            assertNotNull(cloudRow)
+            assertTrue(cloudRow.isFocusable)
+            cloudRow.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                TvCloudBindActivity::class.java.name,
+                shadowOf(activity).nextStartedActivity.component?.className
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test
     fun tvMode_isDetectedFromTelevisionQualifier() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         assertTrue(TvMode.isTelevision(context))

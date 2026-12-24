@@ -1,7 +1,9 @@
 package com.android.musicplayer.presentation.learning
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityVideoLibraryBinding
@@ -22,13 +25,19 @@ import com.android.musicplayer.learning.account.AccountState
 import com.android.musicplayer.learning.account.LearningAccountRepository
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.account.isActiveAt
+import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.usage.UsageLimitController
+import com.android.musicplayer.presentation.parent.ParentGate
+import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.TvLocalMediaPickerActivity
+import com.android.musicplayer.presentation.tv.TvMediaPickMode
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -40,8 +49,10 @@ class VideoLibraryActivity : AppCompatActivity() {
     private val viewModel: VideoLibraryViewModel by viewModel()
     private val accountRepository: LearningAccountRepository by inject()
     private val syncManager: LearningSyncManager by inject()
+    private val lessonRepository: LessonRepository by inject()
     private lateinit var adapter: VideoLessonAdapter
     private var pendingSubtitleLessonId: String? = null
+    private val isTv: Boolean get() = TvMode.isTelevision(this)
 
     private val pickSubtitle = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -49,23 +60,39 @@ class VideoLibraryActivity : AppCompatActivity() {
         val lessonId = pendingSubtitleLessonId
         pendingSubtitleLessonId = null
         if (uri != null && lessonId != null) {
-            lifecycleScope.launch {
-                try {
-                    val loaded = SubtitleFileReader.load(this@VideoLibraryActivity, uri)
-                    viewModel.replaceSubtitle(lessonId, loaded.cues, loaded.source)
-                } catch (e: SubtitleTooLargeException) {
-                    showError(e.message ?: getString(R.string.video_import_subtitle_file_too_large))
-                } catch (e: SubtitleParseException) {
-                    showError(e.message ?: getString(R.string.video_import_failed_title))
-                } catch (e: Exception) {
-                    showError(getString(R.string.video_error_generic))
-                }
+            handleSubtitlePicked(lessonId, uri)
+        }
+    }
+
+    private val pickTvSubtitle = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val lessonId = pendingSubtitleLessonId
+        pendingSubtitleLessonId = null
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null && lessonId != null) {
+            handleSubtitlePicked(lessonId, uri)
+        }
+    }
+
+    private fun handleSubtitlePicked(lessonId: String, uri: android.net.Uri) {
+        lifecycleScope.launch {
+            try {
+                val loaded = SubtitleFileReader.load(this@VideoLibraryActivity, uri)
+                viewModel.replaceSubtitle(lessonId, loaded.cues, loaded.source)
+            } catch (e: SubtitleTooLargeException) {
+                showError(e.message ?: getString(R.string.video_import_subtitle_file_too_large))
+            } catch (e: SubtitleParseException) {
+                showError(e.message ?: getString(R.string.video_import_failed_title))
+            } catch (e: Exception) {
+                showError(getString(R.string.video_error_generic))
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityVideoLibraryBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -84,7 +111,9 @@ class VideoLibraryActivity : AppCompatActivity() {
         }
 
         binding.videoLibraryToolbar.setNavigationOnClickListener { finish() }
-        binding.videoLibraryImport.setOnClickListener { openImport() }
+        binding.videoLibraryImport.setOnClickListener {
+            ParentGate.require(this) { openImport() }
+        }
 
         adapter = VideoLessonAdapter(object : VideoLessonAdapter.Listener {
             override fun onOpenLesson(lesson: LessonSummary) {
@@ -92,26 +121,26 @@ class VideoLibraryActivity : AppCompatActivity() {
             }
 
             override fun onLockedLesson(lesson: LessonSummary) {
-                Toast.makeText(
-                    this@VideoLibraryActivity,
-                    R.string.video_library_locked_item,
-                    Toast.LENGTH_SHORT
-                ).show()
+                LessonUnlockDialog.show(this@VideoLibraryActivity, lesson, lessonRepository)
             }
 
             override fun onLessonMore(lesson: LessonSummary, anchor: android.view.View) {
                 showLessonMenu(lesson, anchor)
             }
         })
-        binding.videoLibraryList.layoutManager = LinearLayoutManager(this)
+        binding.videoLibraryList.layoutManager =
+            if (isTv) GridLayoutManager(this, 2) else LinearLayoutManager(this)
         binding.videoLibraryList.adapter = adapter
         binding.videoLibraryList.itemAnimator = null
+        if (isTv) setupTvMode()
 
         binding.videoLibraryEmpty.emptyStateTitle.setText(R.string.video_library_empty_title)
         binding.videoLibraryEmpty.emptyStateDesc.setText(R.string.video_library_empty_desc)
         binding.videoLibraryEmpty.emptyStateAction.isVisible = true
         binding.videoLibraryEmpty.emptyStateAction.setText(R.string.video_library_empty_action)
-        binding.videoLibraryEmpty.emptyStateAction.setOnClickListener { openImport() }
+        binding.videoLibraryEmpty.emptyStateAction.setOnClickListener {
+            ParentGate.require(this) { openImport() }
+        }
 
         binding.videoLibraryWordbookCard.setOnClickListener {
             startActivity(Intent(this, WordbookActivity::class.java))
@@ -120,7 +149,9 @@ class VideoLibraryActivity : AppCompatActivity() {
             startActivity(Intent(this, ParentReportActivity::class.java))
         }
         binding.videoLibraryAccountChip.setOnClickListener {
-            startActivity(Intent(this, AccountActivity::class.java))
+            ParentGate.require(this) {
+                startActivity(Intent(this, AccountActivity::class.java))
+            }
         }
         binding.videoLibraryRewardsCard.setOnClickListener {
             startActivity(Intent(this, RewardsActivity::class.java))
@@ -133,6 +164,7 @@ class VideoLibraryActivity : AppCompatActivity() {
                     binding.videoLibraryEmpty.root.isVisible = lessons.isEmpty()
                     binding.videoLibraryList.isVisible = lessons.isNotEmpty()
                     viewModel.ensureMissingThumbnails(lessons)
+                    if (isTv) requestTvFocus(lessons.isNotEmpty())
                 }
             }
         }
@@ -189,6 +221,57 @@ class VideoLibraryActivity : AppCompatActivity() {
             return
         }
         syncManager.requestSync()
+        if (isTv) {
+            tvFocusRequested = false
+            requestTvFocus(adapter.itemCount > 0)
+        }
+    }
+
+    private fun setupTvMode() {
+        findViewById<View?>(R.id.video_library_tv_back)?.let { back ->
+            back.setOnClickListener { finish() }
+            TvFocusStyler.install(back, 1.08f)
+        }
+        listOf<View>(
+            binding.videoLibraryImport,
+            binding.videoLibraryAccountChip,
+            binding.videoLibraryWordbookCard,
+            binding.videoLibraryRewardsCard,
+            binding.videoLibraryReportCard,
+            binding.videoLibraryEmpty.emptyStateAction
+        ).forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+    }
+
+    private var tvFocusRequested = false
+    private var tvLastHadLessons: Boolean? = null
+
+    private fun requestTvFocus(hasLessons: Boolean) {
+        if (!isTv) return
+        if (tvLastHadLessons == hasLessons && tvFocusRequested) return
+        tvLastHadLessons = hasLessons
+        tvFocusRequested = true
+        binding.root.post {
+            if (isFinishing || isDestroyed) return@post
+            val focused = currentFocus
+            if (focused != null && focused.isShown) return@post
+            val target = when {
+                hasLessons -> {
+                    val grid = binding.videoLibraryList
+                    grid.post {
+                        val holder = grid.findViewHolderForAdapterPosition(0)
+                        val view = holder?.itemView ?: grid.getChildAt(0)
+                        if (view != null) {
+                            if (!view.requestFocus()) view.requestFocusFromTouch()
+                        }
+                    }
+                    return@post
+                }
+                binding.videoLibraryEmpty.emptyStateAction.isShown ->
+                    binding.videoLibraryEmpty.emptyStateAction
+                else -> binding.videoLibraryImport
+            }
+            if (!target.requestFocus()) target.requestFocusFromTouch()
+        }
     }
 
     private fun renderAccountChip(state: AccountState) {
@@ -214,12 +297,30 @@ class VideoLibraryActivity : AppCompatActivity() {
     }
 
     private fun showLessonMenu(lesson: LessonSummary, anchor: android.view.View) {
-        val popup = PopupMenu(this, anchor)
         val subtitleLabel = if (lesson.status == LessonStatus.NEEDS_SUBTITLE) {
             R.string.video_lesson_menu_add_subtitle
         } else {
             R.string.video_lesson_menu_change_subtitle
         }
+        if (isTv) {
+            val labels = arrayOf(
+                getString(subtitleLabel),
+                getString(R.string.video_rename),
+                getString(R.string.video_delete)
+            )
+            MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+                .setTitle(lesson.title)
+                .setItems(labels) { _, which ->
+                    when (which) {
+                        0 -> chooseSubtitleFor(lesson)
+                        1 -> showRenameDialog(lesson)
+                        2 -> confirmDelete(lesson)
+                    }
+                }
+                .show()
+            return
+        }
+        val popup = PopupMenu(this, anchor)
         popup.menu.add(0, MENU_SUBTITLE, 0, subtitleLabel)
         popup.menu.add(0, MENU_RENAME, 1, R.string.video_rename)
         popup.menu.add(0, MENU_DELETE, 2, R.string.video_delete)
@@ -237,7 +338,7 @@ class VideoLibraryActivity : AppCompatActivity() {
     private fun chooseSubtitleFor(lesson: LessonSummary) {
         if (lesson.status == LessonStatus.NEEDS_SUBTITLE) {
             pendingSubtitleLessonId = lesson.id
-            pickSubtitle.launch(arrayOf("*/*"))
+            launchSubtitlePicker()
         } else {
             MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
                 .setTitle(R.string.video_import_replace_subtitle_confirm_title)
@@ -245,9 +346,23 @@ class VideoLibraryActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.video_cancel, null)
                 .setPositiveButton(R.string.video_import_replace_subtitle_confirm) { _, _ ->
                     pendingSubtitleLessonId = lesson.id
-                    pickSubtitle.launch(arrayOf("*/*"))
+                    launchSubtitlePicker()
                 }
                 .show()
+        }
+    }
+
+    private fun launchSubtitlePicker() {
+        if (isTv) {
+            pickTvSubtitle.launch(
+                TvLocalMediaPickerActivity.intent(this, TvMediaPickMode.SUBTITLE)
+            )
+            return
+        }
+        try {
+            pickSubtitle.launch(arrayOf("*/*"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            showError(getString(R.string.video_error_generic))
         }
     }
 

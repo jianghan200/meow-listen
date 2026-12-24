@@ -20,16 +20,33 @@ object QuizGenerator {
         translation: String?,
         keywords: List<LexiconEntry>,
         lexicon: Lexicon,
-        maxQuestions: Int = 2
+        maxQuestions: Int = 2,
+        preferredType: QuizQuestionType? = null
     ): List<QuizQuestion> {
         if (keywords.isEmpty() || maxQuestions <= 0) return emptyList()
         val random = Random(seedKey.hashCode().toLong())
         val questions = ArrayList<QuizQuestion>()
-        for ((index, entry) in keywords.take(maxQuestions.coerceAtMost(3)).withIndex()) {
+        for ((index, entry) in keywords.withIndex()) {
             if (questions.size >= maxQuestions) break
-            val useBlank = index % 2 == 0
-            val blank = if (useBlank) blankQuestion(seedKey, index, text, translation, entry, lexicon, random) else null
-            val question = blank ?: meaningQuestion(seedKey, index, text, entry, lexicon, random)
+            val type = when {
+                questions.isEmpty() && preferredType != null -> preferredType
+                index % 2 == 0 -> QuizQuestionType.SENTENCE_BLANK
+                else -> QuizQuestionType.WORD_MEANING
+            }
+            val question = when (type) {
+                QuizQuestionType.SENTENCE_BLANK ->
+                    blankQuestion(seedKey, index, text, translation, entry, lexicon, random)
+                QuizQuestionType.WORD_MEANING ->
+                    meaningQuestion(seedKey, index, text, entry, lexicon, random)
+                QuizQuestionType.MEANING_TO_WORD ->
+                    meaningToWordQuestion(seedKey, index, entry, lexicon, random)
+            } ?: if (type != QuizQuestionType.WORD_MEANING) {
+                meaningQuestion(seedKey, index, text, entry, lexicon, random)
+            } else if (type != QuizQuestionType.SENTENCE_BLANK) {
+                blankQuestion(seedKey, index, text, translation, entry, lexicon, random)
+            } else {
+                null
+            }
             if (question != null) questions.add(question)
         }
         return questions
@@ -39,7 +56,8 @@ object QuizGenerator {
         seedKey: String,
         words: List<LexiconEntry>,
         lexicon: Lexicon,
-        maxQuestions: Int = 5
+        maxQuestions: Int = 5,
+        mixedTypes: Boolean = false
     ): List<QuizQuestion> {
         if (words.isEmpty() || maxQuestions <= 0) return emptyList()
         val random = Random(seedKey.hashCode().toLong())
@@ -48,7 +66,12 @@ object QuizGenerator {
         for ((index, entry) in words.withIndex()) {
             if (result.size >= maxQuestions) break
             if (!seen.add(entry.word)) continue
-            val question = meaningQuestion(seedKey, index, null, entry, lexicon, random) ?: continue
+            val question = if (mixedTypes && result.size % 2 == 1) {
+                meaningToWordQuestion(seedKey, index, entry, lexicon, random)
+                    ?: meaningQuestion(seedKey, index, null, entry, lexicon, random)
+            } else {
+                meaningQuestion(seedKey, index, null, entry, lexicon, random)
+            } ?: continue
             result.add(question)
         }
         return result
@@ -84,6 +107,39 @@ object QuizGenerator {
             explanation = "“${entry.word}” 是“${entry.meaningZh}”。",
             word = entry.word,
             exampleSentence = example,
+            exampleTranslation = null
+        )
+    }
+
+    private fun meaningToWordQuestion(
+        seedKey: String,
+        index: Int,
+        entry: LexiconEntry,
+        lexicon: Lexicon,
+        random: Random
+    ): QuizQuestion? {
+        val options = optionPool(
+            correct = entry.word,
+            pool = lexicon.entries()
+                .asSequence()
+                .filter { it.word != entry.word && it.meaningZh != entry.meaningZh }
+                .let { sequence ->
+                    val sameBand = sequence.filter { kotlin.math.abs(it.level - entry.level) <= 1 }.toList()
+                    if (sameBand.size >= 6) sameBand.asSequence() else sequence
+                }
+                .toList()
+                .map { it.word },
+            random = random
+        ) ?: return null
+        return QuizQuestion(
+            id = "$seedKey:w$index",
+            type = QuizQuestionType.MEANING_TO_WORD,
+            prompt = "“${entry.meaningZh}”用英语怎么说？",
+            options = options.options,
+            answerIndex = options.answerIndex,
+            explanation = "“${entry.meaningZh}”的英语是 ${entry.word}。",
+            word = entry.word,
+            exampleSentence = null,
             exampleTranslation = null
         )
     }

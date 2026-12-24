@@ -14,7 +14,6 @@ import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.PickedVideo
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
-import com.android.musicplayer.learning.domain.VideoMetadataException
 import com.android.musicplayer.learning.domain.VideoMetadataReader
 import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleParseException
@@ -36,12 +35,14 @@ data class VideoImportUiState(
     val error: String? = null,
     val retryTarget: ImportRetryTarget = ImportRetryTarget.NONE,
     val importedLessonId: String? = null,
+    val importedLessonLocked: Boolean = false,
     val matchedSubtitleName: String? = null
 )
 
 class VideoImportViewModel(
     private val appContext: Context,
     private val lessonRepository: LessonRepository,
+    @Suppress("unused")
     private val cloudVideoMetadataReader: CloudVideoMetadataReader,
     private val cloudSubtitleReader: CloudSubtitleReader
 ) : ViewModel() {
@@ -56,71 +57,47 @@ class VideoImportViewModel(
     fun onVideoPicked(uri: Uri) {
         if (imported || _state.value.loading != null) return
         deleteOldThumbnailIfNeeded()
-        _state.value = VideoImportUiState(loading = ImportLoading.READING_VIDEO)
         job?.cancel()
-        job = viewModelScope.launch {
-            try {
-                if (!VideoMetadataReader.persistPermission(appContext, uri)) {
-                    _state.value = VideoImportUiState(
-                        loading = null,
-                        error = appContext.getString(R.string.video_import_persist_failed),
-                        retryTarget = ImportRetryTarget.VIDEO
-                    )
-                    return@launch
-                }
-                val video = metadataReader.read(uri)
-                _state.value = VideoImportUiState(video = video)
-            } catch (e: VideoMetadataException) {
-                _state.value = VideoImportUiState(
-                    loading = null,
-                    error = e.message ?: appContext.getString(R.string.video_import_invalid_video),
-                    retryTarget = ImportRetryTarget.VIDEO
-                )
-            } catch (e: SecurityException) {
+        try {
+            if (!VideoMetadataReader.persistPermission(appContext, uri)) {
                 _state.value = VideoImportUiState(
                     loading = null,
                     error = appContext.getString(R.string.video_import_persist_failed),
                     retryTarget = ImportRetryTarget.VIDEO
                 )
-            } catch (e: Exception) {
-                _state.value = VideoImportUiState(
-                    loading = null,
-                    error = appContext.getString(R.string.video_error_generic),
-                    retryTarget = ImportRetryTarget.VIDEO
-                )
+                return
             }
+            // Adding only stores the address and shows it on the panel immediately.
+            // Duration/thumbnail extraction is deferred and never blocks selection.
+            _state.value = VideoImportUiState(video = metadataReader.readQuick(uri))
+        } catch (e: SecurityException) {
+            _state.value = VideoImportUiState(
+                loading = null,
+                error = appContext.getString(R.string.video_import_persist_failed),
+                retryTarget = ImportRetryTarget.VIDEO
+            )
+        } catch (e: Exception) {
+            _state.value = VideoImportUiState(
+                loading = null,
+                error = appContext.getString(R.string.video_error_generic),
+                retryTarget = ImportRetryTarget.VIDEO
+            )
         }
     }
 
     fun onCloudVideoPicked(file: CloudFile, matchedSubtitle: CloudFile? = null) {
         if (imported || _state.value.loading != null) return
         deleteOldThumbnailIfNeeded()
-        _state.value = VideoImportUiState(loading = ImportLoading.READING_VIDEO)
         job?.cancel()
+        // Store only the Netdisk address; no dlink/network metadata work while adding.
+        val video = CloudVideoMetadataReader.fromFile(file)
+        _state.value = VideoImportUiState(
+            video = video,
+            matchedSubtitleName = matchedSubtitle?.fileName
+        )
+        if (matchedSubtitle == null) return
+        _state.value = _state.value.copy(loading = ImportLoading.PARSING_SUBTITLE)
         job = viewModelScope.launch {
-            val video = try {
-                cloudVideoMetadataReader.read(file)
-            } catch (e: CloudException) {
-                _state.value = VideoImportUiState(
-                    loading = null,
-                    error = e.userMessage(appContext),
-                    retryTarget = ImportRetryTarget.CLOUD_VIDEO
-                )
-                return@launch
-            } catch (e: Exception) {
-                _state.value = VideoImportUiState(
-                    loading = null,
-                    error = appContext.getString(R.string.video_import_cloud_video_failed),
-                    retryTarget = ImportRetryTarget.CLOUD_VIDEO
-                )
-                return@launch
-            }
-            _state.value = VideoImportUiState(
-                video = video,
-                loading = if (matchedSubtitle != null) ImportLoading.PARSING_SUBTITLE else null,
-                matchedSubtitleName = matchedSubtitle?.fileName
-            )
-            if (matchedSubtitle == null) return@launch
             try {
                 val loaded = cloudSubtitleReader.load(matchedSubtitle)
                 _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
@@ -243,12 +220,15 @@ class VideoImportViewModel(
                 remotePath = video.remotePath
             )
         )
+        val unlocked = runCatching { lessonRepository.getLessonSummary(id)?.unlocked != false }
+            .getOrDefault(true)
         imported = true
         _state.value = _state.value.copy(
             loading = null,
             error = null,
             retryTarget = ImportRetryTarget.NONE,
-            importedLessonId = id
+            importedLessonId = id,
+            importedLessonLocked = !unlocked
         )
     }
 

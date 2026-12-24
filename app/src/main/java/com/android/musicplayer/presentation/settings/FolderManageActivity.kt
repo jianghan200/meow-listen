@@ -31,8 +31,10 @@ import com.android.musicplayer.databinding.ItemFolderManageBinding
 import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,6 +98,8 @@ class FolderManageActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityFolderManageBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -108,6 +112,9 @@ class FolderManageActivity : AppCompatActivity() {
         binding.foldersList.layoutManager = LinearLayoutManager(this)
         binding.foldersList.adapter = adapter
         binding.btnAddFolder.setOnClickListener { openFolderPicker() }
+        if (isTv) {
+            TvFocusStyler.install(binding.btnAddFolder, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        }
 
         loadFolders()
     }
@@ -135,6 +142,31 @@ class FolderManageActivity : AppCompatActivity() {
             binding.emptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
             binding.foldersList.visibility = if (isEmpty) View.GONE else View.VISIBLE
             binding.foldersBanner.visibility = binding.foldersList.visibility
+            if (TvMode.isTelevision(this@FolderManageActivity)) {
+                binding.root.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (currentFocus != null && currentFocus!!.isShown) return@post
+                    val target = if (isEmpty) {
+                        binding.btnAddFolder
+                    } else {
+                        binding.foldersList.post {
+                            val holder = binding.foldersList.findViewHolderForAdapterPosition(0)
+                            val view = holder?.itemView ?: binding.foldersList.getChildAt(0)
+                            if (view != null) {
+                                if (!view.requestFocus()) view.requestFocusFromTouch()
+                            } else {
+                                if (!binding.btnAddFolder.requestFocus()) {
+                                    binding.btnAddFolder.requestFocusFromTouch()
+                                }
+                            }
+                        }
+                        return@post
+                    }
+                    if (target.isShown && !target.hasFocus()) {
+                        if (!target.requestFocus()) target.requestFocusFromTouch()
+                    }
+                }
+            }
         }
     }
 
@@ -460,6 +492,13 @@ class FolderManageActivity : AppCompatActivity() {
 
         inner class Holder(private val itemBinding: ItemFolderManageBinding) : RecyclerView.ViewHolder(itemBinding.root) {
 
+            init {
+                if (TvMode.isTelevision(itemBinding.root.context)) {
+                    TvFocusStyler.install(itemBinding.root, 1.015f)
+                    TvFocusStyler.install(itemBinding.folderMore, TvFocusStyler.BUTTON_FOCUS_SCALE)
+                }
+            }
+
             fun bind(folder: MusicFolder) {
                 itemBinding.folderName.text = folder.name
                 itemBinding.folderIcon.bindStoryCover(folder.name)
@@ -470,6 +509,27 @@ class FolderManageActivity : AppCompatActivity() {
                 itemBinding.root.setOnClickListener { scanFolder(folder) }
 
                 itemBinding.folderMore.setOnClickListener { anchor ->
+                    if (TvMode.isTelevision(this@FolderManageActivity)) {
+                        val labels = arrayOf(
+                            getString(R.string.folder_manage_scan_one),
+                            getString(R.string.folder_manage_rename),
+                            getString(R.string.folder_manage_delete)
+                        )
+                        AlertDialog.Builder(
+                            this@FolderManageActivity,
+                            R.style.AppTheme_Dialog
+                        )
+                            .setTitle(folder.name)
+                            .setItems(labels) { _, which ->
+                                when (which) {
+                                    0 -> scanFolder(folder)
+                                    1 -> renameFolder(folder)
+                                    2 -> confirmDeleteFolder(folder)
+                                }
+                            }
+                            .show()
+                        return@setOnClickListener
+                    }
                     val popup = androidx.appcompat.widget.PopupMenu(this@FolderManageActivity, anchor)
                     popup.menuInflater.inflate(R.menu.folder_manage_menu, popup.menu)
                     popup.setOnMenuItemClickListener { item ->

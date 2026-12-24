@@ -8,11 +8,15 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.android.musicplayer.MainApplication
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.FolderCategory
+import com.android.musicplayer.data.model.FolderProfile
+import com.android.musicplayer.learning.progress.LearningProgressStore
 import com.android.musicplayer.presentation.ShadowMultiDex
 import com.android.musicplayer.presentation.learning.VideoLessonActivity
 import com.android.musicplayer.presentation.learning.VideoLibraryActivity
 import com.android.musicplayer.usage.ActivityLimit
 import com.android.musicplayer.usage.UsageActivity
+import com.android.musicplayer.usage.UsageBlockReason
 import com.android.musicplayer.usage.UsageLimitController
 import com.android.musicplayer.utils.AppPreferences
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -92,6 +96,75 @@ class UsageLimitSettingsTest {
         UsageLimitController.resetToday(context)
         assertEquals(0L, UsageLimitController.usedTodayMillis(context, UsageActivity.LISTENING))
         assertEquals(null, UsageLimitController.checkListeningStart(context, null))
+    }
+
+    @Test
+    fun englishTimeExchange_blocksChineseUntilEnglishStudyAccruesCredit() {
+        AppPreferences.setEnglishTimeExchangeEnabled(context, true)
+        LearningProgressStore.resetToday(context)
+        LearningProgressStore.refresh(context)
+        val profileRepository = org.koin.core.context.GlobalContext.get()
+            .get<com.android.musicplayer.domain.repository.FolderProfileRepository>()
+        kotlinx.coroutines.runBlocking {
+            profileRepository.save(
+                FolderProfile("/zh", "中文", FolderCategory.CHINESE.name, updatedAt = 1L)
+            )
+            profileRepository.save(
+                FolderProfile("/en", "英语", FolderCategory.ENGLISH.name, updatedAt = 1L)
+            )
+        }
+        repeat(50) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (UsageLimitController.classifyFolderPath("/zh") ==
+                com.android.musicplayer.usage.ListeningLanguage.CHINESE
+            ) return@repeat
+            Thread.sleep(20)
+        }
+        try {
+            val blockedStart = UsageLimitController.checkListeningStart(context, "/zh")
+            assertEquals(UsageBlockReason.EXCHANGE_REQUIRED, blockedStart?.reason)
+            // 未标记语言的文件夹不参与兑换，也不误伤。
+            assertEquals(null, UsageLimitController.checkListeningStart(context, "/other"))
+
+            assertEquals(null, UsageLimitController.onListeningProgress(context, 5 * 60_000L, "/en"))
+            assertEquals(null, UsageLimitController.checkListeningStart(context, "/zh"))
+
+            // 5 分钟英语时间刚好换 5 分钟中文时间；用完后再请求中文会被温和拦截。
+            assertEquals(null, UsageLimitController.onListeningProgress(context, 4 * 60_000L, "/zh"))
+            val exhausted = UsageLimitController.onListeningProgress(context, 60_000L, "/zh")
+            assertEquals(UsageBlockReason.EXCHANGE_REQUIRED, exhausted?.reason)
+        } finally {
+            AppPreferences.setEnglishTimeExchangeEnabled(context, false)
+            LearningProgressStore.resetToday(context)
+        }
+    }
+
+    @Test
+    @Config(
+        sdk = [34],
+        application = MainApplication::class,
+        shadows = [ShadowMultiDex::class],
+        qualifiers = "w960dp-h540dp-land-television"
+    )
+    fun tvUsageLimitScreen_showsGoalAndTimeExchangeRowsWithFocus() {
+        val controller = Robolectric.buildActivity(UsageLimitActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        try {
+            val goal = activity.findViewById<View>(R.id.row_learning_goal)
+            val exchange = activity.findViewById<View>(R.id.row_time_exchange)
+            assertNotNull(goal)
+            assertNotNull(exchange)
+            assertTrue(goal.isFocusable)
+            assertFalse(goal.isFocusableInTouchMode)
+            assertNotNull(goal.foreground)
+            assertTrue(exchange.isFocusable)
+            assertNotNull(exchange.foreground)
+            assertNotNull(activity.findViewById<View>(R.id.row_learning_goal).findViewById<TextView>(R.id.row_value))
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
     }
 
     @Test

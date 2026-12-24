@@ -27,7 +27,13 @@ object SubtitleFileReader {
     suspend fun load(context: Context, uri: Uri): LoadedSubtitle = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val fileName = displayName(context, uri)
-        val bytes = resolver.openInputStream(uri)?.use { readLimited(it) }
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        val stream = if (uri.scheme == "file") {
+            uri.path?.let { java.io.FileInputStream(it) }
+        } else {
+            resolver.openInputStream(uri)
+        }
+        val bytes = stream?.use { readLimited(it) }
             ?: throw SubtitleParseException("打不开这个字幕文件")
         parseBytes(bytes, fileName)
     }

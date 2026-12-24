@@ -2,6 +2,7 @@ package com.android.musicplayer.presentation.learning
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -17,7 +18,9 @@ import com.android.musicplayer.learning.account.AccountState
 import com.android.musicplayer.learning.account.LearningConsent
 import com.android.musicplayer.learning.account.SyncUiState
 import com.android.musicplayer.learning.account.isActiveAt
+import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -35,6 +38,8 @@ class AccountActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityAccountBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -69,6 +74,7 @@ class AccountActivity : AppCompatActivity() {
             binding.accountPassword.requestFocus()
             false
         }
+        if (isTv) setupTvFocus()
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -109,6 +115,38 @@ class AccountActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupTvFocus() {
+        listOf(
+            binding.accountAuthPrimary,
+            binding.accountAuthSwitch,
+            binding.accountPrivacyViewAuth,
+            binding.accountMembershipCard,
+            binding.accountRewardsCard,
+            binding.accountSyncButton,
+            binding.accountConsentButton,
+            binding.accountPrivacyView,
+            binding.accountLogoutButton,
+            binding.accountDeleteButton
+        ).forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+    }
+
+    private fun requestTvInitialFocus() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        binding.root.post {
+            if (isFinishing || isDestroyed) return@post
+            val current = currentFocus
+            if (current != null && current.isShown) return@post
+            val target: View = when {
+                binding.accountAuthGroup.isShown -> binding.accountEmail
+                binding.accountDashboardGroup.isShown -> binding.accountMembershipCard
+                else -> return@post
+            }
+            if (target.isShown && !target.hasFocus()) {
+                if (!target.requestFocus()) target.requestFocusFromTouch()
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         viewModel.refreshAccount()
@@ -127,6 +165,7 @@ class AccountActivity : AppCompatActivity() {
                 viewModel.configured && !lastBusy && state.user == null
             binding.accountAuthSwitch.isEnabled = viewModel.configured && !lastBusy
             binding.accountAuthProgress.isVisible = lastBusy && state.user == null
+            requestTvInitialFocus()
         } else {
             binding.accountLoadingGroup.isVisible = true
         }

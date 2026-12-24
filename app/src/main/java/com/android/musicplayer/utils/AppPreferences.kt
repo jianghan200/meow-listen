@@ -38,6 +38,8 @@ object AppPreferences {
     private const val KEY_VIDEO_REST_MINUTES = "usage_video_rest_minutes"
     private const val KEY_ROTATION_ENGLISH_MINUTES = "usage_rotation_english_minutes"
     private const val KEY_ROTATION_CHINESE_MINUTES = "usage_rotation_chinese_minutes"
+    private const val KEY_DAILY_ENGLISH_GOAL_MINUTES = "learning_daily_english_goal_minutes"
+    private const val KEY_ENGLISH_TIME_EXCHANGE = "learning_english_time_exchange"
 
     private const val MAX_LOCK_FAILURES = 5
 
@@ -229,6 +231,25 @@ object AppPreferences {
             .putInt(KEY_ROTATION_ENGLISH_MINUTES, englishMinutes.coerceAtLeast(0))
             .putInt(KEY_ROTATION_CHINESE_MINUTES, chineseMinutes.coerceAtLeast(0))
             .apply()
+    }
+
+    // ---------- 学习目标与“英语时间换中文时间” ----------
+
+    fun getDailyEnglishGoalMinutes(context: Context): Int =
+        prefs(context).getInt(KEY_DAILY_ENGLISH_GOAL_MINUTES, 15).coerceAtLeast(5)
+
+    fun setDailyEnglishGoalMinutes(context: Context, minutes: Int) {
+        prefs(context).edit()
+            .putInt(KEY_DAILY_ENGLISH_GOAL_MINUTES, minutes.coerceAtLeast(5))
+            .apply()
+    }
+
+    /** 默认关闭：中文是母语，不应默认需要“挣”。家长主动开启后，英文学习 1 分钟换中文熏听 1 分钟。 */
+    fun isEnglishTimeExchangeEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENGLISH_TIME_EXCHANGE, false)
+
+    fun setEnglishTimeExchangeEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ENGLISH_TIME_EXCHANGE, enabled).apply()
     }
 
     private fun activityUsagePrefix(activity: UsageActivity): String =

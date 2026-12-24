@@ -291,6 +291,8 @@ class LearningMediaCapture(
                         source.url,
                         mapOf("User-Agent" to BaiduCloudApiClient.PAN_USER_AGENT)
                     )
+                } else if (source.uri?.scheme == "file") {
+                    retriever.setDataSource(source.uri.path)
                 } else {
                     retriever.setDataSource(appContext, source.uri!!)
                 }
@@ -365,6 +367,8 @@ class LearningMediaCapture(
                 val ds = CloudRangeMediaDataSource(url, size, httpClient)
                 dataSource = ds
                 extractor.setDataSource(ds)
+            } else if (source.uri?.scheme == "file") {
+                extractor.setDataSource(source.uri!!.path!!)
             } else {
                 extractor.setDataSource(appContext, source.uri!!, null)
             }

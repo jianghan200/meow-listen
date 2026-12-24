@@ -1,0 +1,879 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/video_stage">
+
+    <LinearLayout
+        android:id="@+id/video_lesson_content_group"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/video_stage"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/tv_video_screen"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/video_stage">
+
+            <com.android.musicplayer.presentation.learning.widget.AspectRatioFrameLayout
+                android:id="@+id/video_lesson_stage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:background="@color/video_stage"
+                android:clickable="true"
+                android:focusable="true"
+                android:focusableInTouchMode="false">
+
+                <androidx.media3.ui.PlayerView
+                    android:id="@+id/video_lesson_player"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/video_stage"
+                    app:resize_mode="fit"
+                    app:shutter_background_color="@color/video_stage"
+                    app:show_buffering="never"
+                    app:use_controller="false" />
+
+                <ImageView
+                    android:id="@+id/video_lesson_poster"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@color/video_stage"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/scene_sunrise" />
+
+                <LinearLayout
+                    android:id="@+id/video_lesson_buffering"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_tv_video_hint"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="10dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ProgressBar
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:indeterminate="true"
+                        android:indeterminateTint="@color/text_on_media" />
+
+                    <TextView
+                        android:id="@+id/video_lesson_buffering_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:text="@string/video_buffering"
+                        android:textColor="@color/text_on_media"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/video_lesson_subtitle_overlay"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:layout_marginStart="@dimen/space_6"
+                    android:layout_marginEnd="@dimen/space_6"
+                    android:layout_marginBottom="28dp"
+                    android:background="@drawable/bg_tv_video_hint"
+                    android:gravity="center"
+                    android:lineSpacingExtra="4dp"
+                    android:maxLines="3"
+                    android:paddingStart="20dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="10dp"
+                    android:textColor="@color/text_on_media"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:text="The little cat wakes up in the garden." />
+
+                <ImageButton
+                    android:id="@+id/video_lesson_play"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_circle_media"
+                    android:contentDescription="@string/video_play"
+                    android:focusable="true"
+                    android:focusableInTouchMode="false"
+                    android:padding="20dp"
+                    android:src="@drawable/baseline_play_arrow_24"
+                    app:tint="@color/on_honey"
+                    android:foreground="@drawable/tv_focus_foreground_circle" />
+            </com.android.musicplayer.presentation.learning.widget.AspectRatioFrameLayout>
+
+            <!-- 顶部信息栏：返回 / 标题 / 句进度 / 清晰度 / 更多 -->
+            <LinearLayout
+                android:id="@+id/tv_video_top_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:background="@drawable/bg_tv_video_top_scrim"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="24dp"
+                android:paddingBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/tv_video_top_back"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_tv_video_control_circle"
+                        android:contentDescription="@string/tv_video_back"
+                        android:focusable="true"
+                        android:focusableInTouchMode="false"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_arrow_back"
+                        app:tint="@color/text_on_media"
+                        android:foreground="@drawable/tv_focus_foreground_circle" />
+
+                    <androidx.appcompat.widget.Toolbar
+                        android:id="@+id/video_lesson_toolbar"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        app:contentInsetStart="0dp"
+                        app:contentInsetLeft="0dp"
+                        app:navigationIcon="@null"
+                        app:popupTheme="@style/AppTheme.PopupOverlay"
+                        app:title="@string/video_learning_nav_title"
+                        app:titleTextAppearance="@style/TvToolbarTitle"
+                        app:titleTextColor="@color/text_on_media" />
+
+                    <TextView
+                        android:id="@+id/video_lesson_progress_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:textColor="@color/text_on_media_soft"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        tools:text="第 3 / 12 句" />
+
+                    <TextView
+                        android:id="@+id/video_lesson_quality_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_tv_video_word_chip"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:focusableInTouchMode="false"
+                        android:minHeight="40dp"
+                        android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="6dp"
+                        android:textColor="@color/text_on_media"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="自动 · 480P"
+                        tools:visibility="visible" />
+
+                    <ImageButton
+                        android:id="@+id/tv_video_top_more"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_tv_video_control_circle"
+                        android:contentDescription="@string/tv_video_more"
+                        android:focusable="true"
+                        android:focusableInTouchMode="false"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_more_vert"
+                        app:tint="@color/text_on_media"
+                        android:foreground="@drawable/tv_focus_foreground_circle" />
+                </LinearLayout>
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/video_lesson_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    app:indicatorColor="@color/colorPrimary"
+                    app:trackColor="#44FFFFFF"
+                    app:trackCornerRadius="2dp"
+                    app:trackThickness="4dp" />
+            </LinearLayout>
+
+            <!-- 底部学习控制栏：词条选择 + 进度 + 遥控按钮 -->
+            <LinearLayout
+                android:id="@+id/tv_video_bottom_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="@drawable/bg_tv_video_bottom_scrim"
+                android:orientation="vertical"
+                android:paddingStart="24dp"
+                android:paddingTop="52dp"
+                android:paddingEnd="24dp"
+                android:paddingBottom="16dp">
+
+                <TextView
+                    android:id="@+id/video_lesson_translation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_tv_video_hint"
+                    android:gravity="center"
+                    android:lineSpacingExtra="2dp"
+                    android:maxLines="2"
+                    android:paddingStart="14dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="6dp"
+                    android:textColor="@color/text_on_media"
+                    android:textSize="18sp"
+                    android:visibility="gone"
+                    tools:text="小猫很开心，跑进了花园。" />
+
+                <TextView
+                    android:id="@+id/video_lesson_phrase"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginBottom="6dp"
+                    android:background="@drawable/bg_tv_video_hint"
+                    android:drawableStart="@drawable/ic_sparkle"
+                    android:drawableTint="@color/colorPrimary"
+                    android:drawablePadding="6dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="5dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="5dp"
+                    android:textColor="@color/text_on_media"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    tools:text="重点句型：I want to…"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:id="@+id/video_lesson_complete_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/bg_tv_card"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <ImageView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_star"
+                        app:tint="@color/colorPrimary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/video_lesson_complete_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/video_lesson_completed"
+                            android:textColor="@color/colorTextPrimary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/video_lesson_complete_body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/video_lesson_completed_body"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_next"
+                        style="@style/TvVideoPrimaryButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/video_lesson_next"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_video_word_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@drawable/bg_tv_video_hint"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/tv_video_word_hint_default"
+                    android:textColor="@color/text_on_media_soft"
+                    android:textSize="16sp" />
+
+                <HorizontalScrollView
+                    android:id="@+id/tv_video_word_scroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:clipToPadding="false"
+                    android:fillViewport="true"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/tv_video_word_row"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <SeekBar
+                        android:id="@+id/video_lesson_seek"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:max="1000"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:progress="0"
+                        android:progressBackgroundTint="#55FFFFFF"
+                        android:progressTint="@color/colorPrimary"
+                        android:thumbTint="@color/colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/video_lesson_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:fontFeatureSettings="tnum"
+                        android:maxLines="1"
+                        android:textColor="@color/text_on_media_soft"
+                        android:textSize="15sp"
+                        tools:text="0:03 / 0:12" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_prev_sentence"
+                        style="@style/TvVideoDockButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:saveEnabled="false"
+                        android:text="@string/video_lesson_previous_sentence" />
+
+                    <ImageButton
+                        android:id="@+id/video_lesson_control_replay"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="10dp"
+                        android:background="@drawable/bg_tv_video_control_circle"
+                        android:contentDescription="@string/video_lesson_replay"
+                        android:focusable="true"
+                        android:focusableInTouchMode="false"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_refresh"
+                        app:tint="@color/text_on_media"
+                        android:foreground="@drawable/tv_focus_foreground_circle" />
+
+                    <ImageButton
+                        android:id="@+id/video_lesson_control_loop"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_tv_video_control_circle"
+                        android:contentDescription="@string/video_lesson_loop_off"
+                        android:focusable="true"
+                        android:focusableInTouchMode="false"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_baseline_repeat_24"
+                        app:tint="@color/text_on_media"
+                        android:foreground="@drawable/tv_focus_foreground_circle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_next_sentence"
+                        style="@style/TvVideoDockButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:saveEnabled="false"
+                        android:text="@string/video_lesson_next_sentence" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_translation_toggle"
+                        style="@style/TvVideoDockButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/video_lesson_show_translation" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_quiz_button"
+                        style="@style/TvVideoPrimaryButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:text="@string/video_lesson_quiz_short" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 单词释义卡片（半透明遮罩 + 居中弹框） -->
+            <FrameLayout
+                android:id="@+id/tv_word_dialog_scrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#B8000000"
+                android:clickable="true"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/tv_word_dialog_card"
+                    android:layout_width="780dp"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_tv_dialog_card"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_word_emoji"
+                            android:layout_width="72dp"
+                            android:layout_height="72dp"
+                            android:background="@drawable/bg_circle_icon"
+                            android:gravity="center"
+                            android:textSize="38sp"
+                            tools:text="🐱" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tv_word_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="@color/colorTextPrimary"
+                                android:textSize="34sp"
+                                android:textStyle="bold"
+                                tools:text="little" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/tv_word_phonetic"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:textColor="@color/colorTextSecondary"
+                                    android:textSize="18sp"
+                                    tools:text="/ˈlɪtl/" />
+
+                                <TextView
+                                    android:id="@+id/tv_word_pos"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="10dp"
+                                    android:background="@drawable/bg_meow_chip"
+                                    android:paddingStart="8dp"
+                                    android:paddingTop="2dp"
+                                    android:paddingEnd="8dp"
+                                    android:paddingBottom="2dp"
+                                    android:textColor="@color/colorTextAccent"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold"
+                                    tools:text="adj." />
+
+                                <TextView
+                                    android:id="@+id/tv_word_level"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:textColor="@color/colorTextSecondary"
+                                    android:textSize="14sp"
+                                    tools:text="常用" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_word_meaning"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:lineSpacingExtra="2dp"
+                        android:maxLines="2"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        tools:text="小的；少量的" />
+
+                    <TextView
+                        android:id="@+id/tv_word_definition"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="2dp"
+                        android:maxLines="2"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="16sp"
+                        android:visibility="gone"
+                        tools:text="adj. small in size or amount"
+                        tools:visibility="visible" />
+
+                    <LinearLayout
+                        android:id="@+id/tv_word_example_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_video_sentence"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/tv_video_word_example_label"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tv_word_example_en"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:maxLines="2"
+                            android:textColor="@color/colorTextPrimary"
+                            android:textSize="19sp"
+                            tools:text="The little cat wakes up in the garden." />
+
+                        <TextView
+                            android:id="@+id/tv_word_example_zh"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:lineSpacingExtra="2dp"
+                            android:maxLines="2"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="15sp"
+                            android:visibility="gone"
+                            tools:text="小猫在花园里醒来。"
+                            tools:visibility="visible" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/tv_word_add_button"
+                            style="@style/TvVideoPrimaryButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/word_add" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/tv_word_close_button"
+                            style="@style/TvVideoDockButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:text="@string/tv_video_word_close" />
+
+                        <Space
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/tv_video_word_close_hint"
+                            android:textColor="@color/colorTextSecondary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- 保留手机端布局 id，电视端隐藏不用 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.appbar.AppBarLayout
+                android:id="@+id/video_lesson_app_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/video_lesson_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/video_lesson_sentence_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/video_lesson_sentence"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/video_lesson_keywords_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+
+                    <HorizontalScrollView
+                        android:id="@+id/video_lesson_keywords_scroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:id="@+id/video_lesson_keywords_row"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_lesson_follow_button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/video_lesson_follow_panel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/video_follow_play_model"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/video_follow_record"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/video_follow_play_mine"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            android:id="@+id/video_follow_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/video_follow_ai_score"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+
+                        <TextView
+                            android:id="@+id/video_follow_ai_result"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/video_lesson_loading_group"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/video_stage"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="@dimen/space_4">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            app:indicatorColor="@color/colorPrimary"
+            app:indicatorSize="56dp"
+            app:trackColor="#44FFFFFF"
+            app:trackThickness="5dp" />
+
+        <TextView
+            android:id="@+id/video_lesson_loading_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_4"
+            android:text="@string/video_lesson_loading"
+            android:textColor="@color/text_on_media"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/video_lesson_missing_group"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/video_stage"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:contentDescription="@null"
+            android:src="@drawable/meow_story_folder_cat" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/tv_video_missing_subtitle"
+            android:textColor="@color/text_on_media"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:maxWidth="700dp"
+            android:text="@string/video_lesson_subtitle_missing_body"
+            android:textColor="@color/text_on_media_soft"
+            android:textSize="17sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/video_lesson_add_subtitle"
+                style="@style/TvVideoPrimaryButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/video_import_add_subtitle" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/video_lesson_add_cloud_subtitle"
+                style="@style/TvVideoDockButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="@string/video_import_pick_cloud_subtitle" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/video_lesson_ai_subtitle"
+            style="@style/TvVideoDockButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/video_import_ai_subtitle"
+            app:icon="@drawable/ic_sparkle"
+            app:iconGravity="textStart"
+            app:iconPadding="4dp"
+            app:iconSize="18dp" />
+
+        <TextView
+            android:id="@+id/video_lesson_ai_subtitle_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:maxWidth="700dp"
+            android:text="@string/video_import_ai_subtitle_hint"
+            android:textColor="@color/text_on_media_soft"
+            android:textSize="14sp" />
+    </LinearLayout>
+</FrameLayout>

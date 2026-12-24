@@ -22,6 +22,7 @@ import com.android.musicplayer.learning.media.CloudVideoStreamResolver
 import com.android.musicplayer.learning.media.LearningMediaCapture
 import com.android.musicplayer.presentation.learning.AccountViewModel
 import com.android.musicplayer.presentation.learning.CloudVideoPickerViewModel
+import com.android.musicplayer.presentation.learning.LearningHubViewModel
 import com.android.musicplayer.presentation.learning.ParentReportViewModel
 import com.android.musicplayer.presentation.learning.RewardsViewModel
 import com.android.musicplayer.presentation.learning.VideoImportViewModel
@@ -119,6 +120,7 @@ val LearningModule = module {
     viewModel { VideoQuizViewModel(get()) }
     viewModel { WordbookViewModel(get(), get()) }
     viewModel { WordReviewViewModel(get(), get()) }
+    viewModel { LearningHubViewModel(androidContext(), get(), get(), get(), get()) }
     viewModel { ParentReportViewModel(get()) }
     viewModel { AccountViewModel(get(), get()) }
     viewModel { RewardsViewModel(get(), get()) }

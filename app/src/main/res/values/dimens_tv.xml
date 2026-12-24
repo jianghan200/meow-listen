@@ -17,4 +17,5 @@
     <dimen name="tv_lesson_card_margin">6dp</dimen>
     <dimen name="tv_now_playing_height">82dp</dimen>
     <dimen name="tv_setting_row_height">70dp</dimen>
+    <dimen name="tv_qr_size">300dp</dimen>
 </resources>

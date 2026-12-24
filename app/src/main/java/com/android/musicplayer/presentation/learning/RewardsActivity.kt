@@ -16,7 +16,10 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ActivityRewardsBinding
 import com.android.musicplayer.learning.account.AccountState
 import com.android.musicplayer.learning.model.RewardItem
+import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.TvScrollKeys
 import com.android.musicplayer.utils.ThemeManager
+import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -32,9 +35,17 @@ class RewardsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applySavedTheme(this)
+        val isTv = TvMode.isTelevision(this)
+        if (isTv) setTheme(R.style.AppTheme_Tv)
         super.onCreate(savedInstanceState)
         binding = ActivityRewardsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        if (isTv) {
+            TvFocusStyler.install(binding.rewardsGameAction, TvFocusStyler.BUTTON_FOCUS_SCALE)
+            TvFocusStyler.install(binding.rewardsGameRefresh, TvFocusStyler.BUTTON_FOCUS_SCALE)
+            TvScrollKeys.install(binding.rewardsScroll)
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
