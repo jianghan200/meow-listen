@@ -19,6 +19,9 @@ interface LessonDao {
     @Query("SELECT * FROM learning_lessons WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): LessonEntity?
 
+    @Query("SELECT * FROM learning_lessons WHERE videoUri = :videoUri ORDER BY createdAt ASC LIMIT 1")
+    suspend fun getByVideoUri(videoUri: String): LessonEntity?
+
     @Query("SELECT * FROM learning_lessons WHERE id = :id LIMIT 1")
     fun observeById(id: String): Flow<LessonEntity?>
 
@@ -42,8 +45,13 @@ interface LessonDao {
 
 }
 
+data class LessonCount(val lessonId: String, val total: Int)
+
 @Dao
 interface SegmentDao {
+    @Query("SELECT lessonId, COUNT(*) AS total FROM learning_segments GROUP BY lessonId")
+    fun observeCounts(): Flow<List<LessonCount>>
+
     @Query("SELECT * FROM learning_segments WHERE lessonId = :lessonId ORDER BY position ASC")
     suspend fun getForLesson(lessonId: String): List<SegmentEntity>
 
@@ -98,6 +106,9 @@ interface LessonProgressDao {
 
 @Dao
 interface SegmentProgressDao {
+    @Query("SELECT lessonId, COUNT(*) AS total FROM learning_segment_progress WHERE completed = 1 GROUP BY lessonId")
+    fun observeCompletedCounts(): Flow<List<LessonCount>>
+
     @Query("SELECT * FROM learning_segment_progress WHERE segmentId = :segmentId LIMIT 1")
     suspend fun get(segmentId: String): SegmentProgressEntity?
 

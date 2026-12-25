@@ -36,7 +36,9 @@ data class LessonSummary(
     val videoDurationMs: Long,
     val createdAt: Long,
     val lastOpenedAt: Long?,
-    val sourceType: String = LessonSource.LOCAL
+    val sourceType: String = LessonSource.LOCAL,
+    val folderKey: String? = null,
+    val folderName: String? = null
 ) {
     val isCloud: Boolean get() = sourceType == LessonSource.BAIDU
 }

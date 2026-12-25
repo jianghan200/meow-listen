@@ -11,6 +11,8 @@
     <string name="video_library_title">看动画</string>
     <string name="video_library_hero_title">看动画学英语</string>
     <string name="video_library_hero_subtitle">每天看一集，跟着说英语</string>
+    <string name="video_library_folders_title">动画文件夹</string>
+    <string name="video_library_folder_summary">%1$d 个视频 · %2$d 个已看完 · %3$d 个有字幕</string>
     <string name="video_library_import">导入动画</string>
     <string name="video_library_my_lessons">我的动画</string>
     <string name="video_library_empty_title">还没有动画</string>
@@ -83,6 +85,16 @@
     <string name="video_import_persisted_permission_error">系统没有授予长期访问权限，请重新选择视频</string>
     <string name="video_import_subtitle_file_too_large">字幕文件太大了，请选择小于 2 MB 的字幕文件</string>
     <string name="video_import_pick_cloud_video">从百度网盘选择</string>
+    <string name="video_import_pick_folder">选择视频文件夹（自动匹配同名字幕）</string>
+    <string name="video_import_pick_cloud_folder">从百度网盘选择文件夹（自动匹配同名字幕）</string>
+    <string name="video_import_folder_progress">正在导入文件夹《%1$s》… %2$d / %3$d</string>
+    <string name="video_import_folder_empty">文件夹《%1$s》里没有找到视频文件</string>
+    <string name="video_import_folder_no_permission">没有读取这个文件夹的权限，请重新选择</string>
+    <string name="video_import_folder_read_failed">这个文件夹暂时打不开，请换一个试试</string>
+    <string name="video_import_folder_no_playable">文件夹《%1$s》里的视频都没能导入，请检查文件格式</string>
+    <string name="video_import_folder_done">已导入文件夹《%1$s》：%2$d 个视频，自动匹配 %3$d 个字幕</string>
+    <string name="video_import_folder_done_skipped">已导入文件夹《%1$s》：%2$d 个视频，自动匹配 %3$d 个字幕，%4$d 个跳过</string>
+    <string name="video_lesson_auto_subtitle_attached">已自动找到同名字幕：%1$s</string>
     <string name="video_import_pick_cloud_subtitle">从百度网盘选择字幕</string>
     <string name="video_import_cloud_source">来自百度网盘</string>
     <string name="video_import_cloud_video_failed">暂时读不到这个网盘视频，请换一个试试</string>
@@ -90,6 +102,10 @@
     <string name="video_import_ai_cloud_unsupported">网盘动画暂不支持 AI 生成字幕，请从百度网盘选择 SRT 或 VTT 字幕文件。</string>
     <string name="cloud_picker_title_video">从百度网盘选择视频</string>
     <string name="cloud_picker_title_subtitle">从百度网盘选择字幕</string>
+    <string name="cloud_picker_title_folder">从百度网盘选择视频文件夹</string>
+    <string name="cloud_picker_title_audio">从百度网盘选择音乐文件夹</string>
+    <string name="cloud_picker_pick_folder">导入当前文件夹</string>
+    <string name="cloud_picker_pick_folder_audio">添加此文件夹</string>
     <string name="cloud_picker_disconnected_title">先连接百度网盘</string>
     <string name="cloud_picker_disconnected_body">在「网盘」页连接你的百度网盘后，就能直接播放网盘里的动画，也能选择 SRT/VTT 字幕。</string>
     <string name="cloud_picker_go_cloud">去网盘连接</string>

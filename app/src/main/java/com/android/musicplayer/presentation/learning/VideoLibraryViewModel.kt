@@ -10,6 +10,8 @@ import com.android.musicplayer.learning.model.SubtitleCue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,8 +28,10 @@ class VideoLibraryViewModel(
     private val attemptedThumbnails = HashSet<String>()
     private val thumbnailMutex = Mutex()
 
-    val lessons: StateFlow<List<LessonSummary>> = lessonRepository.observeSummaries()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // The empty state is only valid after Room has returned its first result.
+    val lessons = lessonRepository.observeSummaries()
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     val dueCount: StateFlow<Int> = wordbookRepository.observeDueCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -40,14 +44,14 @@ class VideoLibraryViewModel(
     val events: kotlinx.coroutines.flow.SharedFlow<LibraryEvent> = _events
 
     fun ensureMissingThumbnails(lessons: List<LessonSummary>) {
-        val missing = lessons.filter { lesson ->
-            val path = lesson.thumbnailPath
-            (path.isNullOrBlank() || !File(path).isFile) && attemptedThumbnails.add(lesson.id)
-        }
-        if (missing.isEmpty()) return
+        if (lessons.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             thumbnailMutex.withLock {
-                for (lesson in missing) {
+                for (lesson in lessons) {
+                    if (lesson.id in attemptedThumbnails) continue
+                    val existing = lesson.thumbnailPath
+                    if (!existing.isNullOrBlank() && File(existing).isFile) continue
+                    attemptedThumbnails.add(lesson.id)
                     val path = runCatching { mediaCapture.ensureLessonThumbnail(lesson) }
                         .getOrNull() ?: continue
                     runCatching { lessonRepository.updateThumbnail(lesson.id, path) }

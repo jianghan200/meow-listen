@@ -8,12 +8,14 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.CloudException
 import com.android.musicplayer.data.model.CloudFile
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
+import com.android.musicplayer.learning.domain.CloudVideoFolderScanner
 import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.domain.LessonImportInput
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.PickedVideo
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
+import com.android.musicplayer.learning.domain.VideoFolderScanner
 import com.android.musicplayer.learning.domain.VideoMetadataReader
 import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleParseException
@@ -26,8 +28,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 
-enum class ImportLoading { READING_VIDEO, PARSING_SUBTITLE, IMPORTING }
-enum class ImportRetryTarget { NONE, VIDEO, SUBTITLE, CLOUD_VIDEO, CLOUD_SUBTITLE }
+enum class ImportLoading { READING_VIDEO, PARSING_SUBTITLE, IMPORTING, IMPORTING_FOLDER }
+enum class ImportRetryTarget {
+    NONE, VIDEO, SUBTITLE, CLOUD_VIDEO, CLOUD_SUBTITLE, FOLDER, CLOUD_FOLDER
+}
+
+data class FolderImportProgress(
+    val folderName: String,
+    val done: Int,
+    val total: Int
+)
 
 data class VideoImportUiState(
     val video: PickedVideo? = null,
@@ -36,18 +46,26 @@ data class VideoImportUiState(
     val retryTarget: ImportRetryTarget = ImportRetryTarget.NONE,
     val importedLessonId: String? = null,
     val importedLessonLocked: Boolean = false,
-    val matchedSubtitleName: String? = null
+    val matchedSubtitleName: String? = null,
+    val folderProgress: FolderImportProgress? = null,
+    val importedFolderKey: String? = null,
+    val importedFolderName: String? = null,
+    val importedFolderCount: Int = 0,
+    val importedFolderMatchedSubtitles: Int = 0,
+    val importedFolderSkipped: Int = 0
 )
 
 class VideoImportViewModel(
     private val appContext: Context,
     private val lessonRepository: LessonRepository,
+    private val cloudVideoFolderScanner: CloudVideoFolderScanner,
     @Suppress("unused")
     private val cloudVideoMetadataReader: CloudVideoMetadataReader,
     private val cloudSubtitleReader: CloudSubtitleReader
 ) : ViewModel() {
 
     private val metadataReader = VideoMetadataReader(appContext)
+    private val folderScanner = VideoFolderScanner(appContext)
     private val _state = MutableStateFlow(VideoImportUiState())
     val state: StateFlow<VideoImportUiState> = _state.asStateFlow()
 
@@ -67,9 +85,49 @@ class VideoImportViewModel(
                 )
                 return
             }
-            // Adding only stores the address and shows it on the panel immediately.
-            // Duration/thumbnail extraction is deferred and never blocks selection.
-            _state.value = VideoImportUiState(video = metadataReader.readQuick(uri))
+            val quick = metadataReader.readQuick(uri)
+            _state.value = VideoImportUiState(video = quick)
+
+            // Local file: if a same-name SRT/VTT sits next to the video, import it
+            // automatically instead of asking the parent to pick the subtitle again.
+            if (uri.scheme == "file") {
+                job = viewModelScope.launch {
+                    val matched = runCatching { folderScanner.findSubtitleForVideo(uri) }.getOrNull()
+                        ?: return@launch
+                    if (imported || _state.value.video == null) return@launch
+                    _state.value = _state.value.copy(
+                        matchedSubtitleName = matched.fileName,
+                        loading = ImportLoading.PARSING_SUBTITLE,
+                        error = null
+                    )
+                    try {
+                        val loaded = SubtitleFileReader.load(appContext, matched.uri)
+                        _state.value = _state.value.copy(loading = ImportLoading.IMPORTING)
+                        commitImport(
+                            loaded.source,
+                            loaded.cues,
+                            matchedSubtitleName = matched.fileName
+                        )
+                    } catch (e: SubtitleTooLargeException) {
+                        subtitleImportFailed(
+                            error = e.message ?: appContext.getString(
+                                R.string.video_import_subtitle_file_too_large
+                            ),
+                            retryTarget = ImportRetryTarget.SUBTITLE
+                        )
+                    } catch (e: SubtitleParseException) {
+                        subtitleImportFailed(
+                            error = e.message ?: appContext.getString(R.string.video_import_failed_title),
+                            retryTarget = ImportRetryTarget.SUBTITLE
+                        )
+                    } catch (e: Exception) {
+                        subtitleImportFailed(
+                            error = appContext.getString(R.string.video_error_generic),
+                            retryTarget = ImportRetryTarget.SUBTITLE
+                        )
+                    }
+                }
+            }
         } catch (e: SecurityException) {
             _state.value = VideoImportUiState(
                 loading = null,
@@ -83,6 +141,221 @@ class VideoImportViewModel(
                 retryTarget = ImportRetryTarget.VIDEO
             )
         }
+    }
+
+    /**
+     * Imports every video inside a user-selected folder. Each video is paired with
+     * its same-name subtitle in the same directory; videos without a subtitle are
+     * imported as "待添加字幕" and can also auto-match when playback starts.
+     */
+    fun onFolderPicked(folderUri: Uri) {
+        if (imported || _state.value.loading != null) return
+        deleteOldThumbnailIfNeeded()
+        job?.cancel()
+        _state.value = VideoImportUiState(loading = ImportLoading.IMPORTING_FOLDER)
+        job = viewModelScope.launch {
+            val scanned = try {
+                folderScanner.scan(folderUri)
+            } catch (e: SecurityException) {
+                folderImportFailed(appContext.getString(R.string.video_import_folder_no_permission))
+                return@launch
+            } catch (e: Exception) {
+                folderImportFailed(appContext.getString(R.string.video_import_folder_read_failed))
+                return@launch
+            }
+            if (scanned.videos.isEmpty()) {
+                folderImportFailed(
+                    appContext.getString(R.string.video_import_folder_empty, scanned.folderName)
+                )
+                return@launch
+            }
+
+            var importedCount = 0
+            var matchedSubtitleCount = 0
+            var skippedCount = 0
+            _state.value = _state.value.copy(
+                folderProgress = FolderImportProgress(
+                    folderName = scanned.folderName,
+                    done = 0,
+                    total = scanned.videos.size
+                )
+            )
+            scanned.videos.forEachIndexed { index, candidate ->
+                var thumbnailPath: String? = null
+                try {
+                    val video = metadataReader.read(candidate.videoUri)
+                    thumbnailPath = video.thumbnailPath
+                    val loadedSubtitle = candidate.subtitleUri?.let { subtitleUri ->
+                        runCatching { SubtitleFileReader.load(appContext, subtitleUri) }.getOrNull()
+                    }
+                    val cues = loadedSubtitle?.cues.orEmpty()
+                    val source = if (cues.isNotEmpty()) {
+                        loadedSubtitle?.source ?: SubtitleSource.NONE
+                    } else {
+                        SubtitleSource.NONE
+                    }
+                    lessonRepository.importLesson(
+                        LessonImportInput(
+                            title = video.title,
+                            videoUri = video.uri.toString(),
+                            videoDisplayName = video.displayName,
+                            videoMimeType = video.mimeType,
+                            videoDurationMs = video.durationMs,
+                            thumbnailPath = video.thumbnailPath,
+                            subtitleSource = source,
+                            cues = cues,
+                            sourceType = video.sourceType,
+                            remoteFsId = video.remoteFsId,
+                            remotePath = video.remotePath,
+                            folderKey = scanned.folderKey,
+                            folderName = scanned.folderName,
+                            unlockImmediately = true
+                        )
+                    )
+                    importedCount += 1
+                    if (cues.isNotEmpty()) matchedSubtitleCount += 1
+                } catch (e: Exception) {
+                    skippedCount += 1
+                    thumbnailPath?.let { path -> runCatching { File(path).delete() } }
+                }
+                _state.value = _state.value.copy(
+                    folderProgress = FolderImportProgress(
+                        folderName = scanned.folderName,
+                        done = index + 1,
+                        total = scanned.videos.size
+                    )
+                )
+            }
+            if (importedCount == 0) {
+                folderImportFailed(
+                    appContext.getString(R.string.video_import_folder_no_playable, scanned.folderName)
+                )
+                return@launch
+            }
+            imported = true
+            _state.value = VideoImportUiState(
+                importedFolderKey = scanned.folderKey,
+                importedFolderName = scanned.folderName,
+                importedFolderCount = importedCount,
+                importedFolderMatchedSubtitles = matchedSubtitleCount,
+                importedFolderSkipped = skippedCount
+            )
+        }
+    }
+
+    private fun folderImportFailed(message: String) {
+        _state.value = VideoImportUiState(
+            error = message,
+            retryTarget = ImportRetryTarget.FOLDER
+        )
+    }
+
+    /**
+     * Imports every video inside a user-selected Baidu Netdisk folder. Same model as
+     * the local folder import: only the Netdisk address is stored (no dlink/metadata
+     * network work), subtitles are matched by file name in the same cloud directory
+     * and downloaded lazily per video, and unmatched videos import as “待添加字幕”.
+     */
+    fun onCloudFolderPicked(pick: CloudFolderPick) {
+        if (imported || _state.value.loading != null) return
+        deleteOldThumbnailIfNeeded()
+        job?.cancel()
+        _state.value = VideoImportUiState(loading = ImportLoading.IMPORTING_FOLDER)
+        job = viewModelScope.launch {
+            val scanned = try {
+                cloudVideoFolderScanner.scan(pick.path, pick.name)
+            } catch (e: CloudException) {
+                cloudFolderImportFailed(e.userMessage(appContext))
+                return@launch
+            } catch (e: Exception) {
+                cloudFolderImportFailed(appContext.getString(R.string.video_error_generic))
+                return@launch
+            }
+            if (scanned.videos.isEmpty()) {
+                cloudFolderImportFailed(
+                    appContext.getString(R.string.video_import_folder_empty, scanned.folderName)
+                )
+                return@launch
+            }
+
+            var importedCount = 0
+            var matchedSubtitleCount = 0
+            var skippedCount = 0
+            _state.value = _state.value.copy(
+                folderProgress = FolderImportProgress(
+                    folderName = scanned.folderName,
+                    done = 0,
+                    total = scanned.videos.size
+                )
+            )
+            scanned.videos.forEachIndexed { index, candidate ->
+                try {
+                    val video = CloudVideoMetadataReader.fromFile(candidate.video)
+                    val loadedSubtitle = candidate.subtitle?.let { subtitle ->
+                        runCatching { cloudSubtitleReader.load(subtitle) }.getOrNull()
+                    }
+                    val cues = loadedSubtitle?.cues.orEmpty()
+                    val source = if (cues.isNotEmpty()) {
+                        loadedSubtitle?.source ?: SubtitleSource.NONE
+                    } else {
+                        SubtitleSource.NONE
+                    }
+                    lessonRepository.importLesson(
+                        LessonImportInput(
+                            title = video.title,
+                            videoUri = video.uri.toString(),
+                            videoDisplayName = video.displayName,
+                            videoMimeType = video.mimeType,
+                            videoDurationMs = video.durationMs,
+                            thumbnailPath = video.thumbnailPath,
+                            subtitleSource = source,
+                            cues = cues,
+                            sourceType = video.sourceType,
+                            remoteFsId = video.remoteFsId,
+                            remotePath = video.remotePath,
+                            folderKey = scanned.folderKey,
+                            folderName = scanned.folderName,
+                            unlockImmediately = true
+                        )
+                    )
+                    importedCount += 1
+                    if (cues.isNotEmpty()) matchedSubtitleCount += 1
+                } catch (e: Exception) {
+                    skippedCount += 1
+                }
+                _state.value = _state.value.copy(
+                    folderProgress = FolderImportProgress(
+                        folderName = scanned.folderName,
+                        done = index + 1,
+                        total = scanned.videos.size
+                    )
+                )
+            }
+            if (importedCount == 0) {
+                cloudFolderImportFailed(
+                    appContext.getString(
+                        R.string.video_import_folder_no_playable,
+                        scanned.folderName
+                    )
+                )
+                return@launch
+            }
+            imported = true
+            _state.value = VideoImportUiState(
+                importedFolderKey = scanned.folderKey,
+                importedFolderName = scanned.folderName,
+                importedFolderCount = importedCount,
+                importedFolderMatchedSubtitles = matchedSubtitleCount,
+                importedFolderSkipped = skippedCount
+            )
+        }
+    }
+
+    private fun cloudFolderImportFailed(message: String) {
+        _state.value = VideoImportUiState(
+            error = message,
+            retryTarget = ImportRetryTarget.CLOUD_FOLDER
+        )
     }
 
     fun onCloudVideoPicked(file: CloudFile, matchedSubtitle: CloudFile? = null) {
@@ -203,7 +476,11 @@ class VideoImportViewModel(
         }
     }
 
-    private suspend fun commitImport(source: String, cues: List<SubtitleCue>) {
+    private suspend fun commitImport(
+        source: String,
+        cues: List<SubtitleCue>,
+        matchedSubtitleName: String? = null
+    ) {
         val video = _state.value.video ?: return
         val id = lessonRepository.importLesson(
             LessonImportInput(
@@ -228,7 +505,8 @@ class VideoImportViewModel(
             error = null,
             retryTarget = ImportRetryTarget.NONE,
             importedLessonId = id,
-            importedLessonLocked = !unlocked
+            importedLessonLocked = !unlocked,
+            matchedSubtitleName = matchedSubtitleName ?: _state.value.matchedSubtitleName
         )
     }
 

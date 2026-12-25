@@ -23,7 +23,11 @@ data class LessonImportInput(
     val cues: List<SubtitleCue>,
     val sourceType: String = LessonSource.LOCAL,
     val remoteFsId: Long? = null,
-    val remotePath: String? = null
+    val remotePath: String? = null,
+    val folderKey: String? = null,
+    val folderName: String? = null,
+    /** Folder imports import every video as immediately watchable. */
+    val unlockImmediately: Boolean = false
 )
 
 interface LessonRepository {

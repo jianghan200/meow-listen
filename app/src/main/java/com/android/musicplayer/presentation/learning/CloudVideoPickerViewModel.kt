@@ -14,6 +14,7 @@ import com.android.musicplayer.data.source.remote.baidu.CloudPathPolicy
 import com.android.musicplayer.domain.repository.CloudMusicRepository
 import com.android.musicplayer.learning.domain.CloudLearningFiles
 import com.android.musicplayer.learning.domain.CloudSubtitleMatcher
+import com.android.musicplayer.utils.AudioFormats
 import com.android.musicplayer.utils.NaturalNameComparator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -26,7 +27,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class CloudPickMode { VIDEO, SUBTITLE }
+/**
+ * FOLDER imports every video inside the browsed cloud folder (video learning);
+ * AUDIO browses cloud audio so a parent can add a Netdisk listening folder.
+ */
+enum class CloudPickMode { VIDEO, SUBTITLE, FOLDER, AUDIO }
+
+/** Result of picking a whole cloud folder (FOLDER / AUDIO modes). */
+data class CloudFolderPick(
+    val path: String,
+    val name: String
+)
 
 sealed interface CloudPickerRow {
     val key: String
@@ -141,6 +152,15 @@ class CloudVideoPickerViewModel(
         } else {
             current.path?.let(::openPath)
         }
+    }
+
+    /** The cloud folder the parent is currently browsing, for folder picking. */
+    fun currentFolder(): CloudFolderPick? {
+        val current = _state.value
+        if (!current.connected || current.rootMode) return null
+        val path = current.path ?: return null
+        val name = path.trimEnd('/').substringAfterLast('/').ifBlank { path }
+        return CloudFolderPick(path = path, name = name)
     }
 
     /**
@@ -334,6 +354,9 @@ class CloudVideoPickerViewModel(
                 val accepted = when (mode) {
                     CloudPickMode.VIDEO -> CloudLearningFiles.isVideo(file)
                     CloudPickMode.SUBTITLE -> CloudLearningFiles.isSubtitle(file)
+                    CloudPickMode.FOLDER ->
+                        CloudLearningFiles.isVideo(file) || CloudLearningFiles.isSubtitle(file)
+                    CloudPickMode.AUDIO -> isCloudAudio(file)
                 }
                 if (accepted) files[file.fsId] = CloudPickerRow.File(file)
             }
@@ -378,6 +401,9 @@ class CloudVideoPickerViewModel(
         val value = _state.value
         return value.connected && !value.rootMode && value.path == path
     }
+
+    private fun isCloudAudio(file: CloudFile): Boolean =
+        file.category != 1 && AudioFormats.isSupported(file.fileName)
 
     private fun rootLabel(path: String): String {
         if (path == "/") return appContext.getString(R.string.cloud_root_my_netdisk)

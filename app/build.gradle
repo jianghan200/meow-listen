@@ -11,6 +11,11 @@ if (keystorePropertiesFile.exists()) {
 }
 
 // 百度网盘登录由公网 Token Broker 完成；这里只配置服务地址，客户端不保存 AppKey/SecretKey。
+// 可选：用 -Pmeow.applicationId=... 覆盖包名（例如电视上已有 com.android.musicplayer.preview
+// 部署时，需要同名包覆盖安装以保留网盘授权与学习数据）。仓库默认仍是 com.android.musicplayer。
+def meowApplicationIdOverride = (
+        project.findProperty("meow.applicationId") ?: ""
+).toString().trim()
 def meowBaiduApiBaseUrl = (
         project.findProperty("meow.baiduApiBaseUrl")
                 ?: System.getenv("MEOW_BAIDU_API_BASE_URL")
@@ -24,7 +29,7 @@ android {
     namespace "com.android.musicplayer"
     compileSdkVersion 36
     defaultConfig {
-        applicationId "com.android.musicplayer"
+        applicationId meowApplicationIdOverride ? meowApplicationIdOverride : "com.android.musicplayer"
         minSdkVersion 23
         targetSdkVersion 35
         versionCode 12
@@ -146,9 +151,10 @@ dependencies {
     testImplementation 'org.robolectric:robolectric:4.14.1'
     testImplementation 'androidx.test:core:1.6.1'
 
-    // debugImplementation because LeakCanary should only run in debug builds.
-    debugImplementation('com.squareup.leakcanary:leakcanary-android:2.12'){
-        because("debugImplementation because LeakCanary should only run in debug builds.")
+    // Preview builds should measure the TV experience without a leak watcher at process start.
+    if (project.findProperty("meow.applicationId") != "com.android.musicplayer.preview" ||
+            project.findProperty("meow.leakCanary") == "true") {
+        debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.12'
     }
 
 }

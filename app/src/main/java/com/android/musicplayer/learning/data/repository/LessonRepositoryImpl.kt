@@ -69,12 +69,13 @@ class LessonRepositoryImpl(
     override fun observeSummaries(): Flow<List<LessonSummary>> = combine(
         lessonDao.observeAll(),
         lessonProgressDao.observeAll(),
-        segmentDao.observeAll(),
-        segmentProgressDao.observeAll()
+        // A library row needs counts only. Never materialize subtitle/quiz JSON for the shelf.
+        segmentDao.observeCounts(),
+        segmentProgressDao.observeCompletedCounts()
     ) { lessons, progresses, segments, segmentProgress ->
         val progressById = progresses.associateBy { it.lessonId }
-        val segmentCounts = segments.groupingBy { it.lessonId }.eachCount()
-        val completedCounts = segmentProgress.filter { it.completed }.groupingBy { it.lessonId }.eachCount()
+        val segmentCounts = segments.associate { it.lessonId to it.total }
+        val completedCounts = segmentProgress.associate { it.lessonId to it.total }
         lessons.map { lesson ->
             buildSummary(
                 lesson = lesson,
@@ -185,6 +186,33 @@ class LessonRepositoryImpl(
 
     override suspend fun importLesson(input: LessonImportInput): String = withContext(Dispatchers.IO) {
         val now = clock()
+        lessonDao.getByVideoUri(input.videoUri)?.let { existing ->
+            // Re-importing the same video (for example importing an updated folder)
+            // reuses the lesson so progress and stars are preserved.
+            val updated = existing.copy(
+                folderKey = input.folderKey ?: existing.folderKey,
+                folderName = input.folderName ?: existing.folderName,
+                updatedAt = now
+            )
+            if (updated != existing) lessonDao.update(updated)
+            if (input.unlockImmediately) {
+                val progress = lessonProgressDao.get(existing.id)
+                if (progress != null && !progress.unlocked) {
+                    val segmentCount = segmentDao.getForLesson(existing.id).size
+                    lessonProgressDao.upsert(
+                        progress.copy(
+                            unlocked = true,
+                            unlockedSegmentCount = maxOf(progress.unlockedSegmentCount, segmentCount),
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+            if (existing.status != LessonStatus.READY && input.cues.isNotEmpty()) {
+                replaceSubtitle(existing.id, input.cues, input.subtitleSource)
+            }
+            return@withContext existing.id
+        }
         val id = UUID.randomUUID().toString()
         val title = input.title.trim().take(120).ifBlank { "未命名动画" }
         val hasCues = input.cues.isNotEmpty()
@@ -192,6 +220,7 @@ class LessonRepositoryImpl(
         val seriesKey = seriesKeyOf(input.sourceType, input.videoUri, input.remotePath)
         // 逐级解锁按“系列”生效：同一文件夹/网盘目录里的动画按导入顺序解锁；
         // 不同的本地文件夹或网盘目录互不阻塞，避免孩子的其他系列被一集没看完的课程卡住。
+        // 用户主动导入整个视频文件夹时，文件夹里的视频都直接可看。
         val sameSeries = previous.filter {
             seriesKeyOf(it.sourceType, it.videoUri, it.remotePath) == seriesKey
         }
@@ -203,7 +232,7 @@ class LessonRepositoryImpl(
                 .map { it.lessonId }
                 .toSet()
         }
-        val canUnlock = sameSeries.all { it.id in completedIds }
+        val canUnlock = input.unlockImmediately || sameSeries.all { it.id in completedIds }
         val segments = if (hasCues) buildSegments(id, input.cues, now) else emptyList()
         val subtitleSource = if (hasCues) input.subtitleSource else SubtitleSource.NONE
         val lesson = LessonEntity(
@@ -219,6 +248,8 @@ class LessonRepositoryImpl(
             sourceType = input.sourceType,
             remoteFsId = input.remoteFsId,
             remotePath = input.remotePath,
+            folderKey = input.folderKey,
+            folderName = input.folderName,
             createdAt = now,
             updatedAt = now
         )
@@ -806,7 +837,9 @@ class LessonRepositoryImpl(
         videoDurationMs = lesson.videoDurationMs,
         createdAt = lesson.createdAt,
         lastOpenedAt = progress?.lastOpenedAt,
-        sourceType = lesson.sourceType
+        sourceType = lesson.sourceType,
+        folderKey = lesson.folderKey,
+        folderName = lesson.folderName
     )
 
     private fun parseCues(json: String?): List<SubtitleCue> =

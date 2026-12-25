@@ -24,6 +24,9 @@ data class LessonEntity(
     val sourceType: String = "LOCAL",
     val remoteFsId: Long? = null,
     val remotePath: String? = null,
+    /** Non-null when the video came from an imported video folder. */
+    val folderKey: String? = null,
+    val folderName: String? = null,
     val createdAt: Long,
     val updatedAt: Long
 )

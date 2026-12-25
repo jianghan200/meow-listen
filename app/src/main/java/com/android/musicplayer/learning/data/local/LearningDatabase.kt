@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         RewardEntity::class,
         LearningSessionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class LearningDatabase : RoomDatabase() {
@@ -40,4 +40,10 @@ val LEARNING_MIGRATION_1_2 = androidx.room.migration.Migration(1, 2) { db ->
     db.execSQL("ALTER TABLE learning_words ADD COLUMN sourceEndMs INTEGER")
     db.execSQL("ALTER TABLE learning_words ADD COLUMN contextImagePath TEXT")
     db.execSQL("ALTER TABLE learning_words ADD COLUMN contextAudioPath TEXT")
+}
+
+/** Adds imported-video-folder grouping while preserving existing lessons and progress. */
+val LEARNING_MIGRATION_2_3 = androidx.room.migration.Migration(2, 3) { db ->
+    db.execSQL("ALTER TABLE learning_lessons ADD COLUMN folderKey TEXT")
+    db.execSQL("ALTER TABLE learning_lessons ADD COLUMN folderName TEXT")
 }

@@ -118,6 +118,21 @@
                     android:textSize="13sp"
                     android:textStyle="bold"
                     tools:text="/英语动画/Peppa Pig" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/cloud_picker_pick_folder"
+                    style="@style/MeowButton.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_2"
+                    android:minHeight="40dp"
+                    android:text="@string/cloud_picker_pick_folder"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_nav_folder"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconTint="@color/iconColor"
+                    tools:visibility="visible" />
             </LinearLayout>
 
             <FrameLayout

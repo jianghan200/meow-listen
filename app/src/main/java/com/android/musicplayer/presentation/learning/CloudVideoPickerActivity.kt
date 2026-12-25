@@ -55,8 +55,12 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         val mode = parseMode(intent)
         val toolbar = binding.cloudPickerToolbar
         toolbar.title = getString(
-            if (mode == CloudPickMode.VIDEO) R.string.cloud_picker_title_video
-            else R.string.cloud_picker_title_subtitle
+            when (mode) {
+                CloudPickMode.VIDEO -> R.string.cloud_picker_title_video
+                CloudPickMode.SUBTITLE -> R.string.cloud_picker_title_subtitle
+                CloudPickMode.FOLDER -> R.string.cloud_picker_title_folder
+                CloudPickMode.AUDIO -> R.string.cloud_picker_title_audio
+            }
         )
         toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
@@ -77,6 +81,7 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         binding.cloudPickerUp.setOnClickListener {
             if (!viewModel.goUp()) finish()
         }
+        binding.cloudPickerPickFolder.setOnClickListener { returnCurrentFolder() }
         if (isTv) setupTvControls()
 
         adapter = CloudPickerAdapter(object : CloudPickerAdapter.Listener {
@@ -85,12 +90,16 @@ class CloudVideoPickerActivity : AppCompatActivity() {
             }
 
             override fun onFileClick(row: CloudPickerRow.File) {
-                if (viewModel.state.value.mode == CloudPickMode.VIDEO) {
-                    // Return immediately with the selected address; only reuse a subtitle
-                    // that is already visible on the panel, without extra network requests.
-                    returnFile(row.file, viewModel.findLoadedMatchingSubtitle(row.file))
-                } else {
-                    returnFile(row.file)
+                when (viewModel.state.value.mode) {
+                    CloudPickMode.VIDEO -> {
+                        // Return immediately with the selected address; only reuse a subtitle
+                        // that is already visible on the panel, without extra network requests.
+                        returnFile(row.file, viewModel.findLoadedMatchingSubtitle(row.file))
+                    }
+                    CloudPickMode.SUBTITLE -> returnFile(row.file)
+                    // Folder modes only pick folders; file rows are informative.
+                    CloudPickMode.FOLDER,
+                    CloudPickMode.AUDIO -> Unit
                 }
             }
         })
@@ -136,6 +145,10 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         }
         TvFocusStyler.install(binding.cloudPickerUp, 1.08f)
         TvFocusStyler.install(
+            binding.cloudPickerPickFolder,
+            TvFocusStyler.BUTTON_FOCUS_SCALE
+        )
+        TvFocusStyler.install(
             binding.cloudPickerConnect,
             TvFocusStyler.BUTTON_FOCUS_SCALE
         )
@@ -166,6 +179,14 @@ class CloudVideoPickerActivity : AppCompatActivity() {
 
         binding.cloudPickerUp.isVisible = state.canGoUp
         binding.cloudPickerUp.isEnabled = state.canGoUp
+        val pickFolderVisible = state.connected && !state.rootMode && !state.path.isNullOrBlank()
+        binding.cloudPickerPickFolder.isVisible = pickFolderVisible
+        binding.cloudPickerPickFolder.text = getString(
+            when (state.mode) {
+                CloudPickMode.AUDIO -> R.string.cloud_picker_pick_folder_audio
+                else -> R.string.cloud_picker_pick_folder
+            }
+        )
         binding.cloudPickerPath.text = when {
             state.rootMode -> getString(R.string.cloud_root_authorized)
             state.path == "/" -> getString(R.string.cloud_root_my_netdisk)
@@ -210,12 +231,18 @@ class CloudVideoPickerActivity : AppCompatActivity() {
                 empty.emptyStateAction.setOnClickListener { openCloudTab() }
             } else {
                 empty.emptyStateTitle.setText(
-                    if (state.mode == CloudPickMode.VIDEO) R.string.cloud_picker_empty_video_title
-                    else R.string.cloud_picker_empty_subtitle_title
+                    if (state.mode == CloudPickMode.SUBTITLE) {
+                        R.string.cloud_picker_empty_subtitle_title
+                    } else {
+                        R.string.cloud_picker_empty_video_title
+                    }
                 )
                 empty.emptyStateDesc.setText(
-                    if (state.mode == CloudPickMode.VIDEO) R.string.cloud_picker_empty_video_body
-                    else R.string.cloud_picker_empty_subtitle_body
+                    if (state.mode == CloudPickMode.SUBTITLE) {
+                        R.string.cloud_picker_empty_subtitle_body
+                    } else {
+                        R.string.cloud_picker_empty_video_body
+                    }
                 )
                 empty.emptyStateAction.setOnClickListener(null)
             }
@@ -271,6 +298,16 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         finish()
     }
 
+    private fun returnCurrentFolder() {
+        val folder = viewModel.currentFolder() ?: return
+        val data = Intent().apply {
+            putExtra(EXTRA_FOLDER_PATH, folder.path)
+            putExtra(EXTRA_FOLDER_NAME, folder.name)
+        }
+        setResult(RESULT_OK, data)
+        finish()
+    }
+
     private fun Intent.putFileExtras(prefix: String, file: CloudFile) {
         putExtra(prefix + EXTRA_FS_ID, file.fsId)
         putExtra(prefix + EXTRA_FILE_NAME, file.fileName)
@@ -304,9 +341,21 @@ class CloudVideoPickerActivity : AppCompatActivity() {
         private const val EXTRA_CATEGORY = "cloud_file_category"
         private const val EXTRA_MODIFIED_AT = "cloud_file_modified_at"
         private const val EXTRA_SUBTITLE_PREFIX = "cloud_subtitle_"
+        private const val EXTRA_FOLDER_PATH = "cloud_folder_path"
+        private const val EXTRA_FOLDER_NAME = "cloud_folder_name"
 
         fun intentFor(context: Context, mode: CloudPickMode): Intent =
             Intent(context, CloudVideoPickerActivity::class.java).putExtra(EXTRA_MODE, mode.name)
+
+        /** Folder result of a FOLDER / AUDIO mode pick. */
+        fun parseFolderResult(data: Intent?): CloudFolderPick? {
+            if (data == null) return null
+            val path = data.getStringExtra(EXTRA_FOLDER_PATH).orEmpty()
+            if (path.isBlank()) return null
+            val name = data.getStringExtra(EXTRA_FOLDER_NAME).orEmpty()
+                .ifBlank { path.trimEnd('/').substringAfterLast('/') }
+            return CloudFolderPick(path = path, name = name)
+        }
 
         fun parseResult(data: Intent?): CloudFile? = parsePickResult(data)?.file
 

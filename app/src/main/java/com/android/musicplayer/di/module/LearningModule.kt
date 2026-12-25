@@ -8,9 +8,11 @@ import com.android.musicplayer.learning.account.LearningAiRepository
 import com.android.musicplayer.learning.account.LearningApiClient
 import com.android.musicplayer.learning.account.LearningSessionTracker
 import com.android.musicplayer.learning.domain.CloudSubtitleReader
+import com.android.musicplayer.learning.domain.CloudVideoFolderScanner
 import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_1_2
+import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_2_3
 import com.android.musicplayer.learning.data.local.LearningDatabase
 import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
 import com.android.musicplayer.learning.data.repository.WordbookRepositoryImpl
@@ -112,9 +114,10 @@ val LearningModule = module {
     single { CloudVideoStreamResolver(context = androidContext(), cloudRepository = get()) }
     single { CloudVideoMetadataReader(context = androidContext(), cloudRepository = get()) }
     single { CloudSubtitleReader(cloudRepository = get()) }
+    single { CloudVideoFolderScanner(cloudRepository = get()) }
 
     viewModel { VideoLibraryViewModel(get(), get(), get()) }
-    viewModel { VideoImportViewModel(androidContext(), get(), get(), get()) }
+    viewModel { VideoImportViewModel(androidContext(), get(), get(), get(), get()) }
     viewModel { CloudVideoPickerViewModel(androidContext(), get(), get()) }
     viewModel { VideoLessonViewModel(get(), get()) }
     viewModel { VideoQuizViewModel(get()) }
@@ -132,5 +135,5 @@ private fun createLearningDatabase(context: Context): LearningDatabase =
         LearningDatabase::class.java,
         LearningDatabase.DB_NAME
     )
-        .addMigrations(LEARNING_MIGRATION_1_2)
+        .addMigrations(LEARNING_MIGRATION_1_2, LEARNING_MIGRATION_2_3)
         .build()

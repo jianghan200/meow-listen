@@ -204,6 +204,45 @@ class LearningRepositoryTest {
     }
 
     @Test
+    fun folderImportGroupsLessonsAndUnlocksAllVideos() = runBlocking {
+        suspend fun importInFolder(name: String, subtitle: Boolean): String = lessons.importLesson(
+            LessonImportInput(
+                title = name,
+                videoUri = "file:///storage/disk/Show/$name.mp4",
+                videoDisplayName = "$name.mp4",
+                videoMimeType = "video/mp4",
+                videoDurationMs = 12_000,
+                thumbnailPath = null,
+                subtitleSource = if (subtitle) SubtitleSource.SRT else SubtitleSource.NONE,
+                cues = if (subtitle) cues() else emptyList(),
+                folderKey = "local:/storage/disk/Show",
+                folderName = "Show",
+                unlockImmediately = true
+            )
+        )
+        val first = importInFolder("01", subtitle = true)
+        val second = importInFolder("02", subtitle = false)
+        val summaries = lessons.observeSummaries().first()
+        assertEquals(2, summaries.size)
+        val firstSummary = summaries.first { it.id == first }
+        val secondSummary = summaries.first { it.id == second }
+        assertEquals("local:/storage/disk/Show", firstSummary.folderKey)
+        assertEquals("Show", firstSummary.folderName)
+        assertEquals(LessonStatus.READY, firstSummary.status)
+        assertEquals(LessonStatus.NEEDS_SUBTITLE, secondSummary.status)
+        // Folder import is a parent-curated batch: every video is immediately watchable.
+        assertTrue(firstSummary.unlocked)
+        assertTrue(secondSummary.unlocked)
+
+        // Re-importing the same folder video reuses the lesson and fills in a later subtitle.
+        val reimported = importInFolder("02", subtitle = true)
+        assertEquals(second, reimported)
+        val refreshed = lessons.getLessonSummary(second)!!
+        assertEquals(LessonStatus.READY, refreshed.status)
+        assertEquals(2, lessons.observeSummaries().first().size)
+    }
+
+    @Test
     fun unlockLessonMakesANewlyImportedLessonAvailableImmediately() = runBlocking {
         import("Episode 1")
         val second = import("Episode 2")

@@ -54,7 +54,26 @@ class VideoImportActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let(viewModel::onVideoPicked)
+            val uri = result.data?.data ?: return@registerForActivityResult
+            if (TvLocalMediaPickerActivity.isFolderPickResult(result.data)) {
+                viewModel.onFolderPicked(uri)
+            } else {
+                viewModel.onVideoPicked(uri)
+            }
+        }
+    }
+
+    private val pickFolderTree = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            viewModel.onFolderPicked(uri)
         }
     }
 
@@ -81,6 +100,16 @@ class VideoImportActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             CloudVideoPickerActivity.parseResult(result.data)?.let(viewModel::onCloudSubtitlePicked)
+        }
+    }
+
+    private val pickCloudFolder = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            CloudVideoPickerActivity.parseFolderResult(result.data)?.let {
+                viewModel.onCloudFolderPicked(it)
+            }
         }
     }
 
@@ -119,6 +148,8 @@ class VideoImportActivity : AppCompatActivity() {
         }
 
         binding.videoImportPickVideo.setOnClickListener { launchVideoPicker() }
+        binding.videoImportPickFolder.setOnClickListener { launchFolderPicker() }
+        binding.videoImportPickCloudFolder.setOnClickListener { launchCloudFolderPicker() }
         binding.videoImportPickAgain.setOnClickListener { launchVideoPicker() }
         binding.videoImportPickCloudVideo.setOnClickListener { launchCloudVideoPicker() }
         binding.videoImportPickSubtitle.setOnClickListener { launchSubtitlePicker() }
@@ -132,6 +163,8 @@ class VideoImportActivity : AppCompatActivity() {
                 ImportRetryTarget.SUBTITLE -> launchSubtitlePicker()
                 ImportRetryTarget.CLOUD_VIDEO -> launchCloudVideoPicker()
                 ImportRetryTarget.CLOUD_SUBTITLE -> launchCloudSubtitlePicker()
+                ImportRetryTarget.FOLDER -> launchFolderPicker()
+                ImportRetryTarget.CLOUD_FOLDER -> launchCloudFolderPicker()
                 ImportRetryTarget.NONE -> Unit
             }
         }
@@ -139,6 +172,15 @@ class VideoImportActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect(::render)
+            }
+        }
+
+        // 电视端直达文件夹选择：入口页（看动画空态/家长设置）已经让家长选好来源，
+        // 这里直接弹出对应的文件夹浏览器，不再停在逐个视频的导入页。
+        if (isTv) {
+            when (intent.getStringExtra(EXTRA_TV_FOLDER_SOURCE)) {
+                TV_FOLDER_SOURCE_LOCAL -> launchFolderPicker()
+                TV_FOLDER_SOURCE_CLOUD -> launchCloudFolderPicker()
             }
         }
     }
@@ -152,6 +194,22 @@ class VideoImportActivity : AppCompatActivity() {
             pickVideo.launch(arrayOf("video/*"))
         } catch (_: android.content.ActivityNotFoundException) {
             android.widget.Toast.makeText(this, R.string.video_error_generic, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun launchFolderPicker() {
+        if (isTv) {
+            pickTvVideo.launch(TvLocalMediaPickerActivity.intent(this, TvMediaPickMode.VIDEO))
+            return
+        }
+        try {
+            pickFolderTree.launch(null)
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(
+                this,
+                R.string.video_error_generic,
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -171,6 +229,10 @@ class VideoImportActivity : AppCompatActivity() {
         pickCloudVideo.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.VIDEO))
     }
 
+    private fun launchCloudFolderPicker() {
+        pickCloudFolder.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.FOLDER))
+    }
+
     private fun launchCloudSubtitlePicker() {
         pickCloudSubtitle.launch(CloudVideoPickerActivity.intentFor(this, CloudPickMode.SUBTITLE))
     }
@@ -182,6 +244,8 @@ class VideoImportActivity : AppCompatActivity() {
         }
         listOf<View>(
             binding.videoImportPickVideo,
+            binding.videoImportPickFolder,
+            binding.videoImportPickCloudFolder,
             binding.videoImportPickCloudVideo,
             binding.videoImportPickSubtitle,
             binding.videoImportPickCloudSubtitle,
@@ -207,7 +271,7 @@ class VideoImportActivity : AppCompatActivity() {
                 state.loading != null -> return@post
                 state.error != null -> binding.videoImportErrorRetry
                 state.video != null -> binding.videoImportPickCloudSubtitle
-                else -> binding.videoImportPickCloudVideo
+                else -> binding.videoImportPickFolder
             }
             if (target.isShown && !target.hasFocus()) {
                 if (!target.requestFocus()) target.requestFocusFromTouch()
@@ -218,17 +282,26 @@ class VideoImportActivity : AppCompatActivity() {
     private fun render(state: VideoImportUiState) {
         binding.videoImportChooseCard.isVisible =
             state.video == null && state.loading == null &&
+                state.importedFolderName == null &&
                 (!isTv || state.error == null)
         binding.videoImportSelectedGroup.isVisible =
             state.video != null && state.loading == null && state.importedLessonId == null
         binding.videoImportLoadingGroup.isVisible = state.loading != null
 
-        state.loading?.let { loading ->
+        state.folderProgress?.let { progress ->
+            binding.videoImportLoadingText.text = getString(
+                R.string.video_import_folder_progress,
+                progress.folderName,
+                progress.done,
+                progress.total
+            )
+        } ?: state.loading?.let { loading ->
             binding.videoImportLoadingText.setText(
                 when (loading) {
                     ImportLoading.READING_VIDEO -> R.string.video_import_reading_video
                     ImportLoading.PARSING_SUBTITLE -> R.string.video_import_parsing
                     ImportLoading.IMPORTING -> R.string.video_import_importing
+                    ImportLoading.IMPORTING_FOLDER -> R.string.video_import_loading
                 }
             )
         }
@@ -271,6 +344,34 @@ class VideoImportActivity : AppCompatActivity() {
             }
         }
 
+        val importedFolderName = state.importedFolderName
+        if (importedFolderName != null && !navigated) {
+            navigated = true
+            val message = if (state.importedFolderSkipped > 0) {
+                getString(
+                    R.string.video_import_folder_done_skipped,
+                    importedFolderName,
+                    state.importedFolderCount,
+                    state.importedFolderMatchedSubtitles,
+                    state.importedFolderSkipped
+                )
+            } else {
+                getString(
+                    R.string.video_import_folder_done,
+                    importedFolderName,
+                    state.importedFolderCount,
+                    state.importedFolderMatchedSubtitles
+                )
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            startActivity(
+                Intent(this, VideoLibraryActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+            finish()
+            return
+        }
+
         val createdId = state.importedLessonId
         if (createdId != null && !navigated) {
             navigated = true
@@ -293,4 +394,13 @@ class VideoImportActivity : AppCompatActivity() {
         applyTvFocus(state)
     }
 
+    companion object {
+        const val EXTRA_TV_FOLDER_SOURCE = "tv_folder_source"
+        const val TV_FOLDER_SOURCE_LOCAL = "local"
+        const val TV_FOLDER_SOURCE_CLOUD = "cloud"
+
+        fun tvFolderIntent(context: android.content.Context, source: String): Intent =
+            Intent(context, VideoImportActivity::class.java)
+                .putExtra(EXTRA_TV_FOLDER_SOURCE, source)
+    }
 }

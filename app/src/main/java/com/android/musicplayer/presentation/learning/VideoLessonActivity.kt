@@ -61,6 +61,7 @@ import com.android.musicplayer.learning.domain.LessonCueTimeline
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
+import com.android.musicplayer.learning.domain.VideoFolderScanner
 import com.android.musicplayer.learning.domain.WordTokenizer
 import com.android.musicplayer.learning.domain.WordbookRepository
 import com.android.musicplayer.learning.media.CloudVideoStreamResolver
@@ -110,6 +111,7 @@ class VideoLessonActivity : AppCompatActivity() {
     private val qualityController = AutoQualityController()
 
     private var lessonId: String = ""
+    private var autoSidecarSubtitleAttempted = false
     private var player: VideoLessonPlayer? = null
     private var recorder: PcmRecorder? = null
     private var mediaPlayer: MediaPlayer? = null
@@ -781,6 +783,15 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonToolbar.title = detail.summary.title
         val newTimeline = LessonCueTimeline.fromSegments(detail.segments)
         val missing = newTimeline.size == 0 || detail.summary.status == LessonStatus.NEEDS_SUBTITLE
+        if (detail.summary.status == LessonStatus.NEEDS_SUBTITLE &&
+            !detail.summary.isCloud &&
+            !autoSidecarSubtitleAttempted
+        ) {
+            // Single local videos imported without a subtitle still auto-find a
+            // same-name SRT/VTT beside the video when playback starts.
+            autoSidecarSubtitleAttempted = true
+            tryAutoAttachSidecarSubtitle(detail.summary)
+        }
         binding.videoLessonLoadingGroup.isVisible = false
         binding.videoLessonContentGroup.isVisible = !missing
         binding.videoLessonMissingGroup.isVisible = missing
@@ -823,6 +834,33 @@ class VideoLessonActivity : AppCompatActivity() {
         val index = currentCueIndex.coerceIn(0, timeline.size - 1)
         applyCueIndex(detail, index)
         requestTvInitialFocus()
+    }
+
+    private fun tryAutoAttachSidecarSubtitle(summary: LessonSummary) {
+        lifecycleScope.launch {
+            val matched = runCatching {
+                VideoFolderScanner(this@VideoLessonActivity)
+                    .findSubtitleForVideo(Uri.parse(summary.videoUri))
+            }.getOrNull() ?: return@launch
+            val loaded = runCatching {
+                SubtitleFileReader.load(this@VideoLessonActivity, matched.uri)
+            }.getOrNull() ?: return@launch
+            if (loaded.cues.isEmpty()) return@launch
+            val attached = runCatching {
+                lessonRepository.replaceSubtitle(summary.id, loaded.cues, loaded.source)
+            }.isSuccess
+            if (attached && !isFinishing && !isDestroyed) {
+                Toast.makeText(
+                    this@VideoLessonActivity,
+                    getString(R.string.video_lesson_auto_subtitle_attached, matched.fileName),
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.refresh()
+            } else if (!attached) {
+                // Allow a later manual retry without looping within this render.
+                autoSidecarSubtitleAttempted = false
+            }
+        }
     }
 
     private fun prepareLessonPlayback(detail: LessonDetail) {

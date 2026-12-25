@@ -104,6 +104,30 @@
                         app:iconGravity="textStart"
                         app:iconPadding="6dp"
                         app:iconTint="@color/iconColor" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_pick_folder"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/video_import_pick_folder"
+                        app:icon="@drawable/ic_nav_folder"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconTint="@color/iconColor" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/video_import_pick_cloud_folder"
+                        style="@style/MeowButton.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2"
+                        android:text="@string/video_import_pick_cloud_folder"
+                        app:icon="@drawable/ic_nav_cloud"
+                        app:iconGravity="textStart"
+                        app:iconPadding="6dp"
+                        app:iconTint="@color/iconColor" />
                 </LinearLayout>
 
                 <LinearLayout
