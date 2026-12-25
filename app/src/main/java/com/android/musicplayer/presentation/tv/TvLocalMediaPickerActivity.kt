@@ -68,8 +68,11 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.tvLocalPickerToolbar.title = getString(
-            if (mode == TvMediaPickMode.VIDEO) R.string.tv_local_picker_title_video
-            else R.string.tv_local_picker_title_subtitle
+            when (mode) {
+                TvMediaPickMode.VIDEO -> R.string.tv_local_picker_title_video
+                TvMediaPickMode.SUBTITLE -> R.string.tv_local_picker_title_subtitle
+                TvMediaPickMode.AUDIO -> R.string.tv_local_picker_title_audio
+            }
         )
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(
@@ -92,6 +95,8 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
         TvFocusStyler.install(binding.tvLocalPickerBack, 1.08f)
         TvFocusStyler.install(binding.tvLocalPickerUp, 1.08f)
         TvFocusStyler.install(binding.tvLocalPickerRetry, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        TvFocusStyler.install(binding.tvLocalPickerPickFolder, TvFocusStyler.BUTTON_FOCUS_SCALE)
+        binding.tvLocalPickerPickFolder.setOnClickListener { returnCurrentFolder() }
 
         adapter = TvLocalPickerAdapter(::onEntryClicked)
         binding.tvLocalPickerList.layoutManager = LinearLayoutManager(this)
@@ -102,8 +107,12 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
     }
 
     private fun requiredPermission(): String =
-        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
-        else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (mode == TvMediaPickMode.AUDIO) Manifest.permission.READ_MEDIA_AUDIO
+            else Manifest.permission.READ_MEDIA_VIDEO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
 
     private fun ensurePermissionAndLoad() {
         val permission = requiredPermission()
@@ -161,11 +170,24 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
         finish()
     }
 
+    private fun returnCurrentFolder() {
+        val dir = currentDir ?: return
+        setResult(
+            RESULT_OK,
+            Intent()
+                .setData(Uri.fromFile(dir))
+                .putExtra(EXTRA_PICK_FOLDER, true)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+        finish()
+    }
+
     private fun showLoading() {
         tvFocusPending = false
         binding.tvLocalPickerLoading.isVisible = true
         binding.tvLocalPickerList.isVisible = false
         binding.tvLocalPickerEmpty.isVisible = false
+        binding.tvLocalPickerFolderRow.isVisible = false
     }
 
     private fun loadCurrent() {
@@ -221,6 +243,14 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
         val empty = entries.isEmpty()
         binding.tvLocalPickerList.isVisible = !empty
         binding.tvLocalPickerEmpty.isVisible = empty
+        val dir = currentDir
+        val root = currentRoot
+        binding.tvLocalPickerFolderRow.isVisible =
+            mode != TvMediaPickMode.SUBTITLE &&
+                !isRootLevel &&
+                !empty &&
+                dir != null &&
+                dir.absolutePath != root?.absolutePath
         if (empty) {
             adapter.submitList(entries)
             tvFocusPending = false
@@ -235,6 +265,13 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
                 showEmpty(
                     title = getString(R.string.tv_local_picker_empty_video_title),
                     desc = getString(R.string.tv_local_picker_empty_video_desc),
+                    button = getString(R.string.tv_local_picker_rescan),
+                    action = { loadCurrent() }
+                )
+            } else if (mode == TvMediaPickMode.AUDIO) {
+                showEmpty(
+                    title = getString(R.string.tv_local_picker_empty_audio_title),
+                    desc = getString(R.string.tv_local_picker_empty_audio_desc),
                     button = getString(R.string.tv_local_picker_rescan),
                     action = { loadCurrent() }
                 )
@@ -350,7 +387,11 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
 
     private fun scanDirectory(dir: File, pickMode: TvMediaPickMode): List<TvLocalEntry> {
         val files = runCatching { dir.listFiles() }.getOrNull() ?: return emptyList()
-        val allowedExt = if (pickMode == TvMediaPickMode.VIDEO) VIDEO_EXTENSIONS else SUBTITLE_EXTENSIONS
+        val allowedExt = when (pickMode) {
+            TvMediaPickMode.VIDEO -> VIDEO_EXTENSIONS
+            TvMediaPickMode.SUBTITLE -> SUBTITLE_EXTENSIONS
+            TvMediaPickMode.AUDIO -> AUDIO_EXTENSIONS
+        }
         return files.asSequence()
             .filter { !isIgnoredName(it.name) }
             .filter { it.isDirectory || (it.isFile && extensionOf(it.name) in allowedExt) }
@@ -399,11 +440,15 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_MODE = "pick_mode"
+        private const val EXTRA_PICK_FOLDER = "pick_folder"
         private val VOLUME_ID = Regex("^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$")
         private val VIDEO_EXTENSIONS = setOf(
             "mp4", "m4v", "mkv", "webm", "mov", "ts", "3gp", "flv", "avi", "wmv", "mpg", "mpeg"
         )
         private val SUBTITLE_EXTENSIONS = setOf("srt", "vtt")
+        private val AUDIO_EXTENSIONS = setOf(
+            "mp3", "flac", "m4a", "aac", "wav", "ogg", "oga", "opus"
+        )
         private val IGNORED_NAMES = setOf(
             "android", "lost.dir", "system volume information", "\$recycle.bin"
         )
@@ -411,5 +456,8 @@ class TvLocalMediaPickerActivity : AppCompatActivity() {
         fun intent(context: Context, mode: TvMediaPickMode): Intent =
             Intent(context, TvLocalMediaPickerActivity::class.java)
                 .putExtra(EXTRA_MODE, mode.name)
+
+        fun isFolderPickResult(data: Intent?): Boolean =
+            data?.getBooleanExtra(EXTRA_PICK_FOLDER, false) == true
     }
 }

@@ -1,6 +1,7 @@
 package com.android.musicplayer.di.module
 
 import com.android.musicplayer.BuildConfig
+import com.android.musicplayer.presentation.tv.TvHomeLibrary
 import com.android.musicplayer.data.repository.CloudMusicRepositoryImpl
 import com.android.musicplayer.data.repository.FolderProfileRepositoryImpl
 import com.android.musicplayer.data.source.remote.baidu.BaiduAccountManager
@@ -34,6 +35,7 @@ import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val AppModule = module {
+    single { TvHomeLibrary(get()) }
     viewModel {
         PlaylistViewModel(
             saveSongDataUseCase = get(),

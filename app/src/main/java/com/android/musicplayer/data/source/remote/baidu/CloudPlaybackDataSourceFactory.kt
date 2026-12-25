@@ -27,8 +27,9 @@ import java.io.IOException
 @androidx.annotation.OptIn(UnstableApi::class)
 class CloudPlaybackDataSourceFactory(
     context: Context,
-    private val repository: CloudMusicRepository
+    private val repository: Lazy<CloudMusicRepository>
 ) : DataSource.Factory {
+    constructor(context: Context, repository: CloudMusicRepository) : this(context, lazyOf(repository))
 
     private val appContext = context.applicationContext
     private val delegateFactory: DataSource.Factory = DefaultDataSource.Factory(
@@ -68,7 +69,7 @@ class CloudPlaybackDataSourceFactory(
             throw PlaybackMessageException(appContext.getString(R.string.cloud_error_permission))
         }
         val url = try {
-            runBlocking { repository.resolveStreamUrl(fsId, remotePath, forceRefresh) }
+            runBlocking { repository.value.resolveStreamUrl(fsId, remotePath, forceRefresh) }
         } catch (e: CloudException) {
             throw PlaybackMessageException(e.userMessage(appContext), e)
         } catch (e: IOException) {

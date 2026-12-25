@@ -5,6 +5,9 @@
     android:id="@+id/tv_watch_section"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:clipToPadding="false"
     android:orientation="vertical"
     android:visibility="gone"
     tools:visibility="visible">
@@ -36,17 +39,29 @@
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/tv_watch_manage"
+            android:id="@+id/tv_watch_add_folder"
             style="@style/TvSecondaryAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:foreground="@drawable/tv_focus_foreground"
-            android:text="@string/tv_watch_manage"
-            app:icon="@drawable/ic_settings_24"
+            android:text="@string/tv_watch_add_folder"
+            app:icon="@drawable/ic_add_white_vector"
             app:iconGravity="textStart"
             app:iconPadding="6dp"
             app:iconSize="20dp" />
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/tv_watch_resume"
+        style="@style/TvPrimaryAction"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="10dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:visibility="gone"
+        app:icon="@drawable/baseline_play_arrow_24" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -54,6 +69,14 @@
         android:layout_marginTop="8dp"
         android:layout_weight="1"
         android:clipChildren="false">
+
+        <TextView
+            android:id="@+id/tv_watch_loading"
+            style="@style/TvSectionSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="@string/tv_watch_loading" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/tv_lesson_grid"
@@ -65,55 +88,64 @@
             android:paddingTop="4dp"
             android:paddingBottom="20dp"
             android:scrollbars="none"
-            tools:listitem="@layout/item_tv_lesson" />
+            tools:listitem="@layout/item_video_folder" />
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/tv_watch_empty"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingBottom="16dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_tv_hero"
+            android:clipToOutline="true"
             android:visibility="gone"
             tools:visibility="visible">
 
             <ImageView
-                android:layout_width="96dp"
-                android:layout_height="96dp"
+                android:id="@+id/tv_cinema_scene"
+                android:foreground="@drawable/tv_cinema_shade"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
                 android:contentDescription="@null"
-                android:src="@drawable/meow_story_folder_cat" />
+                tools:src="@drawable/meow_story_cinema" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/tv_watch_empty_title"
-                android:textColor="@color/colorTextPrimary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingStart="30dp"
+                android:paddingEnd="280dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:lineSpacingExtra="3dp"
-                android:text="@string/tv_watch_empty_desc"
-                android:textColor="@color/colorTextSecondary"
-                android:textSize="15sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tv_watch_empty_title"
+                    android:textColor="@color/tv_cinema_ink"
+                    android:textSize="25sp"
+                    android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/tv_watch_empty_action"
-                style="@style/TvPrimaryAction"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:foreground="@drawable/tv_focus_foreground"
-                android:text="@string/tv_watch_empty_action"
-                app:icon="@drawable/ic_play_circle"
-                app:iconGravity="textStart"
-                app:iconPadding="6dp"
-                app:iconSize="20dp" />
-        </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="4dp"
+                    android:text="@string/tv_watch_empty_desc"
+                    android:textColor="@color/tv_cinema_ink"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tv_watch_empty_action"
+                    style="@style/TvPrimaryAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/tv_watch_empty_action"
+                    app:icon="@drawable/ic_add_white_vector"
+                    app:iconPadding="6dp"
+                    app:iconSize="20dp" />
+            </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 </LinearLayout>

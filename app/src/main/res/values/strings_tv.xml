@@ -1,43 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ==================== 电视端首页 ==================== -->
-    <string name="tv_tagline">小朋友的电视熏听小课堂</string>
+    <string name="tv_tagline">听故事，看动画，学英语</string>
     <string name="tv_nav_listen">熏听</string>
     <string name="tv_nav_watch">看动画</string>
     <string name="tv_nav_growth">成长</string>
     <string name="tv_nav_settings">家长设置</string>
-    <string name="tv_nav_hint">方向键选择\n确认键播放</string>
+    <string name="tv_nav_hint">右键进入  ·  返回键回菜单</string>
 
     <string name="tv_listen_title">今天想听什么？</string>
     <string name="tv_listen_subtitle">选一个文件夹，或按确认键马上开始熏听</string>
-    <string name="tv_listen_hero_chip_ready">马上开始</string>
-    <string name="tv_listen_hero_chip_continue">继续熏听</string>
-    <string name="tv_listen_hero_chip_playing">正在熏听</string>
-    <string name="tv_listen_hero_title_idle">按确认键，开始熏听</string>
-    <string name="tv_listen_hero_title_playing">正在播放：%1$s</string>
-    <string name="tv_listen_hero_title_continue">继续听：%1$s</string>
-    <string name="tv_listen_hero_subtitle_idle">猫听听会给小朋友播放喜欢的儿歌和英语音频</string>
-    <string name="tv_listen_hero_subtitle_continue">上次听到《%1$s》</string>
-    <string name="tv_listen_hero_subtitle_playing">%1$s · 按确认键可以暂停</string>
+    <string name="tv_listen_hero_chip_ready">小猫电台</string>
+    <string name="tv_listen_hero_chip_continue">已暂停</string>
+    <string name="tv_listen_hero_chip_playing">正在播放</string>
+    <string name="tv_listen_hero_title_idle">今天想听什么？</string>
+    <string name="tv_listen_hero_title_playing">%1$s</string>
+    <string name="tv_listen_hero_title_continue">%1$s</string>
+    <string name="tv_listen_hero_subtitle_idle">挑一首喜欢的歌，和小猫一起听</string>
+    <string name="tv_listen_hero_subtitle_continue">%1$s</string>
+    <string name="tv_listen_hero_subtitle_playing">%1$s</string>
     <string name="tv_listen_play">开始熏听</string>
     <string name="tv_listen_continue">继续播放</string>
     <string name="tv_listen_pause">暂停一下</string>
-    <string name="tv_listen_shuffle">换一批</string>
-    <string name="tv_folders_title">听文件夹</string>
-    <string name="tv_folders_empty">还没有音乐文件夹，请家长在手机上的猫听听里添加</string>
+    <string name="tv_listen_shuffle">随机播放</string>
+    <string name="tv_folders_title">我的文件夹</string>
+    <string name="tv_folders_empty">还没有熏听文件夹，请家长在「家长设置 → 音乐文件夹」里添加本机/外接硬盘或百度网盘的文件夹</string>
+    <string name="tv_folder_cloud_badge">百度网盘</string>
     <string name="tv_songs_empty">还没有听歌记录，先从上面的文件夹开始吧</string>
     <string name="tv_songs_recent">最近听过</string>
     <string name="tv_songs_most">常听歌曲</string>
     <string name="tv_songs_recommend">曲库推荐</string>
     <string name="tv_folder_song_count">%1$d 首</string>
-    <string name="tv_folder_total">%1$d 个文件夹</string>
+    <string name="tv_folder_total">共 %1$d 个</string>
 
     <string name="tv_watch_title">看动画学英语</string>
-    <string name="tv_watch_subtitle">选一部动画，跟着字幕一起看、一起说</string>
-    <string name="tv_watch_manage">管理动画</string>
-    <string name="tv_watch_empty_title">还没有动画</string>
-    <string name="tv_watch_empty_desc">请家长导入动画和英文字幕\n小朋友就可以在这里看动画学英语啦</string>
-    <string name="tv_watch_empty_action">去导入动画</string>
+    <string name="tv_watch_subtitle">选择文件夹，打开想看的那一集</string>
+    <string name="tv_watch_add_folder">添加动画文件夹</string>
+    <string name="tv_watch_standalone_folder">单个导入的动画</string>
+    <string name="tv_watch_empty_title">开启你的动画放映室</string>
+    <string name="tv_watch_empty_desc">从本机、移动硬盘或网盘添加动画\n自动匹配同名字幕</string>
+    <string name="tv_watch_empty_action">选择动画文件夹</string>
     <string name="tv_watch_locked">看完上一集就能解锁啦</string>
     <string name="tv_lesson_progress">已学 %1$d / %2$d 段</string>
     <string name="tv_lesson_completed">已经学完啦</string>
@@ -45,7 +47,7 @@
     <string name="tv_lesson_locked_badge">未解锁</string>
 
     <string name="tv_growth_title">我的成长</string>
-    <string name="tv_growth_subtitle">每一次熏听，小树都在长大</string>
+    <string name="tv_growth_subtitle">每一段听过的故事，都算数</string>
     <string name="tv_growth_level">Lv.%1$d 小小音乐家</string>
     <string name="tv_growth_total">累计熏听 %1$s</string>
     <string name="tv_growth_next">距离下一级还差 %1$s</string>
@@ -61,29 +63,31 @@
     <string name="tv_growth_history">听歌记录</string>
 
     <string name="tv_settings_title">家长设置</string>
-    <string name="tv_settings_subtitle">家长模式 · 修改动画、账号和使用限制前需要家长验证</string>
+    <string name="tv_settings_subtitle">管理内容、账号和孩子的使用时间</string>
     <string name="tv_setting_manage_title">动画管理</string>
-    <string name="tv_setting_manage_desc">导入、重命名或删除动画</string>
-    <string name="tv_setting_import_title">导入新动画</string>
-    <string name="tv_setting_import_desc">从手机或百度网盘选择动画和字幕</string>
+    <string name="tv_setting_manage_desc">查看、重命名或删除动画</string>
+    <string name="tv_setting_import_title">添加动画文件夹</string>
+    <string name="tv_setting_import_desc">选择视频目录，匹配字幕</string>
+    <string name="tv_setting_music_folder_title">音乐文件夹</string>
+    <string name="tv_setting_music_folder_desc">本机、移动硬盘和网盘</string>
     <string name="tv_setting_cloud_title">百度网盘</string>
-    <string name="tv_setting_cloud_desc">用手机扫码绑定，选择网盘里的动画和字幕</string>
+    <string name="tv_setting_cloud_desc">手机扫码连接网盘</string>
     <string name="tv_setting_cloud_connected">已连接：%1$s</string>
     <string name="tv_setting_cloud_waiting">等待手机扫码授权</string>
     <string name="tv_setting_cloud_unconfigured">服务未配置，暂时无法绑定</string>
     <string name="tv_setting_cloud_expired">授权已失效，点这里重新扫码绑定</string>
     <string name="tv_setting_account_title">家长账号</string>
-    <string name="tv_setting_account_desc">同步生词本、查看会员和学习报告</string>
+    <string name="tv_setting_account_desc">学习同步、会员与报告</string>
     <string name="tv_setting_app_title">应用设置</string>
     <string name="tv_setting_app_desc">主题、定时关闭和曲库管理</string>
     <string name="tv_settings_footer">电视端只保留孩子需要的入口，更多设置由家长完成</string>
 
-    <string name="tv_now_playing">正在熏听</string>
+    <string name="tv_now_playing">正在播放</string>
     <string name="tv_now_playing_time">%1$s / %2$s</string>
     <string name="tv_now_playing_pause">暂停熏听</string>
     <string name="tv_now_playing_play">继续熏听</string>
     <string name="tv_now_playing_next">下一首</string>
-    <string name="tv_empty_music">还没有音乐，请家长先在手机上的猫听听里添加音乐文件夹</string>
+    <string name="tv_empty_music">还没有音乐，请家长在「家长设置 → 音乐文件夹」里添加本机或网盘的文件夹</string>
     <string name="tv_folder_empty_toast">这个文件夹里还没有音乐</string>
 
     <!-- ==================== 百度网盘扫码绑定 ==================== -->
@@ -144,6 +148,7 @@
     <!-- ==================== 电视端本机/外接存储文件选择 ==================== -->
     <string name="tv_local_picker_title_video">选择本机动画</string>
     <string name="tv_local_picker_title_subtitle">选择字幕文件</string>
+    <string name="tv_local_picker_title_audio">选择音乐文件夹</string>
     <string name="tv_local_picker_up">返回上一级</string>
     <string name="tv_local_picker_roots">选择存储设备</string>
     <string name="tv_local_picker_external_storage">外接存储 %1$s</string>
@@ -154,6 +159,8 @@
     <string name="tv_local_picker_loading">正在读取文件…</string>
     <string name="tv_local_picker_empty_video_title">没有找到动画文件</string>
     <string name="tv_local_picker_empty_video_desc">这个文件夹里没有支持的视频格式（MP4、MKV、MOV、WebM 等），可以返回上一级或换一个存储设备。</string>
+    <string name="tv_local_picker_empty_audio_title">没有找到音乐文件</string>
+    <string name="tv_local_picker_empty_audio_desc">这个文件夹里没有支持的音频格式（MP3、M4A、FLAC、WAV 等），可以返回上一级或换一个存储设备。</string>
     <string name="tv_local_picker_empty_subtitle_title">没有找到字幕文件</string>
     <string name="tv_local_picker_empty_subtitle_desc">这个文件夹里没有 SRT 或 VTT 字幕，可以返回上一级或换一个存储设备。</string>
     <string name="tv_local_picker_permission_title">需要读取存储权限</string>
@@ -162,4 +169,34 @@
     <string name="tv_local_picker_rescan">重新读取</string>
     <string name="tv_local_picker_empty_roots">没有找到可读取的存储设备，请检查外接硬盘是否已连接。</string>
     <string name="tv_local_picker_file_unreadable">这个文件暂时无法读取，请换一个试试</string>
+    <string name="tv_local_picker_pick_folder">导入当前文件夹</string>
+
+    <!-- ==================== 电视端导入来源选择 ==================== -->
+    <string name="tv_import_source_title">从哪里选择动画文件夹？</string>
+    <string name="tv_import_source_local">本机 / 外接硬盘（U盘）</string>
+    <string name="tv_import_source_cloud">百度网盘</string>
+    <string name="tv_library_loading">正在整理你的声音收藏…</string>
+    <string name="tv_library_wait">曲库准备好后开始播放</string>
+    <string name="tv_library_failed">暂时无法读取曲库</string>
+    <string name="tv_retry">重新加载</string>
+    <string name="tv_library_empty">把喜欢的故事带回家</string>
+    <string name="tv_setup_music">添加音乐</string>
+    <string name="tv_add_music">本机与移动硬盘</string>
+    <string name="tv_local_source_hint">选择音乐文件夹</string>
+    <string name="tv_connect_cloud">用手机扫码连接</string>
+    <string name="tv_empty_subtitle">请家长添加一个音乐文件夹，就可以开始听了</string>
+    <string name="tv_play_recent">再听一遍</string>
+    <string name="tv_hero_recent">上次听过</string>
+    <string name="tv_hero_folder">从第一个文件夹开始</string>
+    <string name="tv_daily_goal">今日英语  %1$d / %2$d 分钟</string>
+    <string name="tv_preparing">正在准备播放…</string>
+    <string name="tv_cancel">取消</string>
+    <string name="tv_folder_failed">暂时无法打开，请检查存储设备或网络后重试</string>
+    <string name="tv_now_playing_previous">上一首</string>
+    <string name="tv_watch_resume">继续看  ·  %1$s</string>
+    <string name="tv_growth_max">已经达到最高等级</string>
+    <string name="tv_growth_less_minute">距离下一级不到 1 分钟</string>
+    <string name="tv_video_summary">%1$d 集  ·  看完 %2$d 集  ·  %3$d 集有字幕</string>
+    <string name="tv_library_small">选择下方任意一首，或按确认键开始</string>
+    <string name="tv_watch_loading">正在查找动画…</string>
 </resources>

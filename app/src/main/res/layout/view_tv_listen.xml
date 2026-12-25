@@ -8,6 +8,8 @@
     android:clipToPadding="false"
     android:fillViewport="true"
     android:overScrollMode="never"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
     android:scrollbars="none">
 
     <LinearLayout
@@ -18,80 +20,59 @@
         android:orientation="vertical"
         android:paddingBottom="12dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    style="@style/TvSectionTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/tv_listen_title" />
-
-                <TextView
-                    style="@style/TvSectionSubtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="@string/tv_listen_subtitle" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tv_listen_level_chip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_tv_chip"
-                android:paddingStart="14dp"
-                android:paddingTop="7dp"
-                android:paddingEnd="14dp"
-                android:paddingBottom="7dp"
-                android:textColor="@color/colorTextPrimary"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                tools:text="Lv.3 小小音乐家" />
-        </LinearLayout>
-
-        <com.android.musicplayer.presentation.StorybookCard
+        <FrameLayout
             android:id="@+id/tv_listen_hero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_meow_card_yellow"
-            android:gravity="center_vertical"
             android:minHeight="@dimen/tv_hero_height"
-            android:orientation="horizontal"
-            android:paddingStart="22dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="12dp">
+            android:background="@drawable/bg_tv_hero"
+            android:clipToOutline="true">
+
+            <ImageView
+                android:id="@+id/tv_hero_art"
+                android:layout_width="354dp"
+                android:layout_height="match_parent"
+                android:layout_gravity="end"
+                android:foreground="@drawable/tv_hero_fade"
+                android:scaleType="centerCrop"
+                android:contentDescription="@null"
+                tools:src="@drawable/meow_story_sunrise" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_gravity="center_vertical"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingStart="26dp"
+                android:paddingTop="15dp"
+                android:paddingEnd="204dp"
+                android:paddingBottom="16dp"
                 android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_hero_chip"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_tv_chip"
-                    android:paddingStart="10dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/tv_listen_hero_chip_ready"
-                    android:textColor="@color/colorTextPrimary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tv_hero_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/tv_listen_hero_chip_ready"
+                        android:textColor="@color/tv_hero_ink"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_listen_level_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:textColor="@color/tv_hero_ink"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_hero_title"
@@ -99,10 +80,10 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:ellipsize="end"
-                    android:maxLines="2"
+                    android:maxLines="1"
                     android:text="@string/tv_listen_hero_title_idle"
                     android:textColor="@color/colorTextPrimary"
-                    android:textSize="23sp"
+                    android:textSize="28sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -111,8 +92,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:ellipsize="end"
-                    android:maxLines="2"
-                    android:text="@string/tv_listen_hero_subtitle_idle"
+                    android:maxLines="1"
+                    android:text="@string/tv_library_loading"
                     android:textColor="@color/colorTextPrimary"
                     android:textSize="14sp" />
 
@@ -132,6 +113,7 @@
                         android:layout_height="wrap_content"
                         android:foreground="@drawable/tv_focus_foreground"
                         android:text="@string/tv_listen_play"
+                        android:maxLines="1"
                         app:icon="@drawable/baseline_play_arrow_24"
                         app:iconGravity="textStart"
                         app:iconPadding="6dp"
@@ -144,6 +126,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:foreground="@drawable/tv_focus_foreground"
+                        android:visibility="gone"
+                        android:maxLines="1"
                         android:text="@string/tv_listen_shuffle"
                         app:icon="@drawable/ic_shuffle_white"
                         app:iconGravity="textStart"
@@ -152,21 +136,16 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <ImageView
-                android:layout_width="98dp"
-                android:layout_height="98dp"
-                android:layout_marginStart="8dp"
-                android:contentDescription="@null"
-                android:scaleType="fitCenter"
-                android:src="@drawable/meow_story_folder_cat" />
-        </com.android.musicplayer.presentation.StorybookCard>
+        </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/tv_folder_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="13dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <TextView
                 style="@style/TvRowTitle"
@@ -187,6 +166,7 @@
             android:id="@+id/tv_folder_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:visibility="gone"
             android:layout_marginTop="4dp"
             android:clipChildren="false"
             android:clipToPadding="false"
@@ -198,37 +178,19 @@
             tools:listitem="@layout/item_tv_folder" />
 
         <TextView
-            android:id="@+id/tv_folder_empty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_tv_card"
-            android:padding="16dp"
-            android:text="@string/tv_folders_empty"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="15sp"
-            android:visibility="gone"
-            tools:visibility="visible" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/tv_recent_title"
+            style="@style/TvRowTitle"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tv_recent_title"
-                style="@style/TvRowTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/tv_songs_recent" />
-        </LinearLayout>
+            android:text="@string/tv_songs_recent"
+            android:visibility="gone" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/tv_recent_list"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:visibility="gone"
             android:layout_marginTop="4dp"
             android:clipChildren="false"
             android:clipToPadding="false"
@@ -239,17 +201,60 @@
             tools:itemCount="4"
             tools:listitem="@layout/item_tv_song" />
 
-        <TextView
-            android:id="@+id/tv_recent_empty"
+        <LinearLayout
+            android:id="@+id/tv_empty_guide"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_tv_card"
-            android:padding="16dp"
-            android:text="@string/tv_empty_music"
-            android:textColor="@color/colorTextSecondary"
-            android:textSize="15sp"
-            android:visibility="gone"
-            tools:visibility="visible" />
+            android:layout_marginTop="18dp"
+            android:baselineAligned="false"
+            android:clipChildren="false"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/tv_add_music"
+                style="@style/TvSourceTile"
+                android:layout_marginEnd="7dp"
+                android:background="@drawable/bg_tv_garden">
+
+                <ImageView
+                    android:id="@+id/tv_source_local"
+                    android:layout_width="match_parent"
+                    android:layout_height="104dp"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    style="@style/TvSourceTitle"
+                    android:drawableStart="@drawable/ic_nav_folder"
+                    android:text="@string/tv_add_music" />
+
+                <TextView
+                    style="@style/TvSourceHint"
+                    android:text="@string/tv_local_source_hint" />
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/tv_connect_cloud"
+                style="@style/TvSourceTile"
+                android:layout_marginStart="7dp"
+                android:background="@drawable/bg_tv_lilac">
+
+                <ImageView
+                    android:id="@+id/tv_source_cloud"
+                    android:layout_width="match_parent"
+                    android:layout_height="104dp"
+                    android:contentDescription="@null"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    style="@style/TvSourceTitle"
+                    android:drawableStart="@drawable/ic_nav_cloud"
+                    android:text="@string/tv_setting_cloud_title" />
+
+                <TextView
+                    style="@style/TvSourceHint"
+                    android:text="@string/tv_connect_cloud" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

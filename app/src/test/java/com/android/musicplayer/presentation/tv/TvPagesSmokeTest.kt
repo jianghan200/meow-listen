@@ -14,6 +14,12 @@ import com.android.musicplayer.presentation.parent.ParentGate
 import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.presentation.learning.VideoImportActivity
 import com.android.musicplayer.presentation.learning.VideoLibraryActivity
+import com.android.musicplayer.learning.domain.LessonImportInput
+import com.android.musicplayer.learning.domain.LessonRepository
+import com.android.musicplayer.learning.model.SubtitleCue
+import com.android.musicplayer.learning.model.SubtitleSource
+import kotlinx.coroutines.runBlocking
+import org.koin.core.context.GlobalContext
 import com.android.musicplayer.presentation.settings.SettingsActivity
 import com.android.musicplayer.presentation.settings.UsageLimitActivity
 import org.junit.After
@@ -66,6 +72,11 @@ class TvPagesSmokeTest {
                 TvLocalMediaPickerActivity::class.java.name,
                 started.intent.component?.className
             )
+
+            val folder = activity.findViewById<View>(R.id.video_import_pick_folder)
+            assertNotNull(folder)
+            assertTrue(folder.isFocusable)
+            assertNotNull(folder.foreground)
         } finally {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()
@@ -89,6 +100,73 @@ class TvPagesSmokeTest {
         } finally {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun tvVideoLibrary_showsImportedFolderCardAndOpensFolder() {
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = runBlocking {
+            repository.importLesson(
+                LessonImportInput(
+                    title = "001 Folder Episode",
+                    videoUri = "file:///storage/disk/FolderShow/001.mp4",
+                    videoDisplayName = "001.mp4",
+                    videoMimeType = "video/mp4",
+                    videoDurationMs = 60_000,
+                    thumbnailPath = null,
+                    subtitleSource = SubtitleSource.SRT,
+                    cues = listOf(SubtitleCue(0, 2_000, "Hello folder.", "你好文件夹。")),
+                    folderKey = "local:/storage/disk/FolderShow",
+                    folderName = "FolderShow",
+                    unlockImmediately = true
+                )
+            )
+        }
+        val controller = Robolectric.buildActivity(VideoLibraryActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            var ready = false
+            repeat(150) {
+                shadowOf(Looper.getMainLooper()).idle()
+                val group = activity.findViewById<View>(R.id.video_library_folders_group)
+                val folderList = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(
+                    R.id.video_library_folder_list
+                )
+                if (group.visibility == View.VISIBLE &&
+                    folderList.adapter?.itemCount == 1 &&
+                    folderList.childCount > 0
+                ) {
+                    ready = true
+                    return@repeat
+                }
+                Thread.sleep(20)
+            }
+            assertTrue("imported folder should appear as a folder card", ready)
+            val lessonList = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(
+                R.id.video_library_list
+            )
+            assertEquals(0, lessonList.adapter?.itemCount)
+
+            val folderList = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(
+                R.id.video_library_folder_list
+            )
+            folderList.getChildAt(0).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val started = shadowOf(activity).nextStartedActivity
+            assertEquals(VideoLibraryActivity::class.java.name, started.component?.className)
+            assertEquals(
+                "local:/storage/disk/FolderShow",
+                started.getStringExtra(VideoLibraryActivity.EXTRA_FOLDER_KEY)
+            )
+            assertEquals(
+                "FolderShow",
+                started.getStringExtra(VideoLibraryActivity.EXTRA_FOLDER_NAME)
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
         }
     }
 

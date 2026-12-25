@@ -666,6 +666,10 @@ private class FakeSongDao : SongDao {
     override suspend fun loadAllOrderedByPinned(): List<Song> =
         songs.values.sortedWith(compareBy({ !it.isPinned }, { it.title }))
 
+    override suspend fun hasSongs() = songs.isNotEmpty()
+    override suspend fun preview(limit: Int) = loadAllOrderedByPinned().take(limit)
+    override suspend fun underDirectory(prefix: String) = songs.values.filter { it.path.startsWith(prefix) }
+
     override suspend fun update(song: Song) {
         songs[song.id] = song
     }

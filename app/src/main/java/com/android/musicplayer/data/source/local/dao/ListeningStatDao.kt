@@ -23,6 +23,9 @@ interface ListeningStatDao {
     @Query("SELECT * FROM listening_stats ORDER BY listenedMillis DESC")
     suspend fun loadAll(): List<ListeningStat>
 
+    @Query("SELECT * FROM listening_stats ORDER BY listenedMillis DESC LIMIT :limit")
+    suspend fun mostListened(limit: Int): List<ListeningStat>
+
     @Query("SELECT COALESCE(SUM(listenedMillis), 0) FROM listening_stats")
     suspend fun totalListeningMillis(): Long
 

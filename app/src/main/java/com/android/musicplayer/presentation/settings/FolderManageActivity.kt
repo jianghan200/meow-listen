@@ -21,6 +21,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -28,10 +29,17 @@ import com.android.musicplayer.R
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.databinding.ActivityFolderManageBinding
 import com.android.musicplayer.databinding.ItemFolderManageBinding
+import com.android.musicplayer.domain.repository.FolderProfileRepository
 import com.android.musicplayer.domain.repository.FolderRepository
 import com.android.musicplayer.domain.repository.PlaylistRepository
 import com.android.musicplayer.domain.usecase.SaveSongDataUseCase
+import com.android.musicplayer.data.model.FolderProfile
+import com.android.musicplayer.presentation.learning.CloudFolderPick
+import com.android.musicplayer.presentation.learning.CloudPickMode
+import com.android.musicplayer.presentation.learning.CloudVideoPickerActivity
 import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.TvLocalMediaPickerActivity
+import com.android.musicplayer.presentation.tv.TvMediaPickMode
 import com.android.musicplayer.utils.BackgroundMusicScanner
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.TvMode
@@ -50,10 +58,12 @@ class FolderManageActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFolderManageBinding
     private val folderRepository: FolderRepository by inject()
     private val playlistRepository: PlaylistRepository by inject()
+    private val folderProfileRepository: FolderProfileRepository by inject()
     private val saveSongDataUseCase: SaveSongDataUseCase by inject()
 
     private val adapter = FolderAdapter()
     private var folders: List<MusicFolder> = emptyList()
+    private var cloudFavorites: List<FolderProfile> = emptyList()
     private var scanner: BackgroundMusicScanner? = null
     private var progressDialog: AlertDialog? = null
     private var pendingScanFolder: MusicFolder? = null
@@ -73,6 +83,28 @@ class FolderManageActivity : AppCompatActivity() {
                     addFolder(path)
                 }
             }
+        }
+    }
+
+    /** 电视端没有 DocumentsUI，改用内置本机/外接存储浏览器选音乐文件夹。 */
+    private val pickTvAudioFolder = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val data = result.data ?: return@registerForActivityResult
+            val path = data.data?.path
+            if (path != null && TvLocalMediaPickerActivity.isFolderPickResult(data)) {
+                addFolder(path)
+            }
+        }
+    }
+
+    /** 从百度网盘选择一个文件夹，收藏后出现在电视熏听首页。 */
+    private val pickCloudAudioFolder = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            CloudVideoPickerActivity.parseFolderResult(result.data)?.let(::saveCloudFavorite)
         }
     }
 
@@ -112,8 +144,14 @@ class FolderManageActivity : AppCompatActivity() {
         binding.foldersList.layoutManager = LinearLayoutManager(this)
         binding.foldersList.adapter = adapter
         binding.btnAddFolder.setOnClickListener { openFolderPicker() }
+        binding.btnAddCloudFolder.setOnClickListener { pickCloudAudioFolder.launch(
+            CloudVideoPickerActivity.intentFor(this, CloudPickMode.AUDIO)
+        ) }
         if (isTv) {
             TvFocusStyler.install(binding.btnAddFolder, TvFocusStyler.BUTTON_FOCUS_SCALE)
+            TvFocusStyler.install(binding.btnAddCloudFolder, TvFocusStyler.BUTTON_FOCUS_SCALE)
+            binding.btnAddCloudFolder.isVisible = true
+            binding.btnAddFolder.setText(R.string.folder_manage_add_local)
         }
 
         loadFolders()
@@ -137,8 +175,17 @@ class FolderManageActivity : AppCompatActivity() {
     private fun loadFolders() {
         lifecycleScope.launch {
             folders = runCatching { folderRepository.getAllFolders() }.getOrDefault(emptyList())
-            adapter.submit(folders)
-            val isEmpty = folders.isEmpty()
+            cloudFavorites = runCatching { folderProfileRepository.getAll() }
+                .getOrDefault(emptyList())
+                .filter { it.isFavorite }
+                .sortedWith { a, b ->
+                    com.android.musicplayer.utils.NaturalNameComparator.compare(
+                        a.name ?: a.path.substringAfterLast('/'),
+                        b.name ?: b.path.substringAfterLast('/')
+                    )
+                }
+            adapter.submit(folders, cloudFavorites)
+            val isEmpty = folders.isEmpty() && cloudFavorites.isEmpty()
             binding.emptyState.visibility = if (isEmpty) View.VISIBLE else View.GONE
             binding.foldersList.visibility = if (isEmpty) View.GONE else View.VISIBLE
             binding.foldersBanner.visibility = binding.foldersList.visibility
@@ -175,6 +222,12 @@ class FolderManageActivity : AppCompatActivity() {
     // =====================================================================
 
     private fun openFolderPicker() {
+        if (TvMode.isTelevision(this)) {
+            pickTvAudioFolder.launch(
+                TvLocalMediaPickerActivity.intent(this, TvMediaPickMode.AUDIO)
+            )
+            return
+        }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -327,6 +380,37 @@ class FolderManageActivity : AppCompatActivity() {
     }
 
     // =====================================================================
+    // 网盘收藏文件夹（电视熏听）
+    // =====================================================================
+
+    private fun saveCloudFavorite(pick: CloudFolderPick) {
+        lifecycleScope.launch {
+            val existing = runCatching { folderProfileRepository.get(pick.path) }.getOrNull()
+            val profile = (existing ?: FolderProfile(path = pick.path)).copy(
+                name = pick.name,
+                isFavorite = true,
+                updatedAt = System.currentTimeMillis()
+            )
+            runCatching { folderProfileRepository.save(profile) }
+            loadFolders()
+            Toast.makeText(
+                this@FolderManageActivity,
+                getString(R.string.folder_manage_cloud_added, pick.name),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun removeCloudFavorite(profile: FolderProfile) {
+        lifecycleScope.launch {
+            runCatching { folderProfileRepository.save(profile.copy(isFavorite = false)) }
+            loadFolders()
+            Toast.makeText(this@FolderManageActivity, R.string.folder_manage_cloud_removed, Toast.LENGTH_SHORT)
+                .show()
+        }
+    }
+
+    // =====================================================================
     // 重命名 / 移除
     // =====================================================================
 
@@ -470,12 +554,18 @@ class FolderManageActivity : AppCompatActivity() {
     // 适配器
     // =====================================================================
 
+    /** 本机曲库文件夹与收藏的网盘文件夹共用一张列表。 */
+    private sealed interface FolderRow {
+        data class Local(val folder: MusicFolder) : FolderRow
+        data class Cloud(val profile: FolderProfile) : FolderRow
+    }
+
     private inner class FolderAdapter : RecyclerView.Adapter<FolderAdapter.Holder>() {
 
-        private var items: List<MusicFolder> = emptyList()
+        private var items: List<FolderRow> = emptyList()
 
-        fun submit(list: List<MusicFolder>) {
-            items = list
+        fun submit(local: List<MusicFolder>, cloud: List<FolderProfile>) {
+            items = local.map(FolderRow::Local) + cloud.map(FolderRow::Cloud)
             notifyDataSetChanged()
         }
 
@@ -499,7 +589,38 @@ class FolderManageActivity : AppCompatActivity() {
                 }
             }
 
-            fun bind(folder: MusicFolder) {
+            fun bind(row: FolderRow) {
+                when (row) {
+                    is FolderRow.Local -> bindLocal(row.folder)
+                    is FolderRow.Cloud -> bindCloud(row.profile)
+                }
+            }
+
+            private fun bindCloud(profile: FolderProfile) {
+                val name = profile.name?.takeIf { it.isNotBlank() }
+                    ?: profile.path.trimEnd('/').substringAfterLast('/')
+                itemBinding.folderName.text = name
+                itemBinding.folderIcon.bindStoryCover(name)
+                itemBinding.folderPath.text = profile.path
+                itemBinding.folderSongCount.text =
+                    getString(R.string.folder_manage_cloud_source)
+                itemBinding.root.setOnClickListener { showCloudMenu(profile) }
+                itemBinding.folderMore.setOnClickListener { showCloudMenu(profile) }
+            }
+
+            private fun showCloudMenu(profile: FolderProfile) {
+                val name = profile.name?.takeIf { it.isNotBlank() }
+                    ?: profile.path.trimEnd('/').substringAfterLast('/')
+                AlertDialog.Builder(this@FolderManageActivity, R.style.AppTheme_Dialog)
+                    .setTitle(name)
+                    .setItems(
+                        arrayOf(getString(R.string.folder_manage_unfavorite))
+                    ) { _, _ -> removeCloudFavorite(profile) }
+                    .setNegativeButton(R.string.settings_cancel, null)
+                    .show()
+            }
+
+            private fun bindLocal(folder: MusicFolder) {
                 itemBinding.folderName.text = folder.name
                 itemBinding.folderIcon.bindStoryCover(folder.name)
                 itemBinding.folderPath.text = folder.path

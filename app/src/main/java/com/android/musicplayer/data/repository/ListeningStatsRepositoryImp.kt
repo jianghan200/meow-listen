@@ -158,7 +158,7 @@ class ListeningStatsRepositoryImp(
     }
 
     override suspend fun getMostListenedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {
-        appDatabase.listeningStatDao.loadAll().take(limit)
+        appDatabase.listeningStatDao.mostListened(limit.coerceAtLeast(0))
     }
 
     override suspend fun getRecentlyPlayedSongs(limit: Int): List<ListeningStat> = withContext(Dispatchers.IO) {

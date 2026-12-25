@@ -27,7 +27,9 @@ class SecureStore(context: Context) : SecureSecretStore {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     // 某些精简/Robolectric 环境没有 AndroidKeyStore：此时降级为“未登录”，绝不让 App 启动崩溃。
-    private val keyStore: KeyStore? = try {
+    private val keyStore: KeyStore? by lazy { openKeyStore() }
+
+    private fun openKeyStore(): KeyStore? = try {
         KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
     } catch (e: Exception) {
         Log.w(TAG, "AndroidKeyStore is unavailable; cloud session storage is disabled")

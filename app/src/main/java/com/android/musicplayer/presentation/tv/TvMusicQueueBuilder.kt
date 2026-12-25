@@ -14,7 +14,8 @@ object TvMusicQueueBuilder {
     fun songsForFolder(
         folderPath: String,
         librarySongs: List<Song>,
-        unknownArtist: String
+        unknownArtist: String,
+        checkActive: () -> Unit = {}
     ): List<Song> {
         if (folderPath.isBlank()) return emptyList()
         val folder = File(folderPath)
@@ -24,6 +25,7 @@ object TvMusicQueueBuilder {
 
         val fromLibrary = librarySongs
             .filter { song ->
+                checkActive()
                 val path = canonicalPath(File(song.path))
                 path == rootPath || path.startsWith(prefix)
             }
@@ -33,7 +35,25 @@ object TvMusicQueueBuilder {
         if (fromLibrary.isNotEmpty()) return fromLibrary
 
         val files = mutableListOf<File>()
-        collectAudioFiles(folder, files)
+        val pending = ArrayDeque<File>()
+        val visited = hashSetOf<String>()
+        pending.add(folder)
+        while (pending.isNotEmpty()) {
+            checkActive()
+            val directory = pending.removeLast()
+            val path = canonicalPath(directory)
+            if ((path != rootPath && !path.startsWith(prefix)) || !visited.add(path)) continue
+            for (child in directory.listFiles() ?: continue) {
+                checkActive()
+                if (child.name.startsWith(".")) continue
+                if (child.isDirectory) {
+                    pending.add(child)
+                } else if (AudioFormats.isSupported(child.name) && child.isFile) {
+                    val audio = canonicalPath(child)
+                    if (audio.startsWith(prefix)) files.add(File(audio))
+                }
+            }
+        }
         return files
             .sortedWith { left, right ->
                 NaturalNameComparator.compare(left.nameWithoutExtension, right.nameWithoutExtension)
@@ -41,7 +61,8 @@ object TvMusicQueueBuilder {
             .map { file ->
                 val baseName = file.nameWithoutExtension
                 val (artist, title) = splitArtistAndTitle(baseName)
-                val path = canonicalPath(file)
+                checkActive()
+                val path = file.path
                 Song(
                     id = path,
                     title = title.ifBlank { baseName },
@@ -52,17 +73,6 @@ object TvMusicQueueBuilder {
                     genre = null
                 )
             }
-    }
-
-    private fun collectAudioFiles(directory: File, out: MutableList<File>) {
-        val children = directory.listFiles() ?: return
-        children.forEach { child ->
-            when {
-                child.isDirectory && !child.name.startsWith(".") -> collectAudioFiles(child, out)
-                child.isFile && !child.name.startsWith(".") && AudioFormats.isSupported(child.name) ->
-                    out.add(child)
-            }
-        }
     }
 
     private fun splitArtistAndTitle(baseName: String): Pair<String?, String> {

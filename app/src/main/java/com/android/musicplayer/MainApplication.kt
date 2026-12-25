@@ -7,7 +7,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
-import androidx.multidex.MultiDex
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.di.module.AppModule
 import com.android.musicplayer.di.module.DatabaseModule
@@ -25,6 +24,7 @@ import com.android.player.exo.PlaybackDataSourceProvider
 import com.android.player.exo.PlaybackEnvironment
 import com.android.player.exo.PlaybackUsageGate
 import androidx.media3.common.MediaItem
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +36,6 @@ class MainApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        MultiDex.install(this)
 
         // Apply saved theme before setting content view
         ThemeManager.applySavedTheme(this)
@@ -51,7 +50,7 @@ class MainApplication : Application() {
             modules(listOf(DatabaseModule, AppModule, LearningModule))
         }
         // 播放内核只接收一个 DataSource.Factory；本地/云端 URL 的选择留在 app 内。
-        val cloudMusicRepository = koinApplication.koin.get<CloudMusicRepository>()
+        val cloudMusicRepository = lazy { koinApplication.koin.get<CloudMusicRepository>() }
         PlaybackEnvironment.dataSourceProvider = PlaybackDataSourceProvider { context ->
             CloudPlaybackDataSourceFactory(context, cloudMusicRepository)
         }
@@ -60,14 +59,19 @@ class MainApplication : Application() {
         }
 
         UsageLimitController.initialize(this)
-        val syncManager = koinApplication.koin.get<LearningSyncManager>()
-        installNetworkSyncObserver(syncManager)
-        val folderProfileRepository = koinApplication.koin.get<FolderProfileRepository>()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching {
-                folderProfileRepository.observeAll().collect { profiles ->
-                    UsageLimitController.updateFolderProfiles(profiles)
-                }
+        // Keep the gate installed synchronously. Room, Keystore and network callbacks
+        // are independent of first draw, including when launched by a service.
+        val observerErrors = CoroutineExceptionHandler { _, failure ->
+            android.util.Log.w("MainApplication", "Background observer unavailable", failure)
+        }
+        val background = CoroutineScope(SupervisorJob() + Dispatchers.IO + observerErrors)
+        background.launch {
+            installNetworkSyncObserver(koinApplication.koin.get<LearningSyncManager>())
+        }
+        background.launch {
+            val folderProfileRepository = koinApplication.koin.get<FolderProfileRepository>()
+            folderProfileRepository.observeAll().collect { profiles ->
+                UsageLimitController.updateFolderProfiles(profiles)
             }
         }
         PlaybackEnvironment.usageGate = object : PlaybackUsageGate {
@@ -148,10 +152,5 @@ class MainApplication : Application() {
     private companion object {
         const val EXTRA_META_REMOTE_PATH = "meow.remotePath"
         const val EXTRA_META_LOCAL_PATH = "meow.localFilePath"
-    }
-
-    override fun attachBaseContext(base: Context?) {
-        super.attachBaseContext(base)
-        MultiDex.install(this)
     }
 }

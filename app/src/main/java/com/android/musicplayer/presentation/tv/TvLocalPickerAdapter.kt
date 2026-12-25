@@ -11,7 +11,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.databinding.ItemTvLocalEntryBinding
 import com.android.musicplayer.utils.AudioFormats
 
-enum class TvMediaPickMode { VIDEO, SUBTITLE }
+enum class TvMediaPickMode { VIDEO, SUBTITLE, AUDIO }
 
 data class TvLocalEntry(
     val name: String,

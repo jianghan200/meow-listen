@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/tv_launch" />
+    <item android:width="112dp" android:height="112dp" android:gravity="center"
+        android:drawable="@drawable/ic_meow_cat" />
+</layer-list>

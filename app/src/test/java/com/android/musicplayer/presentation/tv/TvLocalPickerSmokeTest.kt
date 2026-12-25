@@ -56,6 +56,10 @@ class TvLocalPickerSmokeTest {
             assertTrue(back.isFocusable)
             assertFalse(back.isFocusableInTouchMode)
             assertNotNull(back.foreground)
+            val pickFolder = video.findViewById<View>(R.id.tv_local_picker_pick_folder)
+            assertNotNull(pickFolder)
+            assertTrue(pickFolder.isFocusable)
+            assertNotNull(pickFolder.foreground)
         } finally {
             videoController.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()

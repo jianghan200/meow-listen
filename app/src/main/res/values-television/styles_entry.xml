@@ -1,0 +1,3 @@
+<resources>
+    <style name="AppTheme.Entry" parent="AppTheme.Tv.Launch" />
+</resources>

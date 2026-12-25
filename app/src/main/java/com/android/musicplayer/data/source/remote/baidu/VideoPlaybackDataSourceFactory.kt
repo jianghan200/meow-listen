@@ -49,8 +49,9 @@ object VideoPlaybackCache {
 @OptIn(UnstableApi::class)
 class VideoPlaybackDataSourceFactory(
     context: Context,
-    repository: CloudMusicRepository
+    repository: Lazy<CloudMusicRepository>
 ) : DataSource.Factory {
+    constructor(context: Context, repository: CloudMusicRepository) : this(context, lazyOf(repository))
 
     private val appContext = context.applicationContext
     private val upstreamFactory = CloudPlaybackDataSourceFactory(appContext, repository)

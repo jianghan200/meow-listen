@@ -31,6 +31,16 @@ class TvMusicQueueBuilderTest {
         assertEquals(listOf("1", "2"), result.map { it.id })
     }
 
+    @Test(expected = java.util.concurrent.CancellationException::class)
+    fun songsForFolder_stopsWhenSelectionChanges() {
+        val root = tempFolder.newFolder("Drive")
+        repeat(12) { java.io.File(root, "$it.mp3").createNewFile() }
+        var checks = 0
+        TvMusicQueueBuilder.songsForFolder(root.absolutePath, emptyList(), "Unknown") {
+            if (++checks == 4) throw java.util.concurrent.CancellationException()
+        }
+    }
+
     @Test
     fun songsForFolder_scansNestedAudioAndIgnoresUnsupportedFiles() {
         val root = tempFolder.newFolder("English")

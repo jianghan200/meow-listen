@@ -108,11 +108,25 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="@dimen/space_2"
-            android:layout_marginBottom="@dimen/space_4"
             android:text="@string/folder_manage_add"
             app:icon="@drawable/ic_add_white_vector"
             app:iconGravity="textStart"
             app:iconSize="18dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_add_cloud_folder"
+            style="@style/MeowButton.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="@dimen/space_2"
+            android:layout_marginBottom="@dimen/space_4"
+            android:text="@string/folder_manage_add_cloud"
+            android:visibility="gone"
+            app:icon="@drawable/ic_nav_cloud"
+            app:iconGravity="textStart"
+            app:iconSize="18dp"
+            app:iconTint="@color/iconColor"
+            tools:visibility="visible" />
         </LinearLayout>
     </com.android.musicplayer.widget.MaxWidthFrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

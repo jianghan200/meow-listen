@@ -3,6 +3,7 @@ package com.android.musicplayer.presentation.tv
 import android.app.Application
 import android.content.Intent
 import android.os.Looper
+import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -13,6 +14,7 @@ import com.android.musicplayer.R
 import com.android.musicplayer.learning.domain.LessonImportInput
 import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.WordbookRepository
+import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleSource
 import com.android.musicplayer.presentation.ShadowMultiDex
@@ -103,6 +105,64 @@ class TvVideoLessonSmokeTest {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()
             runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_withoutSubtitle_autoAttachesSameNameSidecarOnPlayback() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val dir = java.io.File(context.cacheDir, "auto_sidecar_${System.currentTimeMillis()}").apply { mkdirs() }
+        val video = java.io.File(dir, "001 Test.mp4").apply { writeText("fake video") }
+        val subtitle = java.io.File(dir, "001 Test.srt").apply {
+            writeText(
+                "1\n00:00:00,000 --> 00:00:02,000\nThe cat is happy.\n\n" +
+                    "2\n00:00:02,100 --> 00:00:04,000\nThe dog can run.\n"
+            )
+        }
+        val lessonId = runBlocking {
+            repository.importLesson(
+                LessonImportInput(
+                    title = "001 Test",
+                    videoUri = Uri.fromFile(video).toString(),
+                    videoDisplayName = video.name,
+                    videoMimeType = "video/mp4",
+                    videoDurationMs = 12_000,
+                    thumbnailPath = null,
+                    subtitleSource = SubtitleSource.NONE,
+                    cues = emptyList()
+                )
+            )
+        }
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+        ).setup()
+        try {
+            val activity = controller.get()
+            var attached = false
+            repeat(300) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (runBlocking { repository.getLessonSummary(lessonId)?.status } ==
+                    LessonStatus.READY
+                ) {
+                    attached = true
+                    return@repeat
+                }
+                Thread.sleep(10)
+            }
+            assertTrue("playback should auto-attach same-name subtitle", attached)
+            shadowOf(Looper.getMainLooper()).idle()
+            val detail = runBlocking { repository.getLessonDetail(lessonId) }
+            assertEquals(1, detail?.segments?.size)
+            assertTrue(activity.findViewById<View>(R.id.video_lesson_missing_group).visibility != View.VISIBLE)
+            assertTrue(subtitle.exists())
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+            dir.deleteRecursively()
         }
     }
 

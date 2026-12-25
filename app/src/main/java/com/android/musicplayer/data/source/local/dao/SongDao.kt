@@ -42,6 +42,16 @@ interface SongDao {
     @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC")
     suspend fun loadAllOrderedByPinned(): List<Song>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM Song)")
+    suspend fun hasSongs(): Boolean
+
+    @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC, id ASC LIMIT :limit")
+    suspend fun preview(limit: Int): List<Song>
+
+    // Literal prefix, including the trailing slash. Names containing % and _ are common.
+    @Query("SELECT * FROM Song WHERE instr(path, :prefix) = 1")
+    suspend fun underDirectory(prefix: String): List<Song>
+
     @Update
     suspend fun update(song: Song)
 }

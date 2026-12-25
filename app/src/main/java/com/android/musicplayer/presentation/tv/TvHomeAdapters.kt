@@ -2,26 +2,34 @@ package com.android.musicplayer.presentation.tv
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.view.isVisible
+import coil.load
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil.load
 import com.android.musicplayer.R
+import com.android.musicplayer.data.model.FolderProfile
 import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.model.Song
 import com.android.musicplayer.databinding.ItemTvFolderBinding
-import com.android.musicplayer.databinding.ItemTvLessonBinding
 import com.android.musicplayer.databinding.ItemTvSongBinding
-import com.android.musicplayer.learning.model.LessonStatus
-import com.android.musicplayer.learning.model.LessonSummary
-import com.android.musicplayer.presentation.bindStoryCover
 import com.android.musicplayer.presentation.loadStoryCover
-import java.io.File
+
+/** 熏听文件夹卡片：本机曲库文件夹或收藏的网盘文件夹。 */
+sealed interface TvFolderItem {
+    data class Local(val folder: MusicFolder) : TvFolderItem
+    data class Cloud(val profile: FolderProfile) : TvFolderItem
+
+    val displayName: String
+        get() = when (this) {
+            is Local -> if (folder.isShortcut) "⭐ ${folder.name}" else folder.name
+            is Cloud -> profile.name?.takeIf { it.isNotBlank() }
+                ?: profile.path.trimEnd('/').substringAfterLast('/')
+        }
+}
 
 class TvFolderAdapter(
-    private val onClick: (MusicFolder) -> Unit
-) : ListAdapter<MusicFolder, TvFolderAdapter.FolderViewHolder>(FOLDER_DIFF) {
+    private val onClick: (TvFolderItem) -> Unit
+) : ListAdapter<TvFolderItem, TvFolderAdapter.FolderViewHolder>(FOLDER_DIFF) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FolderViewHolder {
         val binding = ItemTvFolderBinding.inflate(
@@ -44,26 +52,49 @@ class TvFolderAdapter(
             TvFocusStyler.install(binding.root)
         }
 
-        fun bind(folder: MusicFolder) = with(binding) {
+        fun bind(item: TvFolderItem) = with(binding) {
             val context = root.context
-            tvFolderCover.bindStoryCover(folder.name)
-            val displayName = if (folder.isShortcut) "⭐ ${folder.name}" else folder.name
+            val displayName = item.displayName
+            val cover = when {
+                "森林" in displayName || "自然" in displayName -> R.drawable.meow_story_folder_forest
+                "晚安" in displayName || "睡" in displayName -> R.drawable.meow_story_folder_night
+                "海" in displayName -> R.drawable.meow_story_folder_ocean
+                "早" in displayName || "晨" in displayName -> R.drawable.meow_story_folder_dawn
+                else -> when ((displayName.hashCode() and Int.MAX_VALUE) % 4) {
+                    0 -> R.drawable.meow_story_folder_forest
+                    1 -> R.drawable.meow_story_folder_ocean
+                    2 -> R.drawable.meow_story_folder_dawn
+                    else -> R.drawable.meow_story_folder_night
+                }
+            }
+            tvFolderCover.load(cover) { placeholder(R.drawable.bg_tv_goal) }
             tvFolderName.text = displayName
-            tvFolderCount.text = context.getString(R.string.tv_folder_song_count, folder.songCount)
-            root.contentDescription = context.getString(
-                R.string.tv_folder_song_count,
-                folder.songCount
-            ).let { count -> "$displayName，$count" }
-            root.setOnClickListener { onClick(folder) }
+            val meta = when (item) {
+                is TvFolderItem.Local -> context.getString(
+                    R.string.tv_folder_song_count,
+                    item.folder.songCount
+                )
+                is TvFolderItem.Cloud ->
+                    context.getString(R.string.tv_folder_cloud_badge)
+            }
+            tvFolderCount.text = meta
+            root.contentDescription = "$displayName，$meta"
+            root.setOnClickListener { onClick(item) }
         }
     }
 
     private companion object {
-        val FOLDER_DIFF = object : DiffUtil.ItemCallback<MusicFolder>() {
-            override fun areItemsTheSame(oldItem: MusicFolder, newItem: MusicFolder): Boolean =
-                oldItem.path == newItem.path
+        val FOLDER_DIFF = object : DiffUtil.ItemCallback<TvFolderItem>() {
+            override fun areItemsTheSame(oldItem: TvFolderItem, newItem: TvFolderItem): Boolean =
+                when {
+                    oldItem is TvFolderItem.Local && newItem is TvFolderItem.Local ->
+                        oldItem.folder.path == newItem.folder.path
+                    oldItem is TvFolderItem.Cloud && newItem is TvFolderItem.Cloud ->
+                        oldItem.profile.path == newItem.profile.path
+                    else -> false
+                }
 
-            override fun areContentsTheSame(oldItem: MusicFolder, newItem: MusicFolder): Boolean =
+            override fun areContentsTheSame(oldItem: TvFolderItem, newItem: TvFolderItem): Boolean =
                 oldItem == newItem
         }
     }
@@ -111,112 +142,6 @@ class TvSongAdapter(
                 oldItem.id == newItem.id
 
             override fun areContentsTheSame(oldItem: Song, newItem: Song): Boolean =
-                oldItem == newItem
-        }
-    }
-}
-
-class TvLessonAdapter(
-    private val listener: Listener
-) : ListAdapter<LessonSummary, TvLessonAdapter.LessonViewHolder>(LESSON_DIFF) {
-
-    interface Listener {
-        fun onOpenLesson(lesson: LessonSummary)
-        fun onLockedLesson(lesson: LessonSummary)
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LessonViewHolder {
-        val binding = ItemTvLessonBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
-        return LessonViewHolder(binding)
-    }
-
-    override fun onBindViewHolder(holder: LessonViewHolder, position: Int) {
-        holder.bind(getItem(position))
-    }
-
-    inner class LessonViewHolder(
-        private val binding: ItemTvLessonBinding
-    ) : RecyclerView.ViewHolder(binding.root) {
-
-        init {
-            TvFocusStyler.install(binding.root, 1.035f)
-        }
-
-        fun bind(item: LessonSummary) = with(binding) {
-            val context = root.context
-            val locked = !item.unlocked
-            val needsSubtitle = item.status == LessonStatus.NEEDS_SUBTITLE
-            val ready = !locked && !needsSubtitle
-
-            root.alpha = if (locked) 0.72f else 1f
-            tvLessonTitle.text = item.title
-
-            val thumbnail = item.thumbnailPath?.takeIf { it.isNotBlank() }
-            if (thumbnail != null) {
-                tvLessonThumb.load(File(thumbnail)) {
-                    crossfade(true)
-                    fallback(R.drawable.scene_sunrise)
-                    error(R.drawable.scene_sunrise)
-                }
-            } else {
-                tvLessonThumb.load(R.drawable.scene_sunrise)
-            }
-
-            if (item.videoDurationMs > 0L) {
-                tvLessonDuration.isVisible = true
-                tvLessonDuration.text = com.android.musicplayer.presentation.learning.LearningFormat
-                    .duration(item.videoDurationMs)
-            } else {
-                tvLessonDuration.isVisible = false
-            }
-
-            tvLessonProgress.isVisible = ready
-            tvLessonProgress.progress = if (ready) {
-                ((item.completedSegments * 100) / item.segmentCount.coerceAtLeast(1))
-                    .coerceIn(0, 100)
-            } else {
-                0
-            }
-
-            val badgeText = when {
-                locked -> context.getString(R.string.tv_lesson_locked_badge)
-                needsSubtitle -> context.getString(R.string.tv_lesson_needs_subtitle)
-                item.completed -> context.getString(R.string.tv_lesson_completed)
-                else -> null
-            }
-            tvLessonBadge.isVisible = badgeText != null
-            if (badgeText != null) tvLessonBadge.text = badgeText
-
-            tvLessonSubtitle.text = when {
-                locked -> context.getString(R.string.video_library_locked)
-                needsSubtitle -> context.getString(R.string.tv_lesson_needs_subtitle)
-                item.completed -> context.getString(R.string.tv_lesson_completed)
-                else -> context.getString(
-                    R.string.tv_lesson_progress,
-                    item.completedSegments,
-                    item.segmentCount
-                )
-            }
-            tvLessonPlayIcon.setImageResource(
-                if (locked) R.drawable.ic_lock else R.drawable.ic_play_circle
-            )
-            root.contentDescription = "${item.title}，${tvLessonSubtitle.text}"
-            root.setOnClickListener {
-                if (locked) listener.onLockedLesson(item) else listener.onOpenLesson(item)
-            }
-        }
-    }
-
-    private companion object {
-        val LESSON_DIFF = object : DiffUtil.ItemCallback<LessonSummary>() {
-            override fun areItemsTheSame(oldItem: LessonSummary, newItem: LessonSummary): Boolean =
-                oldItem.id == newItem.id
-
-            override fun areContentsTheSame(oldItem: LessonSummary, newItem: LessonSummary): Boolean =
                 oldItem == newItem
         }
     }

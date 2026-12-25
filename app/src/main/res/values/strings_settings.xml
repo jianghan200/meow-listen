@@ -103,6 +103,12 @@
     <string name="folder_manage_empty_title">还没有音乐文件夹</string>
     <string name="folder_manage_empty_body">把英语音频、儿歌、故事放进手机里的一个文件夹，再点下面的按钮添加进来。</string>
     <string name="folder_manage_add">添加文件夹</string>
+    <string name="folder_manage_add_local">从本机/外接存储添加</string>
+    <string name="folder_manage_add_cloud">从百度网盘添加文件夹</string>
+    <string name="folder_manage_cloud_source">百度网盘文件夹</string>
+    <string name="folder_manage_cloud_added">已收藏网盘文件夹「%1$s」，电视熏听首页即可播放</string>
+    <string name="folder_manage_cloud_removed">已取消收藏</string>
+    <string name="folder_manage_unfavorite">取消收藏</string>
     <string name="folder_manage_scan_one">扫描这个文件夹</string>
     <string name="folder_manage_rename">重命名</string>
     <string name="folder_manage_delete">移除文件夹</string>

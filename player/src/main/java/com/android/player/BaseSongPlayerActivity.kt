@@ -133,16 +133,22 @@ open class BaseSongPlayerActivity : AppCompatActivity(), OnPlayerServiceCallback
     }
 
     fun play(mediaItems: ArrayList<MediaItem>, song: MediaItem?) {
+        requestPlayback(mediaItems, song)
+    }
+
+    /** Only publish a new queue to the TV controls if parental controls accepted it. */
+    protected fun requestPlayback(mediaItems: ArrayList<MediaItem>, song: MediaItem?): Boolean {
         val gateMessage = PlaybackEnvironment.usageGate?.checkListeningStart(song)
         if (gateMessage != null) {
             Toast.makeText(applicationContext, gateMessage, Toast.LENGTH_LONG).show()
-            return
+            return false
         }
         msg = ACTION_PLAY_SONG_IN_LIST
         mMediaItem = song
         mMediaItems = mediaItems
         if (mService == null) bindPlayerService()
         else mHandler.sendEmptyMessage(msg)
+        return true
     }
 
     fun pause() {

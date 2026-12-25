@@ -1,0 +1,7 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="0"
+        android:startColor="@color/tv_cinema_near"
+        android:centerColor="@color/tv_cinema_near"
+        android:centerX="0.34"
+        android:endColor="@color/tv_cinema_far" />
+</shape>

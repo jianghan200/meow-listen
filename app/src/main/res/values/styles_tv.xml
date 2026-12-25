@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="AppTheme.Entry" parent="AppTheme" />
+
+    <style name="AppTheme.Tv.Launch" parent="AppTheme.Tv">
+        <item name="android:windowBackground">@drawable/bg_tv_starting</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/tv_launch</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_meow_cat</item>
+    </style>
+
     <style name="AppTheme.Tv" parent="AppTheme">
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
@@ -25,9 +33,9 @@
         <item name="android:focusableInTouchMode">false</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:includeFontPadding">false</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">14dp</item>
-        <item name="android:drawablePadding">14dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:drawablePadding">10dp</item>
         <item name="android:drawableTint">@color/tv_nav_item</item>
         <item name="android:textColor">@color/tv_nav_item</item>
         <item name="android:textSize">@dimen/tv_nav_item_text</item>
@@ -135,5 +143,35 @@
     <style name="TvCardMeta" parent="">
         <item name="android:textColor">@color/colorTextSecondary</item>
         <item name="android:textSize">@dimen/tv_card_meta_text</item>
+    </style>
+    <style name="TvSourceTile" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clipToOutline">true</item>
+        <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <style name="TvSourceTitle" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">18dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:drawableTint">@color/colorTextPrimary</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:textColor">@color/colorTextPrimary</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TvSourceHint" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">50dp</item>
+        <item name="android:layout_marginTop">3dp</item>
+        <item name="android:textColor">@color/colorTextSecondary</item>
+        <item name="android:textSize">14sp</item>
     </style>
 </resources>

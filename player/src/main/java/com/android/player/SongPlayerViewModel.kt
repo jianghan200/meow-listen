@@ -94,19 +94,23 @@ class SongPlayerViewModel : ViewModel() {
 
     fun setChangePosition(currentPosition: Long, duration: Long) {
         // Only update position if it's valid (>= 0)
-        if (currentPosition >= 0) {
-            _songPositionTextData.value = formatTimeInMillisToString(currentPosition)
+        val previous = _songPositionData.value
+        if (currentPosition >= 0 && currentPosition != previous) {
+            // Preserve sub-second progress for seek bars, but only format a new clock tick.
+            if (previous == null || previous / 1000 != currentPosition / 1000) {
+                _songPositionTextData.value = formatTimeInMillisToString(currentPosition)
+            }
             _songPositionData.value = currentPosition
         }
 
         // Only update duration if it's valid (> 0 and not C.TIME_UNSET which is usually -1 or a large negative number)
         // ExoPlayer returns C.TIME_UNSET when duration is not yet known
-        if (duration > 0 && duration < Int.MAX_VALUE) {
-            val formattedDuration = formatTimeInMillisToString(duration)
-            if(_songDurationTextData.value != formattedDuration) {
-                _songDurationTextData.value = formattedDuration
-                _songDurationData.value = duration.toInt()
+        val previousDuration = _songDurationData.value
+        if (duration > 0 && duration < Int.MAX_VALUE && duration.toInt() != previousDuration) {
+            if (previousDuration == null || previousDuration / 1000 != duration.toInt() / 1000) {
+                _songDurationTextData.value = formatTimeInMillisToString(duration)
             }
+            _songDurationData.value = duration.toInt()
         }
     }
 
