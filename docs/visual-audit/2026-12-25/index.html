@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>猫听听 · 现有视觉稿审计</title>
+  <style>
+    :root{
+      --bg:#f6f3ee; --bg2:#fffaf3; --panel:#ffffff; --ink:#2f2a24; --muted:#7a7268;
+      --line:#eadfce; --accent:#e8a44a; --accent2:#7bb08a; --danger:#d97a6a;
+      --shadow:0 6px 24px rgba(60,40,20,.08); --radius:14px;
+      --phone:#f2a65a; --land:#7bb3d6; --tablet:#8bc49a; --tv:#b39ddb;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);}
+    button,input,select{font:inherit;color:inherit}
+    .app{display:grid;grid-template-columns:320px 1fr;min-height:100vh}
+    .side{background:var(--bg2);border-right:1px solid var(--line);padding:18px 14px 24px;position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
+    .brand{padding:6px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:12px}
+    .brand h1{margin:0;font-size:20px;color:#5a3e1b}
+    .brand p{margin:6px 0 0;color:var(--muted);font-size:12px}
+    .search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:10px 0}
+    .filters{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+    .chip{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:12px;color:var(--muted)}
+    .chip.active{background:#fff3e0;border-color:#f2c98a;color:#8a5a12}
+    .group{margin-top:10px}
+    .group-title{font-size:12px;color:var(--muted);padding:8px 8px 4px;font-weight:700}
+    .nav-item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;cursor:pointer;margin:2px 0}
+    .nav-item:hover{background:#fff3e6}
+    .nav-item.active{background:#fff1d6;box-shadow:inset 3px 0 0 var(--accent)}
+    .nav-id{min-width:28px;height:22px;border-radius:6px;background:#efe6d8;color:#7a5a2a;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .nav-name{font-size:13px;line-height:1.35}
+    .nav-meta{font-size:11px;color:var(--muted);margin-top:2px}
+    .dots{display:flex;gap:4px;margin-top:5px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#e6ddd0}
+    .dot.p{background:var(--phone)} .dot.l{background:var(--land)} .dot.t{background:var(--tablet)} .dot.v{background:var(--tv)}
+    .main{padding:20px 24px 40px;min-width:0}
+    .topbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+    .title h2{margin:0;font-size:24px;color:#4a3418}
+    .title .sub{color:var(--muted);margin-top:4px}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .btn{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer}
+    .btn:hover{border-color:#d9c8aa;background:#fffaf2}
+    .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+    .seg button{padding:8px 12px;border:0;background:transparent;cursor:pointer;border-right:1px solid var(--line)}
+    .seg button:last-child{border-right:0}
+    .seg button.active{background:#fff1d6;color:#8a5a12;font-weight:700}
+    .info{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:16px}
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+    .label{font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:700}
+    .info p{margin:0;white-space:pre-wrap}
+    .path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#fbf7f1;padding:10px 12px;border-radius:8px;border:1px solid #f0e6d8;color:#6a4f2e}
+    .toggles{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+    .toggle{display:inline-flex;gap:8px;align-items:center;padding:7px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);cursor:pointer;user-select:none}
+    .toggle input{accent-color:var(--accent)}
+    .swatch{width:10px;height:10px;border-radius:50%}
+    .compare-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px;color:var(--muted);font-size:12px}
+    .compare-bar select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+    .grid{display:grid;gap:16px;align-items:start}
+    .grid.cols-1{grid-template-columns:1fr}
+    .grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .grid.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;min-width:0}
+    .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:#fffdfa}
+    .card-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+    .badge{font-size:11px;padding:2px 8px;border-radius:999px;color:#fff}
+    .badge.p{background:var(--phone)} .badge.l{background:var(--land)} .badge.t{background:var(--tablet)} .badge.v{background:var(--tv)}
+    .card-meta{font-size:11px;color:var(--muted)}
+    .shot-wrap{background:var(--shot-bg,#efe9df);padding:14px;display:flex;justify-content:center;align-items:flex-start;min-height:180px;overflow:auto}
+    .shot-wrap.dark{background:#2a2a2a}
+    .shot-wrap.checker{background-image:linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;background-color:#f5f5f5}
+    .shot{display:block;max-width:100%;height:auto;border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.12);cursor:zoom-in;background:#fff}
+    .phone-frame .shot{max-width:320px}
+    .land-frame .shot{max-width:100%}
+    .tablet-frame .shot{max-width:100%}
+    .tv-frame .shot{max-width:100%}
+    .na{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px}
+    .na .big{font-size:28px;margin-bottom:8px;opacity:.35}
+    .card-foot{padding:9px 12px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);background:#fffdfa;display:flex;justify-content:space-between;gap:8px}
+    .card-foot a{color:#8a5a12}
+    .note{margin-top:14px;padding:12px 14px;background:#fff8ea;border:1px solid #f2dfb8;border-radius:10px;color:#7a5a18;font-size:13px}
+    .lightbox{position:fixed;inset:0;background:rgba(30,24,18,.88);display:none;z-index:100;flex-direction:column}
+    .lightbox.show{display:flex}
+    .lb-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;color:#f5eee3}
+    .lb-title{font-size:14px}
+    .lb-title small{color:#d8cbb8}
+    .lb-actions{display:flex;gap:8px}
+    .lb-btn{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+    .lb-btn:hover{background:rgba(255,255,255,.18)}
+    .lb-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px 20px}
+    .lb-nav{width:48px;height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:28px;cursor:pointer;flex:0 0 auto}
+    .lb-nav:hover{background:rgba(255,255,255,.16)}
+    .lb-figure{flex:1;min-width:0;min-height:0;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto}
+    .lb-figure img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);background:#fff}
+    .lb-caption{padding:0 18px 16px;color:#e8dcc8;text-align:center;font-size:12px}
+    .help{font-size:12px;color:var(--muted);margin-top:6px}
+    @media (max-width:1100px){.grid.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static;max-height:none}.info-grid{grid-template-columns:1fr}}
+    @media (max-width:700px){.grid.cols-3,.grid.cols-2{grid-template-columns:1fr}.main{padding:14px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <h1>猫听听 · 现有视觉稿</h1>
+      <p>2026-12-25 截图审计 · 用于交给美化 Agent 的现状基线</p>
+      <input id="q" class="search" placeholder="搜索场景 / 功能 / 路径…" />
+      <div class="filters" id="groupFilters"></div>
+      <div class="help">快捷键：<kbd>←</kbd>/<kbd>→</kbd> 切场景，<kbd>1</kbd>-<kbd>4</kbd> 切换端，<kbd>F</kbd> 适宽，双击图片区放大。</div>
+    </div>
+    <div id="nav"></div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="title">
+        <h2 id="sceneTitle"></h2>
+        <div class="sub" id="sceneSub"></div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="modeSeg">
+          <button data-mode="grid" class="active">网格对比</button>
+          <button data-mode="two">双栏对比</button>
+          <button data-mode="one">单张聚焦</button>
+        </div>
+        <button class="btn" id="bgBtn" title="切换图片底色">底色：暖灰</button>
+        <button class="btn" id="fitBtn" title="切换图片适配">适配：适宽</button>
+      </div>
+    </div>
+
+    <div class="info">
+      <div class="info-grid">
+        <div>
+          <div class="label">功能说明</div>
+          <p id="sceneFunc"></p>
+        </div>
+        <div>
+          <div class="label">操作路径</div>
+          <div class="path" id="scenePath"></div>
+        </div>
+      </div>
+      <div id="sceneNote" class="note" style="display:none"></div>
+    </div>
+
+    <div class="toggles" id="toggles">
+      <label class="toggle"><input type="checkbox" data-k="portrait" checked /><span class="swatch" style="background:var(--phone)"></span>手机竖屏</label>
+      <label class="toggle"><input type="checkbox" data-k="landscape" checked /><span class="swatch" style="background:var(--land)"></span>手机横屏</label>
+      <label class="toggle"><input type="checkbox" data-k="tablet" checked /><span class="swatch" style="background:var(--tablet)"></span>平板</label>
+      <label class="toggle"><input type="checkbox" data-k="tv" checked /><span class="swatch" style="background:var(--tv)"></span>电视</label>
+      <span style="color:var(--muted);font-size:12px;margin-left:8px">勾选要参与对比的端</span>
+    </div>
+    <div class="compare-bar" id="compareBar" style="display:none">
+      <span>双栏对比：</span>
+      <label>A <select id="cmpA"></select></label>
+      <label>B <select id="cmpB"></select></label>
+      <span>（用于同场景跨端细节对比）</span>
+    </div>
+
+    <div class="grid cols-4" id="grid"></div>
+  </main>
+</div>
+
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <div class="lb-top">
+    <div class="lb-title" id="lbTitle"></div>
+    <div class="lb-actions">
+      <button class="lb-btn" id="lbPrevScene">上一场景</button>
+      <button class="lb-btn" id="lbNextScene">下一场景</button>
+      <button class="lb-btn" id="lbClose">关闭 Esc</button>
+    </div>
+  </div>
+  <div class="lb-body">
+    <button class="lb-nav" id="lbPrev">‹</button>
+    <div class="lb-figure"><img id="lbImg" alt="" /></div>
+    <button class="lb-nav" id="lbNext">›</button>
+  </div>
+  <div class="lb-caption" id="lbCaption"></div>
+</div>
+<script>
+const FORMATS = [
+  {k:'portrait',  name:'手机竖屏', short:'手机竖', badge:'p', frame:'phone-frame', dir:'phone-portrait/', size:'1080×2400'},
+  {k:'landscape', name:'手机横屏', short:'手机横', badge:'l', frame:'land-frame',   dir:'phone-landscape/', size:'2400×1080'},
+  {k:'tablet',    name:'平板',     short:'平板',   badge:'t', frame:'tablet-frame', dir:'tablet/',        size:'2560×1600'},
+  {k:'tv',        name:'电视',     short:'电视',   badge:'v', frame:'tv-frame',     dir:'tv/',            size:'1920×1080 真机'},
+];
+
+const SCENES = [
+  {id:'01', group:'首页/听歌', name:'首页（熏听/推荐）',
+   func:'App 第一屏。展示问候与等级、继续听/添加音乐主入口、看动画学英语入口、累计听歌、最常听、常听的歌/随机播放、最近播放；有播放时显示迷你播放条。',
+   path:'启动 App → 默认落在“首页/熏听”。',
+   shots:{portrait:'01-home.png', landscape:'01-home.png', tablet:'01-home.png', tv:'tv01-home-listen.png'},
+   note:'平板另有空态图（见下方补充）。TV 首页同时承担“播放器播放条”展示（见场景 6）。',
+   extras:[{k:'tablet', label:'平板空态', file:'01-home-empty.png'}]},
+  {id:'02', group:'首页/听歌', name:'曲库 - 歌曲列表',
+   func:'按歌曲/专辑/艺术家/流派/歌单浏览本地曲库；歌曲行可播放、更多操作。',
+   path:'底部/侧边导航 → 曲库 → 歌曲 Tab。',
+   shots:{portrait:'02-library-songs.png', landscape:'02-library-songs.png', tablet:'02-library-songs.png', tv:null},
+   note:'TV 无曲库 Tab；TV 听歌通过首页文件夹卡片/推荐/最近直接播放。'},
+  {id:'03', group:'首页/听歌', name:'文件夹列表',
+   func:'展示已添加音乐文件夹（歌曲数、更多操作），支持添加音乐文件夹。',
+   path:'导航 → 文件夹。',
+   shots:{portrait:'03-folders.png', landscape:'03-folders.png', tablet:'03-folders.png', tv:null},
+   note:'TV 熏听文件夹以首页横向卡片呈现；管理入口见“音乐文件夹管理”。'},
+  {id:'03b', group:'首页/听歌', name:'文件夹详情（歌曲列表）',
+   func:'查看文件夹内歌曲，支持“全部添加到播放列表”、逐首播放/更多操作。',
+   path:'文件夹 → 点击某个文件夹（如“英语儿歌”）。',
+   shots:{portrait:'03b-folder-detail.png', landscape:'03b-folder-detail.png', tablet:'03b-folder-detail.png', tv:null},
+   note:'TV 点击首页文件夹卡片直接建队列播放，不进入单独详情页。'},
+  {id:'04', group:'首页/听歌', name:'成长页',
+   func:'展示等级/累计听歌/距下一级、学习星球入口、按类别统计、最常听、最近播放（手机/平板）；TV 展示成长概览与学习星球/奖励/报告/听歌记录入口。',
+   path:'导航 → 成长。TV：左侧导航 → 成长。',
+   shots:{portrait:'04-growth.png', landscape:'04-growth.png', tablet:'04-growth.png', tv:'tv09-growth-section.png'}},
+  {id:'05', group:'首页/听歌', name:'网盘（连接/浏览入口）',
+   func:'百度网盘连接引导（未连接态）/网盘文件-收藏-离线下载入口。TV 侧在家长设置提供网盘绑定与状态。',
+   path:'手机/平板：导航 → 网盘。TV：家长设置 → 百度网盘（绑定页）。',
+   shots:{portrait:'05-cloud.png', landscape:'05-cloud.png', tablet:'05-cloud.png', tv:'tv18-cloud-bind.png'},
+   note:'TV 截图为“已连接”状态的绑定页；未连接态会显示二维码/扫码流程（见 README 说明）。'},
+  {id:'06', group:'播放', name:'播放器 / TV 播放条',
+   func:'播放控制核心界面。手机/平板为全屏播放器（封面、进度、上一首/播放暂停/下一首、收藏、播放队列）；TV 为首页底部常驻播放条（标题/进度/暂停/下一首）。',
+   path:'手机/平板：从文件夹详情/歌曲列表点歌进入。TV：首页选择文件夹/歌曲后底部出现播放条。',
+   shots:{portrait:'06-player.png', landscape:'06-player.png', tablet:'06-player.png', tv:'tv01-home-listen.png'},
+   note:'TV 播放控制以首页底部播放条为主（同场景 1 截图可见），无独立全屏播放器页。'},
+  {id:'06b', group:'播放', name:'播放队列',
+   func:'查看当前播放队列与正在播放曲目。',
+   path:'播放器页 → 播放队列。',
+   shots:{portrait:'06b-player-queue.png', landscape:null, tablet:'06b-player-queue.png', tv:null},
+   note:'手机横屏与竖屏结构一致，本次未单独复拍；TV 无队列抽屉。'},
+
+  {id:'07', group:'学习/动画', name:'学习星球',
+   func:'今日英语/中文熏听/看动画学习统计、每日目标、英语时间换中文时间规则、星星与奖励规则、待解锁动画。',
+   path:'成长 → 学习星球。TV：成长分区 → 学习星球。',
+   shots:{portrait:'07-learning-hub.png', landscape:'07-learning-hub.png', tablet:'07-learning-hub.png', tv:'tv10-learning-hub.png'}},
+  {id:'08', group:'学习/动画', name:'看动画 / 动画库',
+   func:'动画学习入口。展示动画文件夹/视频卡片、学习进度、星星；支持导入动画。TV 端已合并为“只看文件夹卡片”。',
+   path:'首页“看动画学英语”卡片 → 动画库。TV：左侧导航“看动画”。',
+   shots:{portrait:'08-video-library.png', landscape:'08-video-library.png', tablet:'08-video-library.png', tv:'tv03-watch-section.png'},
+   note:'平板同时有空态截图（见补充）；手机样本为内容态（平铺视频卡片）。TV 为文件夹卡片视图（含“单个导入的动画”伪文件夹）。',
+   extras:[{k:'tablet', label:'平板空态', file:'08-video-library-empty.png'}]},
+  {id:'09', group:'学习/动画', name:'动画文件夹 - 视频列表',
+   func:'查看文件夹内视频（时长、片段数、完成进度）；进入学习页；管理能力（换字幕/重命名/删除）也在此层。',
+   path:'动画库/TV 看动画分区 → 点击文件夹卡片。',
+   shots:{portrait:null, landscape:null, tablet:'09-folder-videos.png', tv:'tv04-watch-folder-list.png'},
+   note:'手机样本动画库为平铺视频卡片（无文件夹层），因此无对应页面；TV/平板展示文件夹层。'},
+  {id:'10', group:'学习/动画', name:'导入动画',
+   func:'选择本机视频/百度网盘视频/视频文件夹（自动匹配同名字幕）/网盘文件夹。TV 版优先文件夹导入。',
+   path:'动画库 → 导入动画。TV：看动画空态/家长设置“添加动画文件夹” → 来源选择 → 文件夹浏览器。',
+   shots:{portrait:'10-video-import.png', landscape:'10-video-import.png', tablet:'10-video-import.png', tv:'tv16-import-page.png'},
+   note:'TV 另有来源选择弹窗、网盘目录/本机存储浏览器（见下方补充）。',
+   extras:[
+     {k:'tv', label:'TV 来源选择', file:'tv14-import-source-dialog.png'},
+     {k:'tv', label:'TV 网盘根目录', file:'tv15-cloud-folder-picker.png'},
+     {k:'tv', label:'TV 网盘目录浏览（有“导入当前文件夹”）', file:'tv15b-cloud-folder-browse.png'},
+     {k:'tv', label:'TV 本机存储根', file:'tv17-local-picker.png'},
+     {k:'tv', label:'TV 本机存储浏览', file:'tv17b-local-picker-browse.png'},
+   ]},
+  {id:'11', group:'学习/动画', name:'视频学习页',
+   func:'播放动画、字幕句跟随、上一句/下一句/再听一遍/单句循环、逐词点读、看中文、答题闯关、跟读练习。TV 为全屏播放+遥控器控制+词卡条。',
+   path:'动画库/文件夹视频列表 → 点击视频。',
+   shots:{portrait:'11-video-lesson.png', landscape:'11-video-lesson.png', tablet:'11-video-lesson.png', tv:'tv07-lesson-controls.png'},
+   extras:[{k:'tv', label:'TV 初始控制层', file:'tv05-video-lesson.png'}]},
+  {id:'11b', group:'学习/动画', name:'视频学习页（播放中）',
+   func:'播放进行时字幕/控制状态。',
+   path:'视频学习页 → 播放。',
+   shots:{portrait:'11b-video-lesson-playing.png', landscape:null, tablet:'11b-video-lesson-playing.png', tv:'tv05b-video-lesson-playing.png'},
+   note:'手机横屏与竖屏同结构，本次未单独复拍。'},
+  {id:'12', group:'学习/动画', name:'答题闯关（题目）',
+   func:'动画学习小测（补全句子/词义等），答对得星。',
+   path:'视频学习页 → 答题闯关（选做）。',
+   shots:{portrait:'12-quiz.png', landscape:'12-quiz.png', tablet:'12-quiz.png', tv:'tv06-quiz.png'},
+   extras:[
+     {k:'portrait', label:'答对反馈', file:'12b-quiz-answer.png'},
+     {k:'portrait', label:'结算', file:'12c-quiz-result.png'},
+     {k:'tablet', label:'答对反馈', file:'12b-quiz-answer.png'},
+     {k:'tablet', label:'结算', file:'12c-quiz-result.png'},
+     {k:'tv', label:'退出确认', file:'tv06b-quiz-exit-confirm.png'},
+   ]},
+  {id:'13', group:'学习/动画', name:'单词详情 / 词卡',
+   func:'查看单词音标/词性/中文释义/英文释义/动画语境句，支持加入生词本。',
+   path:'视频学习页点击句中单词或词卡；TV 上方向键聚焦词卡 → 确认打开释义。',
+   shots:{portrait:null, landscape:null, tablet:'13-word-detail.png', tv:'tv08-word-detail.png'},
+   note:'手机竖屏本次自动点击未触发弹层（需真机/手工复拍）；平板有词卡释义弹层截图。TV 有词卡焦点态+释义弹层。',
+   extras:[
+     {k:'tablet', label:'平板词卡详情（完整）', file:'13-word-detail-full.png'},
+     {k:'tv', label:'TV 词卡焦点态', file:'tv07b-word-card-focus.png'},
+   ]},
+  {id:'13b', group:'学习/动画', name:'生词本',
+   func:'查看已收藏单词、待复习数量、开始复习。',
+   path:'动画库 → 生词本；TV 动画管理页 → 生词本。',
+   shots:{portrait:'13b-wordbook.png', landscape:'13b-wordbook.png', tablet:'13-wordbook.png', tv:'tv20-wordbook.png'},
+   extras:[{k:'tablet', label:'平板空态', file:'13b-wordbook-empty.png'}]},
+  {id:'14', group:'学习/动画', name:'我的奖励',
+   func:'星星/徽章/最近奖励记录，说明星星用途（提前解锁下一集等）。',
+   path:'动画库/成长页 → 我的奖励。',
+   shots:{portrait:'14-rewards.png', landscape:'14-rewards.png', tablet:'14-rewards.png', tv:'tv11-rewards.png'}},
+  {id:'15', group:'学习/动画', name:'学习报告',
+   func:'给家长看的学习记录（学习天数/分钟/片段/星星/生词/最近学习）。',
+   path:'动画库/成长页 → 学习报告。',
+   shots:{portrait:'15-parent-report.png', landscape:'15-parent-report.png', tablet:'15-parent-report.png', tv:null},
+   note:'TV 由成长入口进入同一页面，本次未单独复拍。'},
+
+  {id:'16', group:'家长/设置', name:'家长设置',
+   func:'音乐文件夹/同步曲库/定时关闭/累计收听/家长锁/耳机拔出暂停/记住进度/支持视频播放/使用时间限制/外观/清理等。',
+   path:'右上角“家长设置”（手机/平板）；TV 左侧导航“家长设置”。',
+   shots:{portrait:'16-settings-top.png', landscape:'16-settings.png', tablet:'16-settings.png', tv:'tv12-settings-section.png'},
+   extras:[
+     {k:'portrait', label:'手机竖屏下半', file:'16b-settings-bottom.png'},
+     {k:'landscape', label:'手机横屏下半', file:'16b-settings-bottom.png'},
+     {k:'tablet', label:'平板下半', file:'16b-settings-bottom.png'},
+   ]},
+  {id:'16c', group:'家长/设置', name:'使用时间限制',
+   func:'熏听/视频每日总时长、单次时长、休息时长、中英文轮换等限制。',
+   path:'家长设置 → 使用时间限制。',
+   shots:{portrait:'16c-usage-limits.png', landscape:'16c-usage-limits.png', tablet:'16c-usage-limits.png', tv:null}},
+  {id:'16d', group:'家长/设置', name:'音乐文件夹管理',
+   func:'管理本机音乐文件夹（扫描歌曲数、更多操作、添加文件夹）；TV 版还支持“从百度网盘添加文件夹”。',
+   path:'家长设置 → 音乐文件夹。',
+   shots:{portrait:'16d-folder-manage.png', landscape:'16d-folder-manage.png', tablet:'16d-folder-manage.png', tv:'tv13-folder-manage.png'}},
+
+  {id:'TV19', group:'TV 专属', name:'动画管理（文件夹视图）',
+   func:'查看/导入动画文件夹，进入文件夹后可换字幕/重命名/删除（管理能力合并在文件夹详情）。',
+   path:'TV 家长设置 → 动画管理。',
+   shots:{portrait:null, landscape:null, tablet:null, tv:'tv19-video-library-manage.png'},
+   note:'TV 专属入口；手机/平板通过动画库管理。'},
+  {id:'TV18', group:'TV 专属', name:'网盘绑定（TV）',
+   func:'展示已连接账号/授权范围；支持重新绑定/退出绑定（未连接态显示扫码绑定）。',
+   path:'TV 家长设置 → 百度网盘。',
+   shots:{portrait:null, landscape:null, tablet:null, tv:'tv18-cloud-bind.png'}},
+];
+</script>
+<script>
+const state = {
+  sceneId: SCENES[0].id,
+  q: '',
+  group: '全部',
+  mode: 'grid', // grid | two | one
+  bg: 'warm',   // warm | dark | checker
+  fit: 'width', // width | actual
+  visible: {portrait:true, landscape:true, tablet:true, tv:true},
+  cmpA: 'portrait',
+  cmpB: 'tv',
+  lightbox: null, // {sceneId, k, file}
+};
+
+const $ = (id)=>document.getElementById(id);
+function sceneById(id){ return SCENES.find(s=>s.id===id) || SCENES[0]; }
+function activeScene(){ return sceneById(state.sceneId); }
+function fmtLabel(k){ return FORMATS.find(f=>f.k===k)?.name || k; }
+function fmtShort(k){ return FORMATS.find(f=>f.k===k)?.short || k; }
+function shotFile(scene,k){ return scene.shots[k] || null; }
+function shotPath(scene,k){ const f=shotFile(scene,k); if(!f) return null; const fmt=FORMATS.find(x=>x.k===k); return fmt.dir+f; }
+function visibleFormats(){ return FORMATS.filter(f=>state.visible[f.k]); }
+
+function buildGroupFilters(){
+  const groups = ['全部', ...Array.from(new Set(SCENES.map(s=>s.group)))];
+  const el = $('groupFilters');
+  el.innerHTML = '';
+  groups.forEach(g=>{
+    const b=document.createElement('button');
+    b.className='chip'+(state.group===g?' active':'');
+    b.textContent=g;
+    b.onclick=()=>{state.group=g; renderNav();};
+    el.appendChild(b);
+  });
+}
+
+function matchScene(s){
+  const q=state.q.trim().toLowerCase();
+  if(state.group!=='全部' && s.group!==state.group) return false;
+  if(!q) return true;
+  const hay = [s.id,s.group,s.name,s.func,s.path,s.note||''].join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function renderNav(){
+  buildGroupFilters();
+  const nav = $('nav');
+  nav.innerHTML='';
+  const groups = Array.from(new Set(SCENES.filter(matchScene).map(s=>s.group)));
+  groups.forEach(g=>{
+    const wrap=document.createElement('div'); wrap.className='group';
+    const gt=document.createElement('div'); gt.className='group-title'; gt.textContent=g; wrap.appendChild(gt);
+    SCENES.filter(s=>s.group===g && matchScene(s)).forEach(s=>{
+      const item=document.createElement('div');
+      item.className='nav-item'+(s.id===state.sceneId?' active':'');
+      item.onclick=()=>{state.sceneId=s.id; render();};
+      const dots = FORMATS.map(f=>`<span class="dot ${f.badge}" style="opacity:${shotFile(s,f.k)?1:.18}"></span>`).join('');
+      item.innerHTML = `<div class="nav-id">${s.id}</div><div style="min-width:0"><div class="nav-name">${s.name}</div><div class="nav-meta">${s.group}</div><div class="dots">${dots}</div></div>`;
+      wrap.appendChild(item);
+    });
+    nav.appendChild(wrap);
+  });
+}
+
+function setMode(mode){
+  state.mode=mode;
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('active', b.dataset.mode===mode));
+  $('compareBar').style.display = mode==='two' ? 'flex' : 'none';
+  renderGrid();
+}
+function setBg(){
+  const order=['warm','dark','checker'];
+  state.bg = order[(order.indexOf(state.bg)+1)%order.length];
+  const label = {warm:'暖灰',dark:'深色',checker:'透明格'}[state.bg];
+  $('bgBtn').textContent='底色：'+label;
+  document.querySelectorAll('.shot-wrap').forEach(w=>{
+    w.classList.toggle('dark', state.bg==='dark');
+    w.classList.toggle('checker', state.bg==='checker');
+  });
+}
+function setFit(){
+  state.fit = state.fit==='width' ? 'actual' : 'width';
+  $('fitBtn').textContent='适配：'+(state.fit==='width'?'适宽':'原始');
+  renderGrid();
+}
+
+function renderSceneInfo(){
+  const s=activeScene();
+  $('sceneTitle').textContent = `${s.id} · ${s.name}`;
+  $('sceneSub').textContent = `${s.group} · 勾选右侧端别进行对比，点击图片可放大`;
+  $('sceneFunc').textContent = s.func;
+  $('scenePath').textContent = s.path;
+  const note=$('sceneNote');
+  if(s.note){ note.style.display='block'; note.textContent='说明：'+s.note; }
+  else { note.style.display='none'; note.textContent=''; }
+}
+
+function cardHTML(scene, fmt){
+  const file = shotFile(scene,fmt.k);
+  const path = shotPath(scene,fmt.k);
+  const bgClass = state.bg==='dark'?' dark':(state.bg==='checker'?' checker':'');
+  const fitStyle = state.fit==='actual' ? 'max-width:none;width:auto' : '';
+  const media = file
+    ? `<div class="shot-wrap ${bgClass} ${fmt.frame}"><img class="shot" src="${path}" alt="${fmt.name} ${scene.name}" loading="lazy" style="${fitStyle}" data-k="${fmt.k}" data-file="${file}" /></div>`
+    : `<div class="shot-wrap ${bgClass}"><div class="na"><div class="big">∅</div><div>该端无此独立页面/状态</div><div style="margin-top:6px;font-size:11px">见说明</div></div></div>`;
+  const open = file ? `<a href="${path}" target="_blank" rel="noopener">新窗口打开</a>` : '<span></span>';
+  return `<article class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="badge ${fmt.badge}">${fmt.short}</span>${fmt.name}</div>
+      <div class="card-meta">${fmt.size}</div>
+    </div>
+    ${media}
+    <div class="card-foot"><span>${file ? file : 'N/A'}</span>${open}</div>
+  </article>`;
+}
+
+function renderGrid(){
+  const s=activeScene();
+  const grid=$('grid');
+  let fmts = visibleFormats();
+  if(state.mode==='two'){
+    const a=FORMATS.find(f=>f.k===state.cmpA); const b=FORMATS.find(f=>f.k===state.cmpB);
+    fmts=[a,b].filter(Boolean);
+    grid.className='grid cols-2';
+  } else if(state.mode==='one'){
+    const first = fmts[0] || FORMATS[0];
+    fmts=[first];
+    grid.className='grid cols-1';
+  } else {
+    const n=fmts.length;
+    grid.className='grid cols-'+(n<=1?1:n===2?2:n===3?3:4);
+  }
+  if(fmts.length===0){
+    grid.innerHTML='<div class="card"><div class="na"><div class="big">◌</div>请至少勾选一个端别</div></div>';
+    return;
+  }
+  grid.innerHTML = fmts.map(f=>cardHTML(s,f)).join('');
+
+  // extras
+  if(s.extras && s.extras.length){
+    const ex = s.extras.filter(e=>state.visible[e.k] || state.mode!=='grid');
+    if(ex.length){
+      const title = `<div style="grid-column:1/-1;margin-top:8px;color:#7a5a2a;font-weight:700">补充截图 / 同场景状态</div>`;
+      const cards = ex.map(e=>{
+        const fmt=FORMATS.find(f=>f.k===e.k);
+        const path=fmt.dir+e.file;
+        const bgClass = state.bg==='dark'?' dark':(state.bg==='checker'?' checker':'');
+        const fitStyle = state.fit==='actual' ? 'max-width:none;width:auto' : '';
+        return `<article class="card">
+          <div class="card-head"><div class="card-title"><span class="badge ${fmt.badge}">${fmt.short}</span>${e.label}</div><div class="card-meta">补充</div></div>
+          <div class="shot-wrap ${bgClass} ${fmt.frame}"><img class="shot" src="${path}" alt="${e.label}" loading="lazy" style="${fitStyle}" data-k="${fmt.k}" data-file="${e.file}" /></div>
+          <div class="card-foot"><span>${e.file}</span><a href="${path}" target="_blank" rel="noopener">新窗口打开</a></div>
+        </article>`;
+      }).join('');
+      grid.insertAdjacentHTML('beforeend', title + cards);
+    }
+  }
+
+  grid.querySelectorAll('img.shot').forEach(img=>{
+    img.addEventListener('click', ()=>{
+      openLightbox(s.id, img.dataset.k, img.dataset.file);
+    });
+  });
+}
+
+function renderCompareSelectors(){
+  const opts = FORMATS.map(f=>`<option value="${f.k}">${f.name}</option>`).join('');
+  $('cmpA').innerHTML=opts; $('cmpB').innerHTML=opts;
+  $('cmpA').value=state.cmpA; $('cmpB').value=state.cmpB;
+  $('cmpA').onchange=e=>{state.cmpA=e.target.value; renderGrid();};
+  $('cmpB').onchange=e=>{state.cmpB=e.target.value; renderGrid();};
+}
+
+function render(){
+  renderSceneInfo();
+  renderNav();
+  renderGrid();
+}
+
+function openLightbox(sceneId,k,file){
+  state.lightbox={sceneId,k,file};
+  updateLightbox();
+  $('lightbox').classList.add('show');
+}
+function closeLightbox(){ $('lightbox').classList.remove('show'); state.lightbox=null; }
+function lightboxItems(){
+  const s=sceneById(state.lightbox.sceneId);
+  const items=[];
+  FORMATS.forEach(f=>{ const file=shotFile(s,f.k); if(file) items.push({sceneId:s.id,k:f.k,file,label:`${f.name} · ${s.name}`}); });
+  (s.extras||[]).forEach(e=>items.push({sceneId:s.id,k:e.k,file:e.file,label:`${fmtLabel(e.k)} · ${e.label} · ${s.name}`}));
+  return items;
+}
+function updateLightbox(){
+  const lb=state.lightbox; if(!lb) return;
+  const s=sceneById(lb.sceneId); const fmt=FORMATS.find(f=>f.k===lb.k);
+  const path = (fmt?fmt.dir:'') + lb.file;
+  $('lbImg').src = path;
+  $('lbTitle').innerHTML = `${s.id} · ${s.name} <small>｜ ${fmt?fmt.name:lb.k}</small>`;
+  $('lbCaption').textContent = `操作路径：${s.path}`;
+}
+function stepLightbox(dir){
+  const items=lightboxItems(); if(!items.length) return;
+  const i = items.findIndex(x=>x.sceneId===state.lightbox.sceneId && x.k===state.lightbox.k && x.file===state.lightbox.file);
+  const n = items[(i+dir+items.length)%items.length];
+  state.lightbox={sceneId:n.sceneId,k:n.k,file:n.file};
+  updateLightbox();
+}
+function stepScene(dir){
+  const visible = SCENES.filter(matchScene);
+  const list = visible.length?visible:SCENES;
+  const i = list.findIndex(s=>s.id===state.sceneId);
+  state.sceneId = list[(i+dir+list.length)%list.length].id;
+  render();
+  // keep lightbox in sync
+  if(state.lightbox){
+    const items=lightboxItems();
+    if(items[0]) { state.lightbox={sceneId:items[0].sceneId,k:items[0].k,file:items[0].file}; updateLightbox(); }
+  }
+}
+
+function bind(){
+  $('q').addEventListener('input', e=>{state.q=e.target.value; renderNav();});
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+  $('bgBtn').onclick=setBg;
+  $('fitBtn').onclick=setFit;
+  document.querySelectorAll('#toggles input').forEach(inp=>{
+    inp.addEventListener('change', e=>{ state.visible[e.target.dataset.k]=e.target.checked; renderGrid(); });
+  });
+  renderCompareSelectors();
+  $('lbClose').onclick=closeLightbox;
+  $('lbPrev').onclick=()=>stepLightbox(-1);
+  $('lbNext').onclick=()=>stepLightbox(1);
+  $('lbPrevScene').onclick=()=>stepScene(-1);
+  $('lbNextScene').onclick=()=>stepScene(1);
+  $('lightbox').addEventListener('click', e=>{ if(e.target.id==='lightbox' || e.target.classList.contains('lb-body') || e.target.classList.contains('lb-figure')) closeLightbox(); });
+  window.addEventListener('keydown', e=>{
+    if(e.key==='Escape') closeLightbox();
+    if($('lightbox').classList.contains('show')){
+      if(e.key==='ArrowLeft') stepLightbox(-1);
+      if(e.key==='ArrowRight') stepLightbox(1);
+      return;
+    }
+    if(e.target.tagName==='INPUT' || e.target.tagName==='SELECT') return;
+    if(e.key==='ArrowLeft') stepScene(-1);
+    if(e.key==='ArrowRight') stepScene(1);
+    if(e.key==='1'){ const c=document.querySelector('input[data-k="portrait"]'); c.checked=!c.checked; c.dispatchEvent(new Event('change')); }
+    if(e.key==='2'){ const c=document.querySelector('input[data-k="landscape"]'); c.checked=!c.checked; c.dispatchEvent(new Event('change')); }
+    if(e.key==='3'){ const c=document.querySelector('input[data-k="tablet"]'); c.checked=!c.checked; c.dispatchEvent(new Event('change')); }
+    if(e.key==='4'){ const c=document.querySelector('input[data-k="tv"]'); c.checked=!c.checked; c.dispatchEvent(new Event('change')); }
+    if(e.key.toLowerCase()==='f') setFit();
+  });
+}
+
+bind();
+render();
+</script>
+</body>
+</html>
