@@ -1,0 +1,61 @@
+{
+  "scoreFields": ["fit", "utility", "grounding", "recurrence", "context", "interest", "need"],
+  "scores": [
+    ["ball.toy", [2,2,2,2,2,0,1], 90, true],
+    ["box.container", [2,2,2,2,1,0,1], 85, true],
+    ["chair.seat", [2,2,2,0,1,0,1], 70, true],
+    ["in.inside", [2,2,2,0,2,0,1], 75, true],
+    ["fit-block", [0,2,2,2,2,2,2], 75, false],
+    ["image-block", [2,2,0,2,2,2,2], 85, false],
+    ["below-cutoff", [1,1,2,0,1,0,1], 47.5, false],
+    ["exact-cutoff", [2,1,2,0,2,0,1], 65, true]
+  ],
+  "reviewFields": ["day", "input", "expectedStep", "expectedDueDay"],
+  "reviewTraces": {
+    "repair": [[0,"HIT",1,1],[1,"HIT",2,4],[4,"HIT",3,11],[11,"MISS",2,12],[11,"GUIDED",2,12],[12,"HIT",3,15],[15,"HIT",4,22],[22,"HIT",5,52]],
+    "late": [[0,"HIT",1,1],[1,"HIT",2,4],[8,"HIT",3,15]],
+    "noEvidence": [[0,"DEMO",0,1],[0,"SKIP",0,1],[1,"INVALID",0,1],[2,"HIT",1,3],[2,"MISS",1,3],[3,"HELP",1,4],[4,"HIT",2,7],[5,"PRACTICE",2,7]],
+    "cooldown": [[0,"MISS",0,1],[1,"MISS",0,2],[2,"MISS",0,5],[3,"HIT",0,5]],
+    "cap": [[0,"HIT",1,1],[1,"HIT",2,4],[4,"HIT",3,11],[11,"HIT",4,25],[25,"HIT",5,55],[55,"HIT",6,115],[115,"HIT",7,235],[235,"HIT",8,415],[415,"HIT",8,595]]
+  },
+  "starFields": ["mode", "validPlanned", "attempted", "firstIndependentHits", "finished", "previouslySettled", "expectedDelta"],
+  "stars": [
+    ["MID",1,1,1,true,false,1],["MID",1,1,0,true,false,0],["MID",1,0,0,true,false,0],
+    ["END",0,0,0,true,false,0],["END",1,1,1,true,false,1],["END",1,1,0,true,false,0],
+    ["END",2,2,0,true,false,1],["END",2,2,1,true,false,2],["END",2,2,2,true,false,3],
+    ["END",5,5,4,true,false,2],["END",5,4,4,true,false,1],["END",3,0,0,true,false,0],
+    ["END",4,4,4,true,true,0],["END",4,3,3,false,false,0],["REVIEW",4,4,4,true,false,0]
+  ],
+  "lessonFields": ["level", "durationSec", "expectedNewCap", "expectedMidCap", "expectedEndCap"],
+  "lessonCaps": [
+    [0,73,1,0,2],[1,73,2,0,2],[2,73,2,0,2],[3,73,2,0,2],[4,73,2,0,2],[5,73,2,0,2],
+    [5,44,1,0,1],[3,45,2,0,2],[3,119,2,0,2],[3,120,3,2,4],[5,540,4,2,5]
+  ],
+  "cueTests": [
+    {"id":1,"span":"ball","target":"ball.toy","minPlaybackSec":4},
+    {"id":3,"span":"Open","target":"open.object","minPlaybackSec":16},
+    {"id":4,"span":"in","target":"in.inside","minPlaybackSec":22},
+    {"id":6,"span":"Close","target":"close.object","minPlaybackSec":36},
+    {"id":10,"span":"under","target":"under.below","minPlaybackSec":60},
+    {"id":11,"span":"First, clap. Then, wave.","target":"f.order","minPlaybackSec":66},
+    {"id":12,"span":"because","target":"f.cause","minPlaybackSec":73}
+  ],
+  "answerSets": [
+    [["TRUE","FALSE"],true],[["TRUE","TRUE"],false],[["UNKNOWN","TRUE"],false],
+    [["FALSE","FALSE"],false],[["TRUE"],false],[["FALSE","TRUE","FALSE"],true]
+  ],
+  "androidOnly": [
+    {"given":"R0; missing English audio; no usable picture","expect":"NO_ASSET, never a text quiz"},
+    {"given":"seek from second 4 to 59; play one second","expect":"cue 10 is not 80% covered; no credit"},
+    {"given":"same target, old lesson quizJson; switch R2 to R0","expect":"V2 ignores old text question"},
+    {"given":"two independent taps race; rotate and retry","expect":"one FIRST_CHOICE, one memory update, no duplicate reward"},
+    {"given":"TV mid quiz Back before answering","expect":"SKIP, no attempt or memory decrement, resume only if allowed"},
+    {"given":"full video without quiz, family skips challenge","expect":"completed, next same-series unlocked, zero fabricated attempts"},
+    {"given":"replace subtitles after a rewarded episode","expect":"balance unchanged, new index, no duplicate award"},
+    {"given":"played c4 and c5 only, L2, ball and box known","expect":"in.inside eligible, recurrence=0, no chair question"},
+    {"given":"19:00 first qualifying hit, local time","expect":"next day no earlier than 11:00, not 08:00"},
+    {"given":"help before selecting on an eligible item","expect":"HELP, no independent hit, no recorded first miss"},
+    {"given":"L5 R0, f.cause unavailable, only read cloze remains","expect":"no text fallback"},
+    {"given":"only a body imitation marked done","expect":"participation only, no judged success"}
+  ]
+}

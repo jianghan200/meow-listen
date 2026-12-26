@@ -1,0 +1,73 @@
+id	en	zh	minL	utility	family	visualBrief
+ball.toy	ball	球	0	2	toy	单只可滚动的玩具球，不画舞会
+bear.toy	bear	小熊玩偶	0	1	toy	玩具缝线和圆耳，须有玩具语境
+car.toy	car	小汽车	0	2	toy	四轮小汽车，避免火车歧义
+kite.toy	kite	风筝	0	1	toy	有尾巴和线的菱形风筝
+apple.fruit	apple	苹果	0	2	food	完整苹果，保留果柄
+banana.fruit	banana	香蕉	0	2	food	单根香蕉
+cake.food	cake	蛋糕	0	1	food	单个生日蛋糕
+bread.food	bread	面包	0	2	food	面包一条，勿用蛋糕切片
+cat.animal	cat	猫	0	2	animal	全身猫，保留胡须
+dog.animal	dog	狗	0	2	animal	全身犬，明显犬吻
+bird.animal	bird	鸟	0	2	animal	麻雀外形，禁止与下位鸟类互扰
+fish.animal	fish	鱼	0	2	animal	活鱼完整侧面
+box.container	box	盒子	0	2	home	无字方盒与独立盒盖
+bag.container	bag	包	0	2	home	开口手提包
+cup.vessel	cup	杯子	0	2	home	单只带把杯
+chair.seat	chair	椅子	0	2	home	有靠背的四脚椅
+bed.furniture	bed	床	0	2	home	单人床与床枕
+door.home	door	门	0	2	home	有把手的门
+shoe.clothing	shoe	鞋	0	2	clothes	单只鞋
+hat.clothing	hat	帽子	0	2	clothes	有檐帽
+coat.clothing	coat	外套	0	1	clothes	带袖外套
+sock.clothing	sock	袜子	0	1	clothes	一只长袜
+book.item	book	书	0	2	school	打开的无字书
+pencil.item	pencil	铅笔	0	2	school	露出木质笔尖和橡皮
+clap.hands	clap	拍手	0	2	action	双手分开到合掌再分开
+wave.hand	wave	挥手	0	2	action	抬手左右摆动，不画海浪
+jump.body	jump	跳	0	2	action	屈膝到双脚离地再落地
+run.body	run	跑	0	2	action	有腾空期的跑步，排除经营义
+walk.body	walk	走	0	2	action	交替迈步，一脚始终着地
+sit.down	sit down	坐下	1	2	action	站立到坐在椅上
+stand.up	stand up	站起来	1	2	action	坐着到直立
+open.object	open	打开	1	2	change	盒盖由合到开，和关共用对象
+close.object	close	关上	1	2	change	盒盖由开到合，仅及物动词
+eat.food	eat	吃	1	2	action	拿食物送入口中后咀嚼
+drink.liquid	drink	喝	1	2	action	把杯口移到嘴边倾斜
+sleep.body	sleep	睡觉	1	1	action	躺下闭眼安稳睡觉
+wash.hands	wash	洗	1	2	action	双手用水搓洗
+kick.ball	kick	踢	1	1	action	脚碰到球后球滚开
+pick.up	pick up	拿起	1	2	change	地面物品离地到手中
+put.down	put down	放下	1	2	change	手中物品落地后松手
+red.color	red	红色	1	2	color	同款球仅变颜色
+blue.color	blue	蓝色	1	2	color	同款球仅变颜色
+yellow.color	yellow	黄色	1	1	color	同款球仅变颜色
+green.color	green	绿色	1	1	color	同款球仅变颜色
+big.size	big	大的	1	2	size	固定参照物下同物对比
+small.size	small	小的	1	2	size	固定参照物下同物对比
+one.count	one	一个	1	2	count	单个杯子，保留等宽空白
+two.count	two	两个	1	2	count	两个同款杯子
+three.count	three	三个	1	2	count	三个同款杯子
+happy.feeling	happy	开心	2	1	feeling	同角色微笑，须有明确台词
+sad.feeling	sad	难过	2	1	feeling	同角色低头流泪，须有明确台词
+full.container	full	装满的	2	1	state	物品装至盒口
+empty.container	empty	空的	2	1	state	同一盒子内部无物
+in.inside	in	在里面	2	2	place	球在透明盒内，前沿遮挡部分球体
+on.top	on	在上面	2	2	place	球与盒顶接触
+under.below	under	在下面	2	2	place	球在四脚椅座下
+beside.next	next to	在旁边	3	1	place	同一侧并排不接触
+out.of	out of	从里面出来	3	2	change	球从盒内移到盒外
+give.object	give	给	2	2	change	物品从一人手里到另一人手里
+follow.person	follow	跟着	3	1	action	同方向移动，辨清前后角色
+f.show	show me {NP}	指给我看	2	2	frame	可选物体含单一属性对比
+f.can	I can {V}	我能做	2	2	frame	第一人称演示单个动作
+f.like	I like {NP}	我喜欢	2	2	frame	同一角色明确偏好
+f.want	I want {NP}	我想要	2	2	frame	同一人指向所需物品
+f.put	put {NP} {LOC} {NP}	把东西放到某处	3	2	frame	同物体起点，仅终点位置不同
+f.where	where is {NP}	询问位置	3	2	frame	只给位置答句和非位置答句
+f.loc	{NP} is {LOC} {NP}	物品的位置	3	2	frame	静态空间关系
+f.notlike	I don't like {NP}	我不喜欢	3	2	frame	喜欢与不喜欢对比，保留否定
+f.order	first {A} then {B}	先做再做	4	2	frame	两个独立可逆动作并列顺序图
+f.request	can you {V}	请求做某事	4	1	frame	必须有请求语境，排除能力询问
+f.cause	{S} because {S}	明确原因	5	2	frame	两个有限白名单分句配场景
+f.purpose	I need {NP} to {V}	需要物品的目的	5	1	frame	只用目的从句白名单

@@ -1,0 +1,35 @@
+{
+  "status": "SPEC_ONLY",
+  "instanceId": "demo-04-in-v1",
+  "key": {"targetId": "in.inside", "skill": "LISTEN_RELATION"},
+  "type": "Q5",
+  "purpose": "DUE_REVIEW",
+  "profile": {"level":"L2", "reading":"R0"},
+  "evidence": {
+    "lessonId":"sample", "subtitleRevision":"example-1", "cueIds":["4"],
+    "startMs":19000, "endMs":22000, "source":"SUBTITLE",
+    "surface":"Put the ball in the box.", "span":[13,15]
+  },
+  "prerequisites": ["ball.toy", "box.container", "instruction.put.familiar"],
+  "stimulus": [{"id":"voice.put.ball.in.box.a", "kind":"AUDIO", "source":"TEACHING_PACK"}],
+  "options":[
+    {"id":"scene-31","visual":"box.ball.top.a","facts":[["ball.toy","on.top","box.container"]]},
+    {"id":"scene-12","visual":"box.ball.inside.a","facts":[["ball.toy","in.inside","box.container"]]}
+  ],
+  "exclusiveRelations":["on.top","in.inside"],
+  "correctChoiceId":"scene-12",
+  "support":[
+    {"event":"REPLAY","asset":"voice.put.ball.in.box.a","isHint":false},
+    {"event":"HELP","asset":"voice.in.the.box.a","isHint":true},
+    {"event":"MISS","asset":"motion.ball.into.box.a","isHint":true}
+  ],
+  "transferGroup":"in:ball-box",
+  "version":{"policy":"2.0-pilot.1","catalog":"example-1","template":"Q5.1"},
+  "expected":{
+    "noTextRequired":true,
+    "firstMiss":"SHOW_MODEL_THEN_CONTINUE",
+    "skipBeforeChoice":"SKIP_NO_MEMORY_CHANGE",
+    "missingAsset":"NO_ASSET",
+    "nextTransferGroup":"in:apple-bag"
+  }
+}

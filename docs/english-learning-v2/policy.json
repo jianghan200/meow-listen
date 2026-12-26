@@ -1,0 +1,18 @@
+{
+  "policyVersion": "2.0-pilot.1",
+  "levels": [
+    {"id": "L0", "name": "声音找朋友", "newPerEpisode": 1, "newPerDay": 2, "maxChoices": 2, "maxWords": 2, "midMax": 0, "endMax": 2, "reviewBatch": 2, "autoReviewDay": 4},
+    {"id": "L1", "name": "听词做动作", "newPerEpisode": 2, "newPerDay": 3, "maxChoices": 2, "maxWords": 4, "midMax": 1, "endMax": 3, "reviewBatch": 3, "autoReviewDay": 6},
+    {"id": "L2", "name": "听懂小指令", "newPerEpisode": 2, "newPerDay": 4, "maxChoices": 3, "maxWords": 6, "midMax": 1, "endMax": 3, "reviewBatch": 4, "autoReviewDay": 8},
+    {"id": "L3", "name": "听懂一句话", "newPerEpisode": 3, "newPerDay": 5, "maxChoices": 3, "maxWords": 9, "midMax": 2, "endMax": 4, "reviewBatch": 5, "autoReviewDay": 10},
+    {"id": "L4", "name": "听懂小故事", "newPerEpisode": 3, "newPerDay": 6, "maxChoices": 3, "maxWords": 14, "midMax": 2, "endMax": 5, "reviewBatch": 6, "autoReviewDay": 12},
+    {"id": "L5", "name": "听懂并换着用", "newPerEpisode": 4, "newPerDay": 6, "maxChoices": 4, "maxWords": 22, "midMax": 2, "endMax": 5, "reviewBatch": 6, "autoReviewDay": 12}
+  ],
+  "scoreWeights": {"fit": 25, "utility": 20, "grounding": 15, "recurrence": 15, "context": 10, "interest": 5, "need": 10},
+  "minScore": 65,
+  "probe": {"maxScored": 8, "maxSeconds": 90, "pairSize": 2},
+  "adapt": {"window": 12, "minDays": 3, "minTargets": 6, "promoteHits": 10, "minTransferHits": 2, "easeHitsMax": 6, "holdItems": 6, "stopAfterStruggles": 2},
+  "interrupt": {"firstGuardSec": 45, "endGuardSec": 30, "minSeparationSec": 90, "gapMs": 800, "waitMaxSec": 25, "maxPerTenMinutes": 2, "skipCooldownSec": 600},
+  "review": {"intervalDays": [1, 3, 7, 14, 30, 60, 120, 180], "firstCheckSec": 20, "repairMinSec": 120, "repairMaxPerDay": 1, "minDelayedHours": 16, "maxBatchSeconds": 120, "backlogDays": 2, "leechMissDays": 3, "cooldownDays": 3},
+  "stars": {"midMax": 1, "episodeMax": 3}
+}
