@@ -1,6 +1,7 @@
 package com.android.musicplayer.utils
 
 import android.content.Context
+import com.android.musicplayer.learning.domain.VideoQuizFrequency
 import com.android.musicplayer.usage.ActivityLimit
 import com.android.musicplayer.usage.ActivityUsageState
 import com.android.musicplayer.usage.ListeningLanguage
@@ -29,9 +30,10 @@ object AppPreferences {
     private const val KEY_VIDEO_QUALITY_PREFERENCE = "video_quality_preference"
     private const val KEY_VIDEO_LIBRARY_VIEW_MODE = "video_library_view_mode"
     private const val KEY_VIDEO_QUIZ_INTERVAL_SECONDS = "learning_video_quiz_interval_seconds"
+    private const val KEY_VIDEO_QUIZ_FREQUENCY = "learning_video_quiz_frequency"
 
     /** 片中小考默认约每 3 分钟 1 题；0 表示关闭片中小考，只保留片尾回顾。 */
-    const val DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS = 180
+    const val DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS = VideoQuizFrequency.DEFAULT_TIME_SECONDS
 
     // 使用时间限制（家长设置）
     private const val KEY_VIDEO_PLAYBACK_ENABLED = "usage_video_playback_enabled"
@@ -188,17 +190,64 @@ object AppPreferences {
         prefs(context).edit().putString(KEY_VIDEO_LIBRARY_VIEW_MODE, value).apply()
     }
 
-    /** 片中小考间隔（秒）。0 表示不插入片中小考。 */
-    fun getVideoQuizIntervalSeconds(context: Context): Int =
-        prefs(context).getInt(
+    /** 片中小考频率：按时间（15秒~5分钟）、按台词句数（每5句/10句）或关闭。 */
+    fun getVideoQuizFrequency(context: Context): VideoQuizFrequency {
+        val raw = prefs(context).getString(KEY_VIDEO_QUIZ_FREQUENCY, null)
+        if (raw != null) decodeVideoQuizFrequency(raw)?.let { return it }
+        // 兼容旧版本只保存秒数的键；0 表示关闭。
+        val legacySeconds = prefs(context).getInt(
             KEY_VIDEO_QUIZ_INTERVAL_SECONDS,
             DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
         ).coerceAtLeast(0)
+        return if (legacySeconds <= 0) {
+            VideoQuizFrequency.Off
+        } else {
+            VideoQuizFrequency.Time(legacySeconds)
+        }
+    }
 
-    fun setVideoQuizIntervalSeconds(context: Context, seconds: Int) {
+    fun setVideoQuizFrequency(context: Context, frequency: VideoQuizFrequency) {
+        val legacySeconds = when (frequency) {
+            is VideoQuizFrequency.Time -> frequency.seconds.coerceAtLeast(1)
+            else -> 0
+        }
         prefs(context).edit()
-            .putInt(KEY_VIDEO_QUIZ_INTERVAL_SECONDS, seconds.coerceAtLeast(0))
+            .putString(KEY_VIDEO_QUIZ_FREQUENCY, encodeVideoQuizFrequency(frequency))
+            .putInt(KEY_VIDEO_QUIZ_INTERVAL_SECONDS, legacySeconds)
             .apply()
+    }
+
+    private fun encodeVideoQuizFrequency(frequency: VideoQuizFrequency): String = when (frequency) {
+        is VideoQuizFrequency.Time -> "time:${frequency.seconds.coerceAtLeast(1)}"
+        is VideoQuizFrequency.Lines -> "lines:${frequency.count.coerceAtLeast(1)}"
+        VideoQuizFrequency.Off -> "off"
+    }
+
+    private fun decodeVideoQuizFrequency(raw: String): VideoQuizFrequency? {
+        if (raw == "off") return VideoQuizFrequency.Off
+        val separator = raw.indexOf(':')
+        if (separator <= 0) return null
+        val value = raw.substring(separator + 1).toIntOrNull()?.takeIf { it > 0 } ?: return null
+        return when (raw.substring(0, separator)) {
+            "time" -> VideoQuizFrequency.Time(value)
+            "lines" -> VideoQuizFrequency.Lines(value)
+            else -> null
+        }
+    }
+
+    /** 兼容旧调用：按时间频率返回秒数；按句数或关闭时返回 0。 */
+    fun getVideoQuizIntervalSeconds(context: Context): Int =
+        when (val frequency = getVideoQuizFrequency(context)) {
+            is VideoQuizFrequency.Time -> frequency.seconds
+            else -> 0
+        }
+
+    /** 兼容旧调用：seconds <= 0 表示关闭片中小考。 */
+    fun setVideoQuizIntervalSeconds(context: Context, seconds: Int) {
+        setVideoQuizFrequency(
+            context,
+            if (seconds <= 0) VideoQuizFrequency.Off else VideoQuizFrequency.Time(seconds)
+        )
     }
 
     // ---------- 使用时间限制（仅家长设置页可修改） ----------

@@ -1,0 +1,10 @@
+<resources>
+    <color name="tv_focus_ring">#00716C</color>
+    <color name="tv_nav_ink">#00635E</color>
+    <color name="tv_now_playing_background">#FFFEFB</color>
+    <color name="colorTextPrimary">#213333</color>
+    <color name="colorTextSecondary">#586767</color>
+    <color name="colorTextAccent">#046961</color>
+    <color name="progressBarColor">#128478</color>
+    <color name="progressBarBackground">#DDEBE7</color>
+</resources>

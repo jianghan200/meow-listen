@@ -31,6 +31,7 @@
                 android:text="@string/tv_watch_title" />
 
             <TextView
+                android:id="@+id/tv_watch_subtitle"
                 style="@style/TvSectionSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -54,10 +55,12 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/tv_watch_resume"
         style="@style/TvPrimaryAction"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
+        android:layout_width="match_parent"
+        android:layout_marginEnd="6dp"
+        android:gravity="start|center_vertical"
+        android:layout_height="46dp"
         android:layout_marginStart="6dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:visibility="gone"
@@ -85,8 +88,8 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingTop="4dp"
-            android:paddingBottom="20dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="4dp"
             android:scrollbars="none"
             tools:listitem="@layout/item_video_folder" />
 
@@ -100,14 +103,14 @@
             android:visibility="gone"
             tools:visibility="visible">
 
-            <ImageView
+            <com.android.musicplayer.presentation.tv.TvArtwork
                 android:id="@+id/tv_cinema_scene"
                 android:foreground="@drawable/tv_cinema_shade"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop"
                 android:contentDescription="@null"
-                tools:src="@drawable/meow_story_cinema" />
+                tools:src="@drawable/tv_cinema" />
 
             <LinearLayout
                 android:layout_width="match_parent"

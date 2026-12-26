@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="@dimen/tv_song_card_width"
     android:layout_height="@dimen/tv_song_card_height"
-    android:layout_margin="6dp"
+    android:layout_margin="5dp"
     android:background="@drawable/bg_tv_card"
     android:clickable="true"
     android:clipToOutline="true"
@@ -28,7 +28,7 @@
             android:layout_height="match_parent"
             android:contentDescription="@null"
             android:scaleType="centerCrop"
-            android:src="@drawable/meow_story_cover_dawn" />
+            android:src="@drawable/tv_plane_thumb" />
     </androidx.cardview.widget.CardView>
 
     <LinearLayout
@@ -45,6 +45,7 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="@color/colorTextPrimary"
+            android:includeFontPadding="false"
             android:textSize="16sp"
             android:textStyle="bold"
             tools:text="Good Morning Song" />
@@ -57,13 +58,14 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/colorTextSecondary"
-            android:textSize="12sp"
+            android:textSize="13sp"
             tools:text="Super Simple Songs" />
     </LinearLayout>
 
     <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:id="@+id/tv_song_status"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
         android:layout_marginStart="6dp"
         android:contentDescription="@null"
         android:src="@drawable/ic_play_circle"

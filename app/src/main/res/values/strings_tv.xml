@@ -31,10 +31,13 @@
     <string name="tv_songs_most">常听歌曲</string>
     <string name="tv_songs_recommend">曲库推荐</string>
     <string name="tv_folder_song_count">%1$d 首</string>
+    <string name="tv_tracks_heading">%1$s · %2$d 首</string>
+    <string name="tv_manage_folders">管理文件夹</string>
+    <string name="tv_manage_sources">添加音乐</string>
     <string name="tv_folder_total">共 %1$d 个</string>
 
     <string name="tv_watch_title">看动画学英语</string>
-    <string name="tv_watch_subtitle">选择文件夹，打开想看的那一集</string>
+    <string name="tv_watch_subtitle">选择一部动画，按确定选集</string>
     <string name="tv_watch_add_folder">添加动画文件夹</string>
     <string name="tv_watch_standalone_folder">单个导入的动画</string>
     <string name="tv_watch_empty_title">开启你的动画放映室</string>
@@ -51,7 +54,7 @@
     <string name="tv_growth_level">Lv.%1$d 小小音乐家</string>
     <string name="tv_growth_total">累计熏听 %1$s</string>
     <string name="tv_growth_next">距离下一级还差 %1$s</string>
-    <string name="tv_growth_lessons_label">看动画</string>
+    <string name="tv_growth_lessons_label">已看完的动画</string>
     <string name="tv_growth_lessons_value">%1$d / %2$d 集</string>
     <string name="tv_growth_stars_label">小星星</string>
     <string name="tv_growth_stars_value">%1$d 颗</string>
@@ -71,12 +74,12 @@
     <string name="tv_setting_quiz_title">片中小考</string>
     <string name="tv_setting_quiz_desc_default">约每 3 分钟 1 题</string>
     <string name="tv_setting_quiz_desc_interval">约每 %1$d 分钟 1 题</string>
+    <string name="tv_setting_quiz_desc_seconds">约每 %1$d 秒 1 题</string>
+    <string name="tv_setting_quiz_desc_minute_seconds">约每 %1$d 分 %2$d 秒 1 题</string>
+    <string name="tv_setting_quiz_desc_lines">每 %1$d 句台词 1 题</string>
     <string name="tv_setting_quiz_desc_off">已关闭，只留片尾</string>
     <string name="tv_setting_quiz_dialog_title">片中小考频率</string>
-    <string name="tv_setting_quiz_option_5">少一些 · 约每 5 分钟 1 题</string>
-    <string name="tv_setting_quiz_option_3">适中 · 约每 3 分钟 1 题（推荐）</string>
-    <string name="tv_setting_quiz_option_1">密一些 · 约每 1 分钟 1 题</string>
-    <string name="tv_setting_quiz_option_off">不插入片中小考，只保留片尾回顾</string>
+    <string name="tv_setting_quiz_option_off">关闭片中小考，只保留片尾回顾</string>
     <string name="tv_setting_quiz_dialog_hint">只在句末轻停一下；答对 1 秒后自动继续播放</string>
     <string name="tv_setting_quiz_feedback_toast">片中小考已设为：%1$s</string>
     <string name="tv_setting_music_folder_title">音乐文件夹</string>
@@ -93,6 +96,10 @@
     <string name="tv_setting_app_desc">主题、定时关闭和曲库管理</string>
     <string name="tv_settings_footer">电视端只保留孩子需要的入口，更多设置由家长完成</string>
 
+    <string name="tv_rewind">后退 10 秒</string>
+    <string name="tv_forward">前进 10 秒</string>
+    <string name="tv_transport_hint">菜单键直达播放栏</string>
+    <string name="tv_back_to_content">按上键返回内容</string>
     <string name="tv_now_playing">正在播放</string>
     <string name="tv_now_playing_time">%1$s / %2$s</string>
     <string name="tv_now_playing_pause">暂停熏听</string>
@@ -124,7 +131,7 @@
     <string name="tv_cloud_body_connected">当前账号：%1$s\n授权范围：%2$s</string>
     <string name="tv_cloud_body_disconnected">绑定后可以在电视上直接选择网盘里的动画和字幕，授权在百度官方页面完成。</string>
     <string name="tv_cloud_body_unconfigured">这个版本还没有配置百度网盘服务，暂时无法绑定。</string>
-    <string name="tv_cloud_steps_scan">1. 打开手机相机或微信，扫描左侧二维码\n2. 在百度页面登录，确认要授权给猫听听的文件夹\n3. 授权完成后保持电视打开，几秒内会自动连接</string>
+    <string name="tv_cloud_steps_scan">1. 打开手机相机或微信，扫描左侧二维码\n2. 在百度页面登录，确认要授权给小猫听听的文件夹\n3. 授权完成后保持电视打开，几秒内会自动连接</string>
     <string name="tv_cloud_steps_connected">手机授权完成后无需重复操作。\n如果换了百度账号，可以点「重新绑定」。</string>
     <string name="tv_cloud_steps_disconnected">1. 点「生成二维码」，电视会显示一个绑定二维码\n2. 用手机扫码，在百度官方页面完成授权\n3. 授权结束后回到电视，会自动显示已连接</string>
     <string name="tv_cloud_steps_unconfigured">请确认电视网络已连接，或联系维护人员检查百度网盘服务配置。</string>
@@ -208,6 +215,18 @@
     <string name="tv_growth_max">已经达到最高等级</string>
     <string name="tv_growth_less_minute">距离下一级不到 1 分钟</string>
     <string name="tv_video_summary">%1$d 集  ·  看完 %2$d 集  ·  %3$d 集有字幕</string>
-    <string name="tv_library_small">选择下方任意一首，或按确认键开始</string>
+    <string name="tv_library_small">选一首喜欢的歌，和小猫一起听</string>
     <string name="tv_watch_loading">正在查找动画…</string>
+    <string name="tv_queue_title">播放队列 · %1$d 首</string>
+    <string name="tv_queue_track">%1$02d　%2$s</string>
+    <string name="tv_watch_collection">%1$d 部动画 · 共 %2$d 集</string>
+    <string name="tv_watch_badge">%1$d 集</string>
+    <string name="tv_watch_done">全部看完</string>
+    <string name="tv_watch_progress">看完 %1$d 集</string>
+    <string name="tv_watch_subtitles">全剧有字幕</string>
+    <string name="tv_watch_some_subtitles">%1$d 集有字幕</string>
+    <string name="tv_watch_no_subtitles">暂无字幕</string>
+    <string name="tv_watch_status">%1$s · %2$s</string>
+    <string name="tv_watch_choose">确定播放　长按确定管理</string>
+    <string name="tv_watch_selection">%1$d / %2$d　%3$s</string>
 </resources>

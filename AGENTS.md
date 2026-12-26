@@ -33,3 +33,15 @@
 - 架构与目录职责：docs/ARCHITECTURE.md
 - 维护与故障排查：docs/MAINTENANCE.md
 - 测试策略：docs/TESTING.md
+
+
+电视，手机上部署测试版本
+mac mini的命令
+
+cd /Users/hanx/Hanx/Code/meow-listen && JAVA_HOME=/Users/hanx/Hanx/Code/meow-listen/.gradle/meow/jdk/Contents/Home ./gradlew -Pmeow.baiduApiBaseUrl="https://bazi.vencloud.cn/meow-baidu"
+ -Pmeow.applicationId="com.android.musicplayer.preview" :app:assembleDebug 2>&1 | tail -4
+
+ 用本地debug-keystore 构建并测试，因为在不同电脑上都构建过测试包，所以用以下命令（供参考）统一构建并按照到电视或手机上用来测试
+ cd /Users/hanx/Hanx/Code/meow-listen && JAVA_HOME=/Users/hanx/Hanx/Code/meow-listen/.gradle/meow/jdk/Contents/Home /Users/hanx/Library/Android/sdk/build-tools/36.1.0/apksigner sign --ks
+ debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out /tmp/meow-listen-preview-tv.apk app/build/outputs/apk/debug/app-debug.apk &&
+ /Users/hanx/Library/Android/sdk/platform-tools/adb -s 192.168.1.26:5555 install -r /tmp/meow-listen-preview-tv.apk 2>&1 | tail -10

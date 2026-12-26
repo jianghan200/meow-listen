@@ -1,0 +1,16 @@
+<resources>
+    <color name="tv_focus_ring">#FFE5AE</color>
+    <color name="tv_nav_ink">#90EDDA</color>
+    <color name="tv_now_playing_background">#18313D</color>
+    <color name="colorTextPrimary">#FFFAED</color>
+    <color name="colorTextSecondary">#B9CFD3</color>
+    <color name="colorTextAccent">#FFCF80</color>
+    <color name="progressBarColor">#FFCA75</color>
+    <color name="progressBarBackground">#38525E</color>
+    <color name="surface_card">#19303C</color>
+    <color name="stroke_soft">#2A4652</color>
+    <color name="stroke_default">#365261</color>
+    <color name="surface_tint_cream">#264452</color>
+    <color name="backgroundColor">#0D202C</color>
+    <color name="iconColor">#F6F5E6</color>
+</resources>

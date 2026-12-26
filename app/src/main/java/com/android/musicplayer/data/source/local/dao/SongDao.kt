@@ -42,10 +42,11 @@ interface SongDao {
     @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC")
     suspend fun loadAllOrderedByPinned(): List<Song>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM Song)")
+    // TV may encounter AppleDouble metadata alongside USB audio. Exclude it before LIMIT.
+    @Query("SELECT EXISTS(SELECT 1 FROM Song WHERE path NOT GLOB '*/._*')")
     suspend fun hasSongs(): Boolean
 
-    @Query("SELECT * FROM Song ORDER BY isPinned DESC, title ASC, id ASC LIMIT :limit")
+    @Query("SELECT * FROM Song WHERE path NOT GLOB '*/._*' ORDER BY isPinned DESC, title ASC, id ASC LIMIT :limit")
     suspend fun preview(limit: Int): List<Song>
 
     // Literal prefix, including the trailing slash. Names containing % and _ are common.

@@ -66,6 +66,7 @@ import com.android.musicplayer.learning.domain.LessonRepository
 import com.android.musicplayer.learning.domain.SubtitleFileReader
 import com.android.musicplayer.learning.domain.SubtitleTooLargeException
 import com.android.musicplayer.learning.domain.VideoFolderScanner
+import com.android.musicplayer.learning.domain.VideoQuizFrequency
 import com.android.musicplayer.learning.domain.WordTokenizer
 import com.android.musicplayer.learning.domain.WordbookRepository
 import com.android.musicplayer.learning.media.CloudVideoStreamResolver
@@ -238,6 +239,9 @@ class VideoLessonActivity : AppCompatActivity() {
     /** 片中小考的时间锚点：上一次小考（或开始/续播）的位置，用来控制出题频率。 */
     private var midQuizAnchorMs = 0L
     private var midQuizAnchorRestored = false
+    /** 按台词句数出题时，上一次出题所在的字幕句序号；下一题在第 +N 句的句末触发。 */
+    private var midQuizLineAnchorIndex = -1
+    private var midQuizLineAnchorRestored = false
     private val midQuizPromptedSegments = HashSet<String>()
     private val midQuizOptionButtons = mutableListOf<MaterialButton>()
     private val midQuizAutoContinueRunnable = Runnable {
@@ -580,6 +584,10 @@ class VideoLessonActivity : AppCompatActivity() {
             if (savedInstanceState.containsKey(STATE_MID_QUIZ_ANCHOR_MS)) {
                 midQuizAnchorMs = savedInstanceState.getLong(STATE_MID_QUIZ_ANCHOR_MS, 0L)
                 midQuizAnchorRestored = true
+            }
+            if (savedInstanceState.containsKey(STATE_MID_QUIZ_LINE_ANCHOR)) {
+                midQuizLineAnchorIndex = savedInstanceState.getInt(STATE_MID_QUIZ_LINE_ANCHOR, -1)
+                midQuizLineAnchorRestored = true
             }
             val savedRecordings = savedInstanceState.getBundle(STATE_CUE_RECORDINGS)
             if (savedRecordings != null) {
@@ -963,6 +971,7 @@ class VideoLessonActivity : AppCompatActivity() {
         outState.putInt(STATE_MID_QUIZ_WRONG, midQuizWrongAttempts)
         outState.putLong(STATE_PRE_STUDY_REMAINING_MS, preStudyRemainingMs)
         outState.putLong(STATE_MID_QUIZ_ANCHOR_MS, midQuizAnchorMs)
+        outState.putInt(STATE_MID_QUIZ_LINE_ANCHOR, midQuizLineAnchorIndex)
         val recordings = Bundle()
         cueRecordings.forEach { (key, value) -> recordings.putString(key, value) }
         outState.putBundle(STATE_CUE_RECORDINGS, recordings)
@@ -1160,6 +1169,10 @@ class VideoLessonActivity : AppCompatActivity() {
             startPositionMs > 0L -> timeline.indexAt(startPositionMs)
             else -> (pendingRestoreCueIndex ?: 0).coerceIn(0, timeline.size - 1)
         }
+        if (!hadPreparedBefore && !midQuizLineAnchorRestored) {
+            midQuizLineAnchorIndex = startIndex - 1
+        }
+        midQuizLineAnchorRestored = false
         currentCueIndex = startIndex
         currentCue = timeline.get(startIndex)
         currentSegment = currentCue?.let { detail.segments.getOrNull(it.segmentIndex) }
@@ -2788,6 +2801,7 @@ class VideoLessonActivity : AppCompatActivity() {
         resumeHintPending = false
         lastObservedPositionMs = 0L
         midQuizAnchorMs = 0L
+        midQuizLineAnchorIndex = -1
         midQuizPromptedSegments.clear()
         val detail = viewModel.state.value.detail
         player?.seekTo(0L)
@@ -3238,9 +3252,30 @@ class VideoLessonActivity : AppCompatActivity() {
         val previous = lastObservedPositionMs
         lastObservedPositionMs = positionMs
         if (previous < 0L || positionMs <= previous) return
-        // Ignore jumps caused by seeking; only prompt when the playhead crosses a segment end.
-        if (positionMs - previous > 2500L) return
-        val intervalMs = AppPreferences.getVideoQuizIntervalSeconds(this) * 1000L
+        val frequency = AppPreferences.getVideoQuizFrequency(this)
+        // Ignore jumps caused by seeking; only prompt when the playhead crosses a boundary.
+        if (positionMs - previous > 2500L) {
+            if (frequency is VideoQuizFrequency.Lines) {
+                // 拖动进度后从当前句重新开始数，避免一拖动就补出前面的题。
+                midQuizLineAnchorIndex = timeline.indexAt(positionMs) - 1
+            }
+            return
+        }
+        when (frequency) {
+            is VideoQuizFrequency.Time ->
+                maybePromptTimeQuiz(detail, positionMs, previous, frequency.seconds * 1000L)
+            is VideoQuizFrequency.Lines ->
+                maybePromptLineQuiz(detail, positionMs, previous, frequency.count)
+            VideoQuizFrequency.Off -> Unit
+        }
+    }
+
+    private fun maybePromptTimeQuiz(
+        detail: LessonDetail,
+        positionMs: Long,
+        previous: Long,
+        intervalMs: Long
+    ) {
         if (intervalMs <= 0L) return
         val crossed = detail.segments.firstOrNull { segment ->
             if (segment.completed || segment.id in midQuizPromptedSegments) return@firstOrNull false
@@ -3259,6 +3294,43 @@ class VideoLessonActivity : AppCompatActivity() {
             return
         }
         midQuizAnchorMs = crossed.endMs
+        val savedPosition = maxOf(positionMs, player?.currentPositionMs ?: positionMs)
+        enterTvMidQuiz(crossed, savedPosition)
+    }
+
+    private fun maybePromptLineQuiz(
+        detail: LessonDetail,
+        positionMs: Long,
+        previous: Long,
+        lineCount: Int
+    ) {
+        if (lineCount <= 0 || timeline.size == 0) return
+        val currentCueIndex = timeline.indexAt(positionMs)
+        val targetIndex = midQuizLineAnchorIndex + lineCount
+        if (targetIndex < currentCueIndex) {
+            // 改过频率或中途续播导致目标句已经过去：从当前句重新起算。
+            midQuizLineAnchorIndex = currentCueIndex - 1
+            return
+        }
+        if (targetIndex < 0 || targetIndex >= timeline.size) return
+        val cue = timeline.get(targetIndex) ?: return
+        if (cue.endMs <= cue.startMs) {
+            midQuizLineAnchorIndex = targetIndex
+            return
+        }
+        val trigger = (cue.endMs - MID_QUIZ_TRIGGER_LEAD_MS).coerceAtLeast(cue.startMs)
+        if (!(previous < trigger && positionMs >= trigger)) return
+        // 到了第 N 句的句末：无论是否成功出题，都从这一句重新数下一轮。
+        midQuizLineAnchorIndex = targetIndex
+        val crossed = detail.segments.getOrNull(cue.segmentIndex) ?: return
+        if (crossed.completed || crossed.id in midQuizPromptedSegments) return
+        if (timelineDurationMs(detail) - cue.endMs < MID_QUIZ_END_GUARD_MS) return
+        midQuizPromptedSegments.add(crossed.id)
+        if (crossed.quiz.isEmpty()) {
+            viewModel.completeSegmentWithoutQuiz(crossed.id)
+            return
+        }
+        midQuizAnchorMs = cue.endMs
         val savedPosition = maxOf(positionMs, player?.currentPositionMs ?: positionMs)
         enterTvMidQuiz(crossed, savedPosition)
     }
@@ -4103,5 +4175,6 @@ class VideoLessonActivity : AppCompatActivity() {
         private const val STATE_MID_QUIZ_WRONG = "video_lesson_mid_quiz_wrong"
         private const val STATE_PRE_STUDY_REMAINING_MS = "video_lesson_pre_study_remaining_ms"
         private const val STATE_MID_QUIZ_ANCHOR_MS = "video_lesson_mid_quiz_anchor_ms"
+        private const val STATE_MID_QUIZ_LINE_ANCHOR = "video_lesson_mid_quiz_line_anchor"
     }
 }

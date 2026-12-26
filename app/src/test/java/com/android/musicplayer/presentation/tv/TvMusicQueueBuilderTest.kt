@@ -17,6 +17,7 @@ class TvMusicQueueBuilderTest {
         val root = tempFolder.newFolder("English Songs")
         val outside = tempFolder.newFolder("Other")
         val library = listOf(
+            Song("metadata", "._10 Goodbye", null, "$root/._10.mp3", null),
             Song("2", "10 Goodbye", "Artist", "$root/10.mp3", null, null, null),
             Song("1", "02 Hello", "Artist", "$root/2.mp3", null, null, null),
             Song("3", "Outside", "Artist", "$outside/1.mp3", null, null, null)

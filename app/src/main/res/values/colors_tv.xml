@@ -1,19 +1,21 @@
 <resources>
-    <color name="tv_launch">#191A36</color>
-    <color name="tv_canvas">#FFF6E8</color>
-    <color name="tv_sky">#FFE895</color>
-    <color name="tv_sky_clear">#00FFE895</color>
+    <color name="tv_canvas_top">#FFF0D7</color>
+    <color name="tv_canvas_end">#ECF7F2</color>
+    <color name="tv_launch">#00292D</color>
+    <color name="tv_canvas">#FFF9F0</color>
+    <color name="tv_sky">#FFEBB5</color>
+    <color name="tv_sky_clear">#00FFEBB5</color>
     <color name="tv_hero_ink">#663B1C</color>
-    <color name="tv_nav_active">#FFF0C8</color>
+    <color name="tv_nav_active">#D5F0E6</color>
     <color name="tv_tint">#FCE9CD</color>
-    <color name="tv_keyboard">#392A32</color>
+    <color name="tv_keyboard">#075555</color>
     <color name="tv_keyboard_ink">#FFFAED</color>
-    <color name="tv_mint">#E0F5ED</color>
+    <color name="tv_mint">#D4F2D9</color>
     <color name="tv_lilac">#F1ECFF</color>
-    <color name="tv_mint_clear">#00E0F5ED</color>
-    <color name="tv_cinema_ink">@color/on_honey</color>
-    <color name="tv_cinema_near">#24FFF0C8</color>
-    <color name="tv_cinema_far">#00FFF0C8</color>
+    <color name="tv_mint_clear">#00D4F2D9</color>
+    <color name="tv_cinema_ink">#FFF8EB</color>
+    <color name="tv_cinema_near">#A5002127</color>
+    <color name="tv_cinema_far">#00002127</color>
     <color name="video_dock_button_bg">#33FFFFFF</color>
     <color name="video_dock_button_stroke">#66FFFFFF</color>
     <!-- 画面内轻量学习层：始终使用影院深色玻璃，避免白底卡片打断看动画 -->
@@ -29,4 +31,5 @@
     <color name="tv_flow_wrong">#33FF8F80</color>
     <color name="tv_flow_wrong_stroke">#CCFF8F80</color>
     <color name="tv_flow_wrong_text">#FFC1B5</color>
+    <color name="tv_nav_ink">@color/colorTextAccent</color>
 </resources>

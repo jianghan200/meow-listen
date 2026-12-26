@@ -5,10 +5,10 @@
     android:id="@+id/tv_home_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/tv_canvas"
+    android:background="@drawable/tv_canvas_wash"
     android:orientation="vertical"
     android:paddingStart="28dp"
-    android:paddingTop="22dp"
+    android:paddingTop="18dp"
     android:paddingEnd="28dp"
     android:paddingBottom="18dp"
     tools:context=".presentation.tv.TvHomeActivity">
@@ -34,13 +34,14 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
+                <com.android.musicplayer.presentation.tv.TvArtwork
+                    android:id="@+id/tv_brand"
                     android:layout_width="44dp"
                     android:layout_height="44dp"
                     android:background="@drawable/bg_avatar_round"
                     android:contentDescription="@null"
-                    android:padding="2dp"
-                    android:src="@drawable/ic_meow_cat" />
+                    android:src="@drawable/tv_mascot"
+                    android:clipToOutline="true" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -59,7 +60,7 @@
                 android:layout_marginBottom="18dp"
                 android:text="@string/tv_tagline"
                 android:textColor="@color/colorTextSecondary"
-                android:textSize="12sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tv_nav_listen"
@@ -70,19 +71,19 @@
             <TextView
                 android:id="@+id/tv_nav_watch"
                 style="@style/TvNavItem"
-                android:drawableStart="@drawable/ic_play_circle"
+                android:drawableStart="@drawable/ic_tv_cinema"
                 android:text="@string/tv_nav_watch" />
 
             <TextView
                 android:id="@+id/tv_nav_growth"
                 style="@style/TvNavItem"
-                android:drawableStart="@drawable/ic_growth_24"
+                android:drawableStart="@drawable/ic_tv_grow"
                 android:text="@string/tv_nav_growth" />
 
             <TextView
                 android:id="@+id/tv_nav_settings"
                 style="@style/TvNavItem"
-                android:drawableStart="@drawable/ic_settings_24"
+                android:drawableStart="@drawable/ic_tv_family"
                 android:text="@string/tv_nav_settings" />
 
             <Space
@@ -112,16 +113,17 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:id="@+id/tv_navigation_tip"
                 android:text="@string/tv_nav_hint"
                 android:textColor="@color/colorTextSecondary"
-                android:textSize="12sp" />
+                android:textSize="13sp" />
         </LinearLayout>
 
         <FrameLayout
             android:id="@+id/tv_content"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="22dp"
+            android:layout_marginStart="16dp"
             android:layout_weight="1"
             android:clipChildren="false">
 
@@ -169,15 +171,15 @@
         android:visibility="gone"
         tools:visibility="visible">
 
-        <ImageView
+        <com.android.musicplayer.presentation.tv.TvArtwork
             android:id="@+id/tv_now_playing_art"
-            android:layout_width="58dp"
-            android:layout_height="58dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
             android:background="@drawable/bg_avatar_round"
             android:clipToOutline="true"
             android:contentDescription="@null"
             android:scaleType="centerCrop"
-            android:src="@drawable/ic_meow_cat" />
+            android:src="@drawable/tv_mascot" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -196,9 +198,10 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/tv_now_playing"
+                    android:id="@+id/tv_now_playing_state"
+                    android:text="@string/tv_listen_hero_chip_continue"
                     android:textColor="@color/colorTextAccent"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -208,8 +211,20 @@
                     android:layout_marginStart="10dp"
                     android:fontFeatureSettings="tnum"
                     android:textColor="@color/colorTextSecondary"
-                    android:textSize="12sp"
+                    android:textSize="13sp"
                     tools:text="0:35 / 3:20" />
+
+                <TextView
+                    android:id="@+id/tv_now_playing_artist"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="13sp"
+                    tools:text="Super Simple Songs" />
             </LinearLayout>
 
             <TextView
@@ -223,27 +238,35 @@
                 android:textStyle="bold"
                 tools:text="Good Morning Song" />
 
-            <TextView
-                android:id="@+id/tv_now_playing_artist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/colorTextSecondary"
-                android:textSize="13sp"
-                tools:text="Super Simple Songs" />
-
             <ProgressBar
                 android:id="@+id/tv_now_playing_progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="2dp"
-                android:max="100"
+                android:layout_height="5dp"
+                android:layout_marginTop="4dp"
+                android:max="1000"
                 android:progress="0"
                 android:progressBackgroundTint="@color/progressBarBackground"
                 android:progressTint="@color/progressBarColor" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_queue"
+            android:layout_width="wrap_content"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_tv_goal"
+            android:drawableStart="@drawable/ic_tv_queue"
+            android:drawablePadding="8dp"
+            android:drawableTint="@color/colorTextPrimary"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/song_player_queue_title"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/tv_now_playing_previous"
@@ -261,11 +284,26 @@
             app:tint="@color/iconColor" />
 
         <ImageButton
+            android:id="@+id/tv_rewind"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_icon"
+            android:contentDescription="@string/tv_rewind"
+            android:focusable="true"
+            android:foreground="@drawable/tv_focus_foreground_circle"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_tv_rewind"
+            android:visibility="gone"
+            app:tint="@color/iconColor" />
+
+        <ImageButton
             android:id="@+id/tv_now_playing_play_pause"
             android:layout_marginStart="8dp"
             android:layout_width="50dp"
             android:layout_height="50dp"
-            android:background="@drawable/bg_circle_icon"
+            android:background="@drawable/tv_transport_play"
             android:contentDescription="@string/tv_now_playing_play"
             android:focusable="true"
             android:focusableInTouchMode="false"
@@ -273,6 +311,21 @@
             android:padding="11dp"
             android:scaleType="centerInside"
             android:src="@drawable/baseline_play_arrow_24"
+            app:tint="@color/on_honey" />
+
+        <ImageButton
+            android:id="@+id/tv_forward"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_circle_icon"
+            android:contentDescription="@string/tv_forward"
+            android:focusable="true"
+            android:foreground="@drawable/tv_focus_foreground_circle"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_tv_forward"
+            android:visibility="gone"
             app:tint="@color/iconColor" />
 
         <ImageButton

@@ -12,6 +12,7 @@ import com.android.musicplayer.databinding.ItemVideoFolderBinding
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.tvScene
 import com.android.musicplayer.utils.TvMode
 import com.android.musicplayer.utils.NaturalNameComparator
 
@@ -66,22 +67,31 @@ class VideoFolderAdapter(
             videoFolderTitle.text = folder.name
             val progress = videoFolderProgress
             val completed = folder.completedCount
-            videoFolderSubtitle.text = root.context.getString(
+            val context = root.context
+            val subtitled = folder.subtitledCount
+            val summary = context.getString(
                 if (progress != null) R.string.tv_video_summary else R.string.video_library_folder_summary,
-                folder.videoCount,
-                completed,
-                folder.subtitledCount
+                folder.videoCount, completed, subtitled
             )
+            videoFolderSubtitle.text = summary
             if (progress != null) {
+                tvEpisodeCount?.text = context.getString(R.string.tv_watch_badge, folder.videoCount)
+                val subtitles = when (subtitled) {
+                    0 -> context.getString(R.string.tv_watch_no_subtitles)
+                    folder.videoCount -> context.getString(R.string.tv_watch_subtitles)
+                    else -> context.getString(R.string.tv_watch_some_subtitles, subtitled)
+                }
+                val watched = when (completed) {
+                    0 -> null
+                    folder.videoCount -> context.getString(R.string.tv_watch_done)
+                    else -> context.getString(R.string.tv_watch_progress, completed)
+                }
+                videoFolderSubtitle.text = if (watched == null) subtitles
+                    else context.getString(R.string.tv_watch_status, watched, subtitles)
                 progress.max = folder.videoCount.coerceAtLeast(1)
                 progress.progress = completed
                 val path = folder.lessons.firstNotNullOfOrNull { it.thumbnailPath?.takeIf(String::isNotBlank) }
-                val cover = when ((folder.key.hashCode() and Int.MAX_VALUE) % 4) {
-                    0 -> R.drawable.meow_story_folder_ocean
-                    1 -> R.drawable.meow_story_folder_dawn
-                    2 -> R.drawable.meow_story_folder_forest
-                    else -> R.drawable.meow_story_folder_night
-                }
+                val cover = tvScene(folder.name)
                 if (path == null) {
                     videoFolderIcon.load(cover) { placeholder(R.drawable.bg_tv_goal) }
                 } else {
@@ -91,7 +101,7 @@ class VideoFolderAdapter(
                     }
                 }
             }
-            root.contentDescription = "${folder.name}，${videoFolderSubtitle.text}"
+            root.contentDescription = "${folder.name}，$summary"
             root.setOnClickListener { onClick(folder) }
         }
     }

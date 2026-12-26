@@ -446,7 +446,7 @@
                 android:gravity="center"
                 android:textColor="@color/colorTextHint"
                 android:textSize="@dimen/text_caption"
-                tools:text="猫听听 v1.1" />
+                tools:text="小猫听听 v1.1" />
             </LinearLayout>
         </com.android.musicplayer.widget.MaxWidthFrameLayout>
     </androidx.core.widget.NestedScrollView>

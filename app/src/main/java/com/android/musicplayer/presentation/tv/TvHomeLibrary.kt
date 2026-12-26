@@ -33,7 +33,9 @@ internal fun tvFolders(local: List<MusicFolder>, profiles: List<FolderProfile>):
 
 internal class TvHomeLibrary(private val db: AppDatabase) {
     suspend fun read(): TvShelf {
-        val recent = db.listeningStatDao.loadRecentlyPlayed(10).map { it.toPlayableSong() }
+        val recent = db.listeningStatDao.loadRecentlyPlayed(10)
+            .filterNot { it.path.substringAfterLast('/').startsWith("._") }
+            .map { it.toPlayableSong() }
         val preview = if (recent.isEmpty()) db.songDao.preview(10) else emptyList()
         return TvShelf(
             folders = tvFolders(db.musicFolderDao.loadAll(), db.folderProfileDao.loadAll()),
@@ -51,5 +53,7 @@ internal class TvHomeLibrary(private val db: AppDatabase) {
         }
     }
 
-    suspend fun shuffle(): List<Song> = db.songDao.loadAll().shuffled()
+    suspend fun shuffle(): List<Song> = db.songDao.loadAll()
+        .filterNot { it.path.substringAfterLast('/').startsWith("._") }
+        .shuffled()
 }

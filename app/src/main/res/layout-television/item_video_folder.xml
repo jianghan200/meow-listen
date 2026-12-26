@@ -1,11 +1,12 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="7dp"
+    android:layout_margin="5dp"
+    android:clipToOutline="true"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="@drawable/tv_focus_foreground"
     app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="@dimen/radius_card"
     app:cardElevation="0dp"
@@ -17,12 +18,33 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/video_folder_icon"
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="106dp"
-            android:scaleType="centerCrop"
-            android:contentDescription="@null" />
+            android:layout_height="@dimen/tv_poster_height">
+
+            <com.android.musicplayer.presentation.tv.TvArtwork
+                android:id="@+id/video_folder_icon"
+                tools:viewBindingType="android.widget.ImageView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/tv_episode_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_video_pill_dark"
+                android:paddingStart="9dp"
+                android:paddingEnd="9dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_on_media" />
+        </FrameLayout>
 
         <ProgressBar
             android:id="@+id/video_folder_progress"
@@ -37,9 +59,10 @@
             style="@style/TvCardTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginTop="9dp"
+            android:layout_marginStart="13dp"
+            android:layout_marginEnd="13dp"
+            android:layout_marginTop="6dp"
+            android:includeFontPadding="false"
             android:ellipsize="end"
             android:maxLines="1" />
 
@@ -48,10 +71,11 @@
             style="@style/TvCardMeta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
+            android:layout_marginStart="13dp"
+            android:layout_marginEnd="13dp"
             android:layout_marginTop="3dp"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="9dp"
+            android:includeFontPadding="false"
             android:ellipsize="end"
             android:maxLines="1" />
     </LinearLayout>

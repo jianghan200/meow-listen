@@ -162,7 +162,8 @@ class VideoLibraryActivity : AppCompatActivity() {
             }
 
             override fun onLessonMore(lesson: LessonSummary, anchor: android.view.View) {
-                showLessonMenu(lesson, anchor)
+                if (isTv) ParentGate.require(this@VideoLibraryActivity) { showLessonMenu(lesson, anchor) }
+                else showLessonMenu(lesson, anchor)
             }
         }, browseMode)
         binding.videoLibraryList.adapter = adapter
@@ -285,6 +286,16 @@ class VideoLibraryActivity : AppCompatActivity() {
             grid.isVisible = false
             root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             boundedGrid = true
+            findViewById<View>(R.id.tv_episode_hint).isVisible = true
+            grid.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+                if (focused?.parent !== grid) return@addOnGlobalFocusChangeListener
+                val position = grid.getChildAdapterPosition(focused)
+                val item = adapter.currentList.getOrNull(position) ?: return@addOnGlobalFocusChangeListener
+                pendingFocusId = item.id
+                binding.videoLibraryToolbar.subtitle = getString(
+                    R.string.tv_watch_selection, position + 1, adapter.itemCount, item.title
+                )
+            }
             grid.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
                 override fun onChildViewAttachedToWindow(view: View) {
                     val item = adapter.currentList.getOrNull(grid.getChildAdapterPosition(view)) ?: return
@@ -343,6 +354,10 @@ class VideoLibraryActivity : AppCompatActivity() {
         }
         AppPreferences.setVideoLibraryViewMode(this, browseMode.name)
         applyBrowseLayoutManager()
+        if (boundedGrid && adapter.itemCount > 0) {
+            val position = adapter.currentList.indexOfFirst { it.id == pendingFocusId }
+            focusPosition(binding.videoLibraryList, position.coerceAtLeast(0))
+        }
     }
 
     private fun updateBrowseToggleUi() {
@@ -391,6 +406,8 @@ class VideoLibraryActivity : AppCompatActivity() {
         }
         if (boundedGrid) {
             binding.videoLibraryScroll.isVisible = empty
+            findViewById<View>(R.id.tv_episode_hint).isVisible = !empty
+            if (empty) binding.videoLibraryToolbar.subtitle = null
         } else {
             viewModel.ensureMissingThumbnails(visibleLessons)
         }
@@ -448,12 +465,16 @@ class VideoLibraryActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (boundedGrid && event.action == KeyEvent.ACTION_DOWN) {
+            val grid = binding.videoLibraryList
+            if (event.keyCode == KeyEvent.KEYCODE_MENU && grid.hasFocus()) {
+                if (event.repeatCount == 0) grid.focusedChild?.performLongClick()
+                return true
+            }
             val direction = when (event.keyCode) {
                 KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> 1
                 KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_CHANNEL_UP -> -1
                 else -> 0
             }
-            val grid = binding.videoLibraryList
             if (direction != 0 && grid.hasFocus() && adapter.itemCount > 0) {
                 val current = grid.focusedChild?.let(grid::getChildAdapterPosition)
                     ?.takeIf { it != RecyclerView.NO_POSITION } ?: return super.dispatchKeyEvent(event)

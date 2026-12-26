@@ -11,7 +11,6 @@
     android:clickable="true"
     android:focusable="true"
     android:focusableInTouchMode="false"
-    android:foreground="@drawable/tv_focus_foreground"
     app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="10dp"
     app:cardElevation="0dp"
@@ -20,15 +19,15 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="42dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
-        android:paddingEnd="4dp">
+        android:paddingEnd="14dp">
 
         <FrameLayout
-            android:layout_width="52dp"
-            android:layout_height="29dp"
+            android:layout_width="60dp"
+            android:layout_height="34dp"
             android:background="@drawable/bg_video_thumb"
             android:clipToOutline="true">
 
@@ -82,7 +81,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/colorTextSecondary"
-            android:textSize="12sp"
+            android:textSize="13sp"
             tools:text="3/12 句 · 已看" />
 
         <ImageButton
@@ -91,7 +90,8 @@
             android:layout_height="34dp"
             android:background="@drawable/bg_circle_icon"
             android:contentDescription="@string/video_more"
-            android:focusable="true"
+            android:focusable="false"
+            android:visibility="gone"
             android:focusableInTouchMode="false"
             android:padding="8dp"
             android:src="@drawable/ic_more_vert"

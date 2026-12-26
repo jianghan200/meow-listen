@@ -14,6 +14,7 @@ import com.android.musicplayer.MainApplication
 import com.android.musicplayer.R
 import com.android.musicplayer.learning.domain.LessonImportInput
 import com.android.musicplayer.learning.domain.LessonRepository
+import com.android.musicplayer.learning.domain.VideoQuizFrequency
 import com.android.musicplayer.learning.domain.WordbookRepository
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.SubtitleCue
@@ -520,6 +521,67 @@ class TvVideoLessonSmokeTest {
                 Thread.sleep(10)
             }
             assertTrue("mid-quiz completion should be persisted", completed)
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_lineFrequencyPromptsAtFifthCueEnd() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        AppPreferences.setVideoQuizFrequency(context, VideoQuizFrequency.Lines(5))
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = runBlocking {
+            repository.importLesson(
+                LessonImportInput(
+                    title = "TV Line Paced Lesson",
+                    videoUri = "content://test/tv-line-pacing.mp4",
+                    videoDisplayName = "tv-line-pacing.mp4",
+                    videoMimeType = "video/mp4",
+                    videoDurationMs = 20_000,
+                    thumbnailPath = null,
+                    subtitleSource = SubtitleSource.SRT,
+                    cues = listOf(
+                        SubtitleCue(0, 800, "The cat is happy.", "猫很开心。"),
+                        SubtitleCue(900, 1_700, "The dog can run.", "狗会跑。"),
+                        SubtitleCue(1_800, 2_600, "The apple is big.", "苹果很大。"),
+                        SubtitleCue(2_700, 3_500, "The cat can run.", "猫会跑。"),
+                        SubtitleCue(3_600, 4_400, "The dog is happy.", "狗很开心。")
+                    )
+                )
+            )
+        }
+        val detail = runBlocking { repository.getLessonDetail(lessonId)!! }
+        val lastCueEnd = detail.segments.flatMap { it.cues }.maxOf { it.endMs }
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val handlePosition = VideoLessonActivity::class.java
+                .getDeclaredMethod("handlePositionChanged", Long::class.javaPrimitiveType)
+            handlePosition.isAccessible = true
+            // 分几次推进，避免被当成拖动跳转；在第 5 句结尾前 400ms 触发。
+            listOf(1_000L, 2_000L, 3_200L, 3_800L, lastCueEnd - 400L).forEach { position ->
+                handlePosition.invoke(activity, position)
+            }
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                "Every 5 cues should prompt at the end of the fifth cue",
+                View.VISIBLE,
+                activity.findViewById<View>(R.id.tv_flow_overlay).visibility
+            )
+            assertEquals(
+                "小考点",
+                activity.findViewById<TextView>(R.id.tv_flow_tag).text.toString()
+            )
         } finally {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()

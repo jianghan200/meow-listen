@@ -40,4 +40,21 @@ class NaturalNameComparatorTest {
 
         assertEquals(listOf("9 Folder", "100000000000000000000 Folder"), sorted)
     }
+
+    @Test
+    fun sortsNumeralsInsideChineseAndSeasonTitles() {
+        val episodes = listOf("第 10 集", "第 2 集", "第 1 集", "第 11 集")
+        assertEquals(listOf("第 1 集", "第 2 集", "第 10 集", "第 11 集"),
+            episodes.sortedWith(NaturalNameComparator.comparator))
+        val seasons = listOf("S10E1", "S02E11", "S2E2", "S2E01")
+        assertEquals(listOf("S2E01", "S2E2", "S02E11", "S10E1"),
+            seasons.sortedWith(NaturalNameComparator.comparator))
+    }
+
+    @Test
+    fun ignoresPaddingUntilAfterTitleAndComparesEveryDigit() {
+        val titles = listOf("0123456789-z", "123456789-b", "1234567811-a", "123456789-a")
+        assertEquals(listOf("123456789-a", "123456789-b", "0123456789-z", "1234567811-a"),
+            titles.sortedWith(NaturalNameComparator.comparator))
+    }
 }

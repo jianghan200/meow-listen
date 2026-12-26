@@ -111,3 +111,7 @@ Temporary Items
 # Release signing material (never commit)
 /keystore/
 /dist/
+
+# Local illustration sources. The app packages optimized WebP assets.
+/generated_images/exec-*.png
+debug.keystore

@@ -5,7 +5,12 @@ import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.view.KeyEvent
+import android.widget.TextView
+import com.android.musicplayer.data.model.Song.Companion.createMediaItem
+import com.android.musicplayer.presentation.parent.ParentGate
+import com.android.musicplayer.presentation.songplayer.PlaybackQueueStore
 import com.android.musicplayer.data.model.Song
+import com.android.musicplayer.data.model.MusicFolder
 import com.android.musicplayer.data.source.local.AppDatabase
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
@@ -81,6 +86,120 @@ class TvHomeActivitySmokeTest {
     }
 
     @Test
+    fun singleFolder_hasReachableManageActionAndIgnoresAppleDoubleFiles() {
+        val db = GlobalContext.get().get<AppDatabase>()
+        val music = Song("1", "Story", null, "/usb/Story.mp3", null)
+        val metadata = Song("2", "._Story", null, "/usb/._Story.mp3", null)
+        val folderId = runBlocking {
+            db.songDao.insert(metadata)
+            db.songDao.insert(music)
+            db.musicFolderDao.insert(MusicFolder(path = "/usb", name = "Stories"))
+        }
+        val controller = Robolectric.buildActivity(TvHomeActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val folders = activity.findViewById<RecyclerView>(R.id.tv_folder_list)
+            awaitVisible(folders)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+            assertEquals(2, folders.adapter!!.itemCount)
+            assertEquals(listOf(music), runBlocking { db.songDao.preview(1) })
+            assertEquals(listOf(music), runBlocking { TvHomeLibrary(db).shuffle() })
+            assertTrue(folders.getChildAt(0).requestFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+            assertTrue(folders.getChildAt(1).hasFocus())
+            folders.getChildAt(1).performClick()
+            assertEquals(
+                com.android.musicplayer.presentation.settings.FolderManageActivity::class.java.name,
+                shadowOf(activity).nextStartedActivity.component?.className
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            runBlocking {
+                db.songDao.delete(metadata)
+                db.songDao.delete(music)
+                db.musicFolderDao.deleteById(folderId)
+            }
+        }
+    }
+
+    @Test
+    fun dpadLeft_movesWithinShelfBeforeReturningToTheRail() {
+        val db = GlobalContext.get().get<AppDatabase>()
+        val songs = (1..4).map { Song("$it", "Track $it", null, "/music/$it.mp3", null) }
+        runBlocking { songs.forEach { db.songDao.insert(it) } }
+        val controller = Robolectric.buildActivity(TvHomeActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            val row = activity.findViewById<RecyclerView>(R.id.tv_recent_list)
+            awaitVisible(row)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+            assertTrue(row.getChildAt(1).requestFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+            assertTrue(row.getChildAt(0).hasFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+            assertTrue(activity.findViewById<View>(R.id.tv_nav_listen).hasFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
+            awaitVisible(activity.findViewById(R.id.tv_watch_empty))
+            assertTrue(activity.findViewById<View>(R.id.tv_nav_watch).hasFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(activity.findViewById<View>(R.id.tv_watch_empty_action).hasFocus())
+        } finally {
+            controller.pause().stop().destroy()
+            runBlocking { songs.forEach { db.songDao.delete(it) } }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-night")
+    fun queueShowsCurrentItemAndPauseStateWithoutChangingPlaybackOnDismiss() {
+        val songs = (1..5).map { Song("$it", "Track_$it", "Unknown Artist", "/music/$it.mp3", null) }
+        val controller = Robolectric.buildActivity(TvHomeActivity::class.java).setup()
+        val activity = controller.get()
+        val player = activity.songPlayerViewModel
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            PlaybackQueueStore.set(songs, "folder", "Stories")
+            player.updateMediaItem(songs[2].createMediaItem())
+            player.setPlayingStatus(true)
+            val label = activity.findViewById<TextView>(R.id.tv_now_playing_state)
+            assertEquals(activity.getString(R.string.tv_listen_hero_chip_playing), label.text)
+            player.setPlayingStatus(false)
+            assertEquals(activity.getString(R.string.tv_listen_hero_chip_continue), label.text)
+            assertEquals("Track 3", activity.findViewById<TextView>(R.id.tv_now_playing_title).text)
+            assertEquals("Stories", activity.findViewById<TextView>(R.id.tv_now_playing_artist).text)
+            val queue = activity.findViewById<View>(R.id.tv_queue)
+            assertTrue(queue.isShown)
+            player.setChangePosition(12_000L, 90_000L)
+            assertTrue(activity.findViewById<View>(R.id.tv_rewind).isShown)
+            assertTrue(activity.findViewById<View>(R.id.tv_forward).isShown)
+            val hero = activity.findViewById<View>(R.id.tv_hero_play)
+            assertTrue(hero.requestFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU))
+            assertTrue(activity.findViewById<View>(R.id.tv_now_playing_play_pause).hasFocus())
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+            assertTrue(hero.hasFocus())
+            queue.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+            assertEquals(5, dialog.listView.count)
+            assertEquals(2, dialog.listView.selectedItemPosition)
+            assertTrue(dialog.listView.selectedView.isActivated)
+            dialog.listView.setSelection(1)
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+            assertTrue(dialog.listView.selectedView.isActivated)
+            dialog.dismiss()
+            assertEquals("3", player.mediaItemData.value?.mediaId)
+            assertEquals(false, player.isPlayingData.value)
+        } finally {
+            PlaybackQueueStore.clear()
+            player.updateMediaItem(null)
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun musicPreview_isBoundedAndDirectoryPathsAreLiteral() = runBlocking {
         val db = GlobalContext.get().get<AppDatabase>()
         val library = GlobalContext.get().get<TvHomeLibrary>()
@@ -141,7 +260,30 @@ class TvHomeActivitySmokeTest {
             controller.pause().stop().restart().start().resume().visible()
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(page, grid.getChildAdapterPosition(grid.focusedChild!!))
+            val focusedEpisode = grid.focusedChild!!
+            assertTrue(!focusedEpisode.findViewById<View>(R.id.lesson_tile_more).isFocusable)
+            val toggle = activity.findViewById<View>(R.id.video_library_view_toggle)
+            assertTrue(
+                "TV toolbar must accept D-pad focus",
+                toggle.requestFocus() || toggle.requestFocusFromTouch()
+            )
+            toggle.performClick()
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(240))
+            assertTrue(grid.hasFocus())
+            assertEquals(page, grid.getChildAdapterPosition(grid.focusedChild!!))
+            assertNotNull(grid.focusedChild!!.findViewById<View>(R.id.lesson_row_title))
+            AppPreferences.setParentalLock(context, "1234")
+            ParentGate.clearSession()
+            activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MENU))
+            shadowOf(Looper.getMainLooper()).idle()
+            val pinDialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertTrue(pinDialog.isShowing)
+            assertTrue("Management must ask for PIN first", pinDialog.listView == null)
+            pinDialog.dismiss()
         } finally {
+            AppPreferences.clearParentalLock(context)
+            ParentGate.clearSession()
+            AppPreferences.setVideoLibraryViewMode(context, "GRID")
             controller.pause().stop().destroy()
             runBlocking { ids.forEach { repository.deleteLesson(it) } }
         }
@@ -214,12 +356,29 @@ class TvHomeActivitySmokeTest {
             val dialog = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
             assertNotNull("quiz pacing tile should open a choice dialog", dialog)
             val list = dialog!!.listView
-            assertEquals(4, list.adapter.count)
-            list.performItemClick(list.adapter.getView(0, null, null), 0, 0L)
+            assertEquals(10, list.adapter.count)
+            list.performItemClick(list.adapter.getView(6, null, null), 6, 0L)
             shadowOf(Looper.getMainLooper()).idle()
 
             assertEquals(300, AppPreferences.getVideoQuizIntervalSeconds(context))
+            assertEquals(
+                com.android.musicplayer.learning.domain.VideoQuizFrequency.Time(300),
+                AppPreferences.getVideoQuizFrequency(context)
+            )
             assertEquals("约每 5 分钟 1 题", desc.text.toString())
+
+            activity.findViewById<View>(R.id.tv_setting_quiz).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val lineDialog = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
+            assertNotNull(lineDialog)
+            val lineList = lineDialog!!.listView
+            lineList.performItemClick(lineList.adapter.getView(7, null, null), 7, 0L)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                com.android.musicplayer.learning.domain.VideoQuizFrequency.Lines(5),
+                AppPreferences.getVideoQuizFrequency(context)
+            )
+            assertEquals("每 5 句台词 1 题", desc.text.toString())
         } finally {
             AppPreferences.setVideoQuizIntervalSeconds(
                 context,

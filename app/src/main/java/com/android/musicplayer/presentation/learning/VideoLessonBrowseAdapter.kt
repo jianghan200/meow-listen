@@ -14,6 +14,7 @@ import com.android.musicplayer.databinding.ItemVideoLessonTileBinding
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.presentation.tv.TvFocusStyler
+import com.android.musicplayer.presentation.tv.tvScene
 import com.android.musicplayer.utils.TvMode
 import java.io.File
 
@@ -73,14 +74,17 @@ class VideoLessonBrowseAdapter(
         val context = root.context
         val locked = !item.unlocked
         val needsSubtitle = item.status == LessonStatus.NEEDS_SUBTITLE
-        if (item.thumbnailPath != null) {
-            thumb.load(File(item.thumbnailPath)) {
-                crossfade(true)
-                fallback(R.drawable.scene_sunrise)
-                error(R.drawable.scene_sunrise)
+        val tv = TvMode.isTelevision(context)
+        val cover = if (tv) tvScene(item.title) else R.drawable.scene_sunrise
+        val path = item.thumbnailPath?.takeIf { it.isNotBlank() }
+        if (path != null) {
+            thumb.load(File(path)) {
+                if (tv) placeholder(cover)
+                crossfade(!tv)
+                error(cover)
             }
         } else {
-            thumb.load(R.drawable.scene_sunrise)
+            thumb.load(cover)
         }
         when {
             locked -> {
@@ -105,6 +109,12 @@ class VideoLessonBrowseAdapter(
         }
         root.setOnClickListener {
             if (locked) listener.onLockedLesson(item) else listener.onOpenLesson(item)
+        }
+        if (tv) {
+            root.setOnLongClickListener {
+                listener.onLessonMore(item, it)
+                true
+            }
         }
         root.contentDescription = buildString {
             append(item.title)
@@ -163,7 +173,6 @@ class VideoLessonBrowseAdapter(
         init {
             if (TvMode.isTelevision(binding.root.context)) {
                 TvFocusStyler.install(binding.root, 1.04f)
-                TvFocusStyler.install(binding.lessonTileMore, 1.08f)
             }
         }
 
@@ -184,6 +193,8 @@ class VideoLessonBrowseAdapter(
             val badge = when {
                 locked -> context.getString(R.string.video_library_locked)
                 needsSubtitle -> context.getString(R.string.video_library_needs_subtitle_short)
+                tv && item.thumbnailPath.isNullOrBlank() && bindingAdapterPosition >= 0 ->
+                    (bindingAdapterPosition + 1).toString().padStart(2, '0')
                 else -> null
             }
             lessonTileBadge.isVisible = badge != null
@@ -195,6 +206,8 @@ class VideoLessonBrowseAdapter(
             if (tv) {
                 lessonTileMeta.text = when {
                     locked || needsSubtitle -> ""
+                    item.completed -> context.getString(R.string.video_library_done_short)
+                    item.completedSegments == 0 -> ""
                     else -> context.getString(
                         R.string.video_library_segments_progress_compact,
                         item.completedSegments,
@@ -206,7 +219,8 @@ class VideoLessonBrowseAdapter(
                 lessonTileMeta.text = fullMeta(context, item)
                 lessonTileMeta.isVisible = true
             }
-            lessonTileMore.setOnClickListener { listener.onLessonMore(item, it) }
+            if (tv) lessonTileMore.isFocusable = false
+            else lessonTileMore.setOnClickListener { listener.onLessonMore(item, it) }
         }
     }
 
@@ -217,7 +231,6 @@ class VideoLessonBrowseAdapter(
         init {
             if (TvMode.isTelevision(binding.root.context)) {
                 TvFocusStyler.install(binding.root, 1.02f)
-                TvFocusStyler.install(binding.lessonRowMore, 1.08f)
             }
         }
 
@@ -233,7 +246,8 @@ class VideoLessonBrowseAdapter(
             )
             lessonRowTitle.text = item.title
             lessonRowMeta.text = fullMeta(context, item)
-            lessonRowMore.setOnClickListener { listener.onLessonMore(item, it) }
+            if (TvMode.isTelevision(context)) lessonRowMore.isFocusable = false
+            else lessonRowMore.setOnClickListener { listener.onLessonMore(item, it) }
         }
     }
 

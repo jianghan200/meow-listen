@@ -1,0 +1,10 @@
+<resources>
+    <dimen name="tv_hero_height">204dp</dimen>
+    <dimen name="tv_hero_art_width">410dp</dimen>
+    <dimen name="tv_hero_text_end">252dp</dimen>
+    <dimen name="tv_folder_card_height">90dp</dimen>
+    <dimen name="tv_song_card_height">80dp</dimen>
+    <dimen name="tv_shelf_gap">12dp</dimen>
+    <dimen name="tv_poster_height">116dp</dimen>
+    <dimen name="tv_folder_art_width">172dp</dimen>
+</resources>

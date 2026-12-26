@@ -26,6 +26,7 @@ object TvMusicQueueBuilder {
         val fromLibrary = librarySongs
             .filter { song ->
                 checkActive()
+                if (song.path.substringAfterLast('/').startsWith("._")) return@filter false
                 val path = canonicalPath(File(song.path))
                 path == rootPath || path.startsWith(prefix)
             }
