@@ -196,9 +196,14 @@ class VideoLessonViewModel(
     }
 
     fun completeSegmentWithoutQuiz(segmentId: String) {
+        completeSegment(segmentId, 0, 0)
+    }
+
+    /** 片中小考答完后结算该片段：只有第一次答对才加星，但答对即算完成片段。 */
+    fun completeSegment(segmentId: String, firstTryCorrect: Int, totalQuestions: Int) {
         val id = lessonId ?: return
         viewModelScope.launch {
-            repository.completeSegment(id, segmentId, 0, 0)
+            repository.completeSegment(id, segmentId, firstTryCorrect, totalQuestions)
             refreshInternal()
         }
     }

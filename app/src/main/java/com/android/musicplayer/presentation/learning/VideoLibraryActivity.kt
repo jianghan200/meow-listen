@@ -45,6 +45,7 @@ import com.android.musicplayer.presentation.tv.TvFocusStyler
 import com.android.musicplayer.presentation.tv.TvImportSourceDialog
 import com.android.musicplayer.presentation.tv.TvLocalMediaPickerActivity
 import com.android.musicplayer.presentation.tv.TvMediaPickMode
+import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.NaturalNameComparator
 import com.android.musicplayer.utils.ThemeManager
 import com.android.musicplayer.utils.TvMode
@@ -60,8 +61,9 @@ class VideoLibraryActivity : AppCompatActivity() {
     private val accountRepository: LearningAccountRepository by inject()
     private val syncManager: LearningSyncManager by inject()
     private val lessonRepository: LessonRepository by inject()
-    private lateinit var adapter: VideoLessonAdapter
+    private lateinit var adapter: VideoLessonBrowseAdapter
     private lateinit var folderAdapter: VideoFolderAdapter
+    private var browseMode: VideoBrowseMode = VideoBrowseMode.GRID
     private var folderKey: String? = null
     private var folderName: String? = null
     private var pendingSubtitleLessonId: String? = null
@@ -115,6 +117,11 @@ class VideoLibraryActivity : AppCompatActivity() {
         pendingFocusId = savedInstanceState?.getString("tvLessonFocus")
         folderKey = intent.getStringExtra(EXTRA_FOLDER_KEY)?.takeIf { it.isNotBlank() }
         folderName = intent.getStringExtra(EXTRA_FOLDER_NAME)?.takeIf { it.isNotBlank() }
+        browseMode = if (AppPreferences.getVideoLibraryViewMode(this) == "LIST") {
+            VideoBrowseMode.LIST
+        } else {
+            VideoBrowseMode.GRID
+        }
 
         if (!UsageLimitController.isVideoPlaybackAllowed(this)) {
             Toast.makeText(this, R.string.usage_block_video_disabled, Toast.LENGTH_LONG).show()
@@ -144,7 +151,7 @@ class VideoLibraryActivity : AppCompatActivity() {
             ParentGate.require(this) { openImport() }
         }
 
-        adapter = VideoLessonAdapter(object : VideoLessonAdapter.Listener {
+        adapter = VideoLessonBrowseAdapter(object : VideoLessonBrowseAdapter.Listener {
             override fun onOpenLesson(lesson: LessonSummary) {
                 pendingFocusId = lesson.id
                 openLesson(lesson.id)
@@ -157,12 +164,11 @@ class VideoLibraryActivity : AppCompatActivity() {
             override fun onLessonMore(lesson: LessonSummary, anchor: android.view.View) {
                 showLessonMenu(lesson, anchor)
             }
-        })
-        binding.videoLibraryList.layoutManager =
-            if (isTv) GridLayoutManager(this, if (isFolderMode && resources.configuration.screenWidthDp >= 900) 3 else 2)
-            else LinearLayoutManager(this)
+        }, browseMode)
         binding.videoLibraryList.adapter = adapter
         binding.videoLibraryList.itemAnimator = null
+        applyBrowseLayoutManager(scrollToTop = true)
+        binding.videoLibraryViewToggle.setOnClickListener { toggleBrowseMode() }
 
         folderAdapter = VideoFolderAdapter { folder ->
             startActivity(folderIntent(this, folder.key, folder.name))
@@ -299,6 +305,61 @@ class VideoLibraryActivity : AppCompatActivity() {
             binding.videoLibraryReportCard,
             binding.videoLibraryEmpty.emptyStateAction
         ).forEach { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+        TvFocusStyler.install(binding.videoLibraryViewToggle, TvFocusStyler.BUTTON_FOCUS_SCALE)
+    }
+
+    private fun browseSpanCount(): Int {
+        val widthDp = resources.configuration.screenWidthDp
+        return if (isTv) {
+            if (widthDp >= 900) 5 else 4
+        } else {
+            (widthDp / 120).coerceIn(3, 6)
+        }
+    }
+
+    /** 根据当前浏览方式切换布局：网格一屏 12-20 个，列表单列紧凑。 */
+    private fun applyBrowseLayoutManager(scrollToTop: Boolean = false) {
+        val list = binding.videoLibraryList
+        val firstPosition = (list.layoutManager as? LinearLayoutManager)
+            ?.findFirstVisibleItemPosition()
+            ?.takeIf { it >= 0 } ?: 0
+        adapter.mode = browseMode
+        list.layoutManager = if (browseMode == VideoBrowseMode.LIST) {
+            LinearLayoutManager(this)
+        } else {
+            GridLayoutManager(this, browseSpanCount())
+        }
+        updateBrowseToggleUi()
+        if (!scrollToTop && firstPosition > 0) {
+            list.scrollToPosition(firstPosition)
+        }
+    }
+
+    private fun toggleBrowseMode() {
+        browseMode = if (browseMode == VideoBrowseMode.GRID) {
+            VideoBrowseMode.LIST
+        } else {
+            VideoBrowseMode.GRID
+        }
+        AppPreferences.setVideoLibraryViewMode(this, browseMode.name)
+        applyBrowseLayoutManager()
+    }
+
+    private fun updateBrowseToggleUi() {
+        val toggle = binding.videoLibraryViewToggle
+        toggle.isVisible = isFolderMode
+        if (!isFolderMode) return
+        val toList = browseMode == VideoBrowseMode.GRID
+        toggle.setText(if (toList) R.string.video_library_view_list else R.string.video_library_view_grid)
+        toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            if (toList) R.drawable.ic_view_list else R.drawable.ic_view_grid,
+            0,
+            0,
+            0
+        )
+        toggle.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(this, R.color.colorTextPrimary)
+        )
     }
 
     private suspend fun applyLessons(lessons: List<LessonSummary>) {
@@ -317,6 +378,7 @@ class VideoLibraryActivity : AppCompatActivity() {
             }
         }
         val showFolders = !folderMode && folders.isNotEmpty()
+        updateBrowseToggleUi()
         binding.videoLibraryFoldersGroup.isVisible = showFolders
         binding.videoLibraryFolderList.isVisible = showFolders
 
@@ -393,12 +455,21 @@ class VideoLibraryActivity : AppCompatActivity() {
             }
             val grid = binding.videoLibraryList
             if (direction != 0 && grid.hasFocus() && adapter.itemCount > 0) {
-                val layout = grid.layoutManager as GridLayoutManager
                 val current = grid.focusedChild?.let(grid::getChildAdapterPosition)
                     ?.takeIf { it != RecyclerView.NO_POSITION } ?: return super.dispatchKeyEvent(event)
-                val rows = (layout.findLastCompletelyVisibleItemPosition() -
-                    layout.findFirstCompletelyVisibleItemPosition() + 1) / layout.spanCount
-                val step = rows.coerceAtLeast(1) * layout.spanCount
+                val step = when (val layout = grid.layoutManager) {
+                    is GridLayoutManager -> {
+                        val rows = (layout.findLastCompletelyVisibleItemPosition() -
+                            layout.findFirstCompletelyVisibleItemPosition() + 1) /
+                            layout.spanCount
+                        rows.coerceAtLeast(1) * layout.spanCount
+                    }
+                    is LinearLayoutManager -> {
+                        (layout.findLastCompletelyVisibleItemPosition() -
+                            layout.findFirstCompletelyVisibleItemPosition() + 1).coerceAtLeast(1)
+                    }
+                    else -> return super.dispatchKeyEvent(event)
+                }
                 focusPosition(grid, (current + direction * step).coerceIn(0, adapter.itemCount - 1))
                 return true
             }

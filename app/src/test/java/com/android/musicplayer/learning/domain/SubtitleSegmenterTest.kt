@@ -63,4 +63,32 @@ class SubtitleSegmenterTest {
         assertEquals("first", segments[0].text)
         assertEquals("second", segments[1].text)
     }
+
+    @Test
+    fun collapsesBackToBackRepeatedCuesButKeepsShortInterjections() {
+        val cues = listOf(
+            cue(48_966, 49_189, "And I will eat them!\""),
+            cue(49_190, 49_442, "And I will eat them!\""),
+            cue(49_443, 50_024, "And I will eat them!\""),
+            cue(50_025, 52_894, "And I will eat them!\""),
+            cue(52_895, 53_071, "Bat flew up in the sky."),
+            cue(53_072, 53_679, "Bat flew up in the sky."),
+            cue(54_000, 54_400, "No!"),
+            cue(54_401, 54_800, "No!")
+        )
+        val segments = SubtitleSegmenter.group(cues)
+        val text = segments.joinToString(" ") { it.text }
+        assertEquals(
+            "And I will eat them!\" Bat flew up in the sky. No! No!",
+            text
+        )
+        assertEquals(
+            "duplicate cue windows should merge into one longer cue",
+            4,
+            segments.sumOf { it.cues.size }
+        )
+        assertEquals("Bat flew up in the sky.", segments.first().cues[1].text)
+        assertEquals(52_895L, segments.first().cues[1].startMs)
+        assertEquals(53_679L, segments.first().cues[1].endMs)
+    }
 }

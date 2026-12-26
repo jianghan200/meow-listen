@@ -100,6 +100,9 @@ interface LessonProgressDao {
     @Query("UPDATE learning_lesson_progress SET currentSegmentIndex = :index, updatedAt = :now WHERE lessonId = :lessonId")
     suspend fun updateCurrentSegment(lessonId: String, index: Int, now: Long)
 
+    @Query("UPDATE learning_lesson_progress SET lastPositionMs = :positionMs, updatedAt = :now WHERE lessonId = :lessonId")
+    suspend fun updateLastPosition(lessonId: String, positionMs: Long, now: Long)
+
     @Query("UPDATE learning_lesson_progress SET lastOpenedAt = :now, updatedAt = :now WHERE lessonId = :lessonId")
     suspend fun touchOpened(lessonId: String, now: Long)
 }

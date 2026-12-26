@@ -13,6 +13,7 @@ import com.android.musicplayer.learning.domain.CloudVideoMetadataReader
 import com.android.musicplayer.learning.account.LearningSyncManager
 import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_1_2
 import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_2_3
+import com.android.musicplayer.learning.data.local.LEARNING_MIGRATION_3_4
 import com.android.musicplayer.learning.data.local.LearningDatabase
 import com.android.musicplayer.learning.data.repository.LessonRepositoryImpl
 import com.android.musicplayer.learning.data.repository.WordbookRepositoryImpl
@@ -135,5 +136,5 @@ private fun createLearningDatabase(context: Context): LearningDatabase =
         LearningDatabase::class.java,
         LearningDatabase.DB_NAME
     )
-        .addMigrations(LEARNING_MIGRATION_1_2, LEARNING_MIGRATION_2_3)
+        .addMigrations(LEARNING_MIGRATION_1_2, LEARNING_MIGRATION_2_3, LEARNING_MIGRATION_3_4)
         .build()

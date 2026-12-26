@@ -68,6 +68,17 @@
     <string name="tv_setting_manage_desc">查看、重命名或删除动画</string>
     <string name="tv_setting_import_title">添加动画文件夹</string>
     <string name="tv_setting_import_desc">选择视频目录，匹配字幕</string>
+    <string name="tv_setting_quiz_title">片中小考</string>
+    <string name="tv_setting_quiz_desc_default">约每 3 分钟 1 题</string>
+    <string name="tv_setting_quiz_desc_interval">约每 %1$d 分钟 1 题</string>
+    <string name="tv_setting_quiz_desc_off">已关闭，只留片尾</string>
+    <string name="tv_setting_quiz_dialog_title">片中小考频率</string>
+    <string name="tv_setting_quiz_option_5">少一些 · 约每 5 分钟 1 题</string>
+    <string name="tv_setting_quiz_option_3">适中 · 约每 3 分钟 1 题（推荐）</string>
+    <string name="tv_setting_quiz_option_1">密一些 · 约每 1 分钟 1 题</string>
+    <string name="tv_setting_quiz_option_off">不插入片中小考，只保留片尾回顾</string>
+    <string name="tv_setting_quiz_dialog_hint">只在句末轻停一下；答对 1 秒后自动继续播放</string>
+    <string name="tv_setting_quiz_feedback_toast">片中小考已设为：%1$s</string>
     <string name="tv_setting_music_folder_title">音乐文件夹</string>
     <string name="tv_setting_music_folder_desc">本机、移动硬盘和网盘</string>
     <string name="tv_setting_cloud_title">百度网盘</string>

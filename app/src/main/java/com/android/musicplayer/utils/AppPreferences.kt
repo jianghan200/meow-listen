@@ -27,6 +27,11 @@ object AppPreferences {
     private const val KEY_CLOUD_AUTO_ADD_LIBRARY = "cloud_download_auto_add_library"
     private const val KEY_CLOUD_VIDEO_JUMP_NO_REMIND = "cloud_video_jump_no_remind"
     private const val KEY_VIDEO_QUALITY_PREFERENCE = "video_quality_preference"
+    private const val KEY_VIDEO_LIBRARY_VIEW_MODE = "video_library_view_mode"
+    private const val KEY_VIDEO_QUIZ_INTERVAL_SECONDS = "learning_video_quiz_interval_seconds"
+
+    /** 片中小考默认约每 3 分钟 1 题；0 表示关闭片中小考，只保留片尾回顾。 */
+    const val DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS = 180
 
     // 使用时间限制（家长设置）
     private const val KEY_VIDEO_PLAYBACK_ENABLED = "usage_video_playback_enabled"
@@ -173,6 +178,27 @@ object AppPreferences {
 
     fun setVideoQualityPreference(context: Context, value: String) {
         prefs(context).edit().putString(KEY_VIDEO_QUALITY_PREFERENCE, value).apply()
+    }
+
+    /** 视频文件夹浏览方式：GRID（默认）或 LIST。 */
+    fun getVideoLibraryViewMode(context: Context): String =
+        prefs(context).getString(KEY_VIDEO_LIBRARY_VIEW_MODE, "GRID") ?: "GRID"
+
+    fun setVideoLibraryViewMode(context: Context, value: String) {
+        prefs(context).edit().putString(KEY_VIDEO_LIBRARY_VIEW_MODE, value).apply()
+    }
+
+    /** 片中小考间隔（秒）。0 表示不插入片中小考。 */
+    fun getVideoQuizIntervalSeconds(context: Context): Int =
+        prefs(context).getInt(
+            KEY_VIDEO_QUIZ_INTERVAL_SECONDS,
+            DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
+        ).coerceAtLeast(0)
+
+    fun setVideoQuizIntervalSeconds(context: Context, seconds: Int) {
+        prefs(context).edit()
+            .putInt(KEY_VIDEO_QUIZ_INTERVAL_SECONDS, seconds.coerceAtLeast(0))
+            .apply()
     }
 
     // ---------- 使用时间限制（仅家长设置页可修改） ----------

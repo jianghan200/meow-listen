@@ -63,6 +63,8 @@ import com.android.musicplayer.presentation.stats.ListeningHistoryActivity
 import com.android.musicplayer.usage.UsageLimitController
 import com.android.musicplayer.utils.ListeningTimeFormatter
 import com.android.musicplayer.utils.NaturalNameComparator
+import com.android.musicplayer.utils.AppPreferences
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.android.player.BaseSongPlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -159,6 +161,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
     override fun onResume() {
         super.onResume()
         updateVideoAvailability()
+        if (::settings.isInitialized) updateQuizFrequencySummary()
         // A new service is created by play() only. Reattach to an existing queue on return.
         if (songPlayerViewModel.mediaItemData.value != null) bindPlayerService()
     }
@@ -175,6 +178,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
         if (::settings.isInitialized) {
             settings.tvSettingManage.isVisible = allowed
             settings.tvSettingImport.isVisible = allowed
+            settings.tvSettingQuiz.isVisible = allowed
         }
         if (!allowed && currentSection == TvSection.WATCH) {
             selectSection(TvSection.LISTEN, focusContent = true)
@@ -779,6 +783,9 @@ class TvHomeActivity : BaseSongPlayerActivity() {
             }
         }
         settings.tvSettingImport.setOnClickListener { importVideo() }
+        settings.tvSettingQuiz.setOnClickListener {
+            ParentGate.require(this) { showQuizFrequencyDialog() }
+        }
         settings.tvSettingMusicFolder.setOnClickListener { manageMusic() }
         settings.tvSettingCloud.setOnClickListener { connectCloud() }
         settings.tvSettingAccount.setOnClickListener {
@@ -796,6 +803,7 @@ class TvHomeActivity : BaseSongPlayerActivity() {
         listOf(
             settings.tvSettingManage,
             settings.tvSettingImport,
+            settings.tvSettingQuiz,
             settings.tvSettingMusicFolder,
             settings.tvSettingCloud,
             settings.tvSettingAccount,
@@ -803,6 +811,45 @@ class TvHomeActivity : BaseSongPlayerActivity() {
         ).forEach {
             TvFocusStyler.install(it, 1.02f)
         }
+        updateQuizFrequencySummary()
+    }
+
+    private fun updateQuizFrequencySummary() {
+        if (!::settings.isInitialized) return
+        val seconds = AppPreferences.getVideoQuizIntervalSeconds(this)
+        settings.tvSettingQuizDesc.text = if (seconds <= 0) {
+            getString(R.string.tv_setting_quiz_desc_off)
+        } else {
+            getString(
+                R.string.tv_setting_quiz_desc_interval,
+                ((seconds + 59) / 60).coerceAtLeast(1)
+            )
+        }
+    }
+
+    /**
+     * 片中小考不是越多越好：默认约 3 分钟只在句末轻停一次。家长可以按孩子年龄调稀、
+     * 调密，或完全关掉片中小考只保留片尾回顾。
+     */
+    private fun showQuizFrequencyDialog() {
+        val values = intArrayOf(300, 180, 60, 0)
+        val labels = arrayOf(
+            getString(R.string.tv_setting_quiz_option_5),
+            getString(R.string.tv_setting_quiz_option_3),
+            getString(R.string.tv_setting_quiz_option_1),
+            getString(R.string.tv_setting_quiz_option_off)
+        )
+        val current = AppPreferences.getVideoQuizIntervalSeconds(this)
+        val checked = values.indexOf(current).let { if (it >= 0) it else 1 }
+        MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.tv_setting_quiz_dialog_title)
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                AppPreferences.setVideoQuizIntervalSeconds(this, values[which])
+                updateQuizFrequencySummary()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .show()
     }
 
     // ---------------------------------------------------------------- 播放条

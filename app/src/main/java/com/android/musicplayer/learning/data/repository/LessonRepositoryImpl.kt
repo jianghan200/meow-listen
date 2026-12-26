@@ -101,8 +101,28 @@ class LessonRepositoryImpl(
             progress = normalized
         }
         val segmentProgress = segmentProgressDao.getForLesson(lessonId).associateBy { it.segmentId }
-        val quizUpdates = ArrayList<Pair<String, String>>()
-        val contents = segments.map { entity ->
+        val segmentUpdates = ArrayList<SegmentEntity>()
+        val contents = segments.map { stored ->
+            val rawCues = parseCues(stored.cuesJson)
+            val cleanCues = SubtitleSegmenter.normalizeCues(rawCues)
+            val cuesRepaired = cleanCues != rawCues
+            val cleanText = if (cuesRepaired) SubtitleSegmenter.composeText(cleanCues) else stored.text
+            val cleanTranslation =
+                if (cuesRepaired) SubtitleSegmenter.composeTranslation(cleanCues) else stored.translation
+            var updatedEntity: SegmentEntity? = if (cuesRepaired) {
+                // Repair legacy rows imported before duplicate ASR cues were collapsed.
+                // The stale quiz was built from the repeated text, so drop it and rebuild.
+                stored.copy(
+                    text = cleanText,
+                    translation = cleanTranslation,
+                    cuesJson = gson.toJson(cleanCues),
+                    quizJson = null,
+                    updatedAt = clock()
+                )
+            } else {
+                null
+            }
+            val entity = updatedEntity ?: stored
             val keywords = parseKeywords(entity.keywordsJson)
             var quiz = parseQuiz(entity.quizJson)
             if (quiz.isEmpty() && keywords.isNotEmpty()) {
@@ -121,9 +141,13 @@ class LessonRepositoryImpl(
                     preferredType = preferred
                 )
                 if (quiz.isNotEmpty()) {
-                    quizUpdates.add(entity.id to gson.toJson(quiz))
+                    updatedEntity = entity.copy(
+                        quizJson = gson.toJson(quiz),
+                        updatedAt = clock()
+                    )
                 }
             }
+            updatedEntity?.let(segmentUpdates::add)
             val sp = segmentProgress[entity.id]
             SegmentContent(
                 id = entity.id,
@@ -132,7 +156,7 @@ class LessonRepositoryImpl(
                 endMs = entity.endMs,
                 text = entity.text,
                 translation = entity.translation,
-                cues = parseCues(entity.cuesJson),
+                cues = cleanCues,
                 keywords = keywords,
                 phrase = entity.phrase,
                 quiz = quiz,
@@ -146,8 +170,8 @@ class LessonRepositoryImpl(
                 totalQuestions = sp?.totalQuestions ?: 0
             )
         }
-        for ((segmentId, json) in quizUpdates) {
-            segmentDao.updateQuiz(segmentId, json, clock())
+        for (updated in segmentUpdates) {
+            segmentDao.update(updated)
         }
         val summary = buildSummary(
             lesson = lesson,
@@ -464,6 +488,14 @@ class LessonRepositoryImpl(
         lessonProgressDao.updateCurrentSegment(lessonId, index, clock())
     }
 
+    override suspend fun savePlaybackPosition(lessonId: String, positionMs: Long) =
+        withContext(Dispatchers.IO) {
+            val progress = lessonProgressDao.get(lessonId) ?: return@withContext
+            val safe = positionMs.coerceAtLeast(0L)
+            if (progress.lastPositionMs == safe) return@withContext
+            lessonProgressDao.updateLastPosition(lessonId, safe, clock())
+        }
+
     override suspend fun getEpisodeQuiz(lessonId: String): List<QuizQuestion> = withContext(Dispatchers.IO) {
         val segments = segmentDao.getForLesson(lessonId)
         if (segments.isEmpty()) return@withContext emptyList()
@@ -576,6 +608,7 @@ class LessonRepositoryImpl(
             val newProgress = progress.copy(
                 episodeQuizPassed = true,
                 completed = true,
+                lastPositionMs = 0L,
                 completedAt = progress.completedAt ?: now,
                 stars = progress.stars + stars,
                 bestEpisodeScore = max(progress.bestEpisodeScore, correct),
@@ -839,7 +872,8 @@ class LessonRepositoryImpl(
         lastOpenedAt = progress?.lastOpenedAt,
         sourceType = lesson.sourceType,
         folderKey = lesson.folderKey,
-        folderName = lesson.folderName
+        folderName = lesson.folderName,
+        lastPositionMs = progress?.lastPositionMs ?: 0L
     )
 
     private fun parseCues(json: String?): List<SubtitleCue> =
@@ -859,6 +893,7 @@ class LessonRepositoryImpl(
             .getOrNull()
             .orEmpty()
             .filter { it.options.isNotEmpty() && it.answerIndex in it.options.indices }
+            .map(QuizGenerator::normalizeQuestion)
 
     private fun dayKey(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(timestamp))

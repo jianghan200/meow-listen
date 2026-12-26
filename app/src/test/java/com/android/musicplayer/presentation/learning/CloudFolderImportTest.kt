@@ -200,6 +200,7 @@ class CloudFolderImportTest {
         override suspend fun renameLesson(lessonId: String, title: String) = Unit
         override suspend fun deleteLesson(lessonId: String) = Unit
         override suspend fun setCurrentSegment(lessonId: String, index: Int) = Unit
+        override suspend fun savePlaybackPosition(lessonId: String, positionMs: Long) = Unit
         override suspend fun getEpisodeQuiz(lessonId: String): List<QuizQuestion> = emptyList()
         override suspend fun completeSegment(
             lessonId: String,

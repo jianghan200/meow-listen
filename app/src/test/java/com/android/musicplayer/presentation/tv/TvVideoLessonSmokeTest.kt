@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import android.net.Uri
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -19,13 +20,16 @@ import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleSource
 import com.android.musicplayer.presentation.ShadowMultiDex
 import com.android.musicplayer.presentation.learning.VideoLessonActivity
+import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.TvMode
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
@@ -34,6 +38,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -44,8 +50,20 @@ import org.robolectric.annotation.Config
 )
 class TvVideoLessonSmokeTest {
 
+    @Before
+    fun resetQuizSettings() {
+        AppPreferences.setVideoQuizIntervalSeconds(
+            ApplicationProvider.getApplicationContext(),
+            AppPreferences.DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
+        )
+    }
+
     @After
     fun tearDown() {
+        AppPreferences.setVideoQuizIntervalSeconds(
+            ApplicationProvider.getApplicationContext(),
+            AppPreferences.DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
+        )
         stopKoin()
     }
 
@@ -91,11 +109,38 @@ class TvVideoLessonSmokeTest {
             }
             assertTrue("lesson content should become visible", ready)
             shadowOf(Looper.getMainLooper()).idle()
+            val flowOverlay = activity.findViewById<View>(R.id.tv_flow_overlay)
+            assertEquals(
+                "Fresh TV entry should show pre-study before the main video",
+                View.VISIBLE,
+                flowOverlay.visibility
+            )
+            assertEquals(
+                "看前看点",
+                activity.findViewById<TextView>(R.id.tv_flow_tag).text.toString()
+            )
+            assertEquals(
+                "看动画时，留意这几个词",
+                activity.findViewById<TextView>(R.id.tv_flow_title).text.toString()
+            )
+            assertTrue(
+                "Pre-study should preview words / key points to notice",
+                activity.findViewById<LinearLayout>(R.id.tv_flow_words).childCount > 0
+            )
+            val preStudyStart = activity.findViewById<View>(R.id.tv_flow_primary)
+            assertEquals(View.VISIBLE, preStudyStart.visibility)
+            assertTrue("Pre-study primary action should hold remote focus", preStudyStart.hasFocus())
+
+            preStudyStart.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(View.GONE, flowOverlay.visibility)
+
             val play = activity.findViewById<View>(R.id.video_lesson_play)
             assertNotNull(play)
             assertEquals(View.VISIBLE, play.visibility)
             assertTrue(play.isFocusable)
-            assertTrue("TV lesson should put remote focus on play", play.hasFocus())
+            assertTrue("After pre-study the play control should be reachable", play.hasFocus())
             assertEquals(
                 "答题闯关",
                 activity.findViewById<android.widget.TextView>(R.id.video_lesson_quiz_button)
@@ -221,6 +266,7 @@ class TvVideoLessonSmokeTest {
             VideoLessonActivity::class.java,
             Intent(context, VideoLessonActivity::class.java)
                 .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
         ).setup()
         try {
             val activity = controller.get()
@@ -278,6 +324,309 @@ class TvVideoLessonSmokeTest {
             controller.pause().stop().destroy()
             shadowOf(Looper.getMainLooper()).idle()
             runCatching { runBlocking { wordbook.removeWord("cat") } }
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_backWhileControlsVisibleReturnsToPlaybackThenExits() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            assertEquals(
+                "Controls start visible",
+                View.VISIBLE,
+                activity.findViewById<View>(R.id.tv_video_top_overlay).visibility
+            )
+
+            activity.onBackPressedDispatcher.onBackPressed()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse("Back with controls visible should not leave the lesson", activity.isFinishing)
+            assertTrue(
+                "Back should first return to normal playback without a confirmation dialog",
+                ShadowDialog.getLatestDialog()?.isShowing != true
+            )
+            assertEquals(
+                "Controls should be tucked away after the first Back",
+                View.GONE,
+                activity.findViewById<View>(R.id.tv_video_top_overlay).visibility
+            )
+
+            activity.onBackPressedDispatcher.onBackPressed()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("Second Back while playing should exit directly", activity.isFinishing)
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_backWhilePlayingExitsWithoutConfirmation() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val setVisible = VideoLessonActivity::class.java.getDeclaredMethod(
+                "setTvControlsVisible",
+                Boolean::class.javaPrimitiveType
+            )
+            setVisible.isAccessible = true
+            setVisible.invoke(activity, false)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            activity.onBackPressedDispatcher.onBackPressed()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("Back while watching should exit immediately", activity.isFinishing)
+            assertTrue(
+                "No confirmation dialog should interrupt exiting",
+                ShadowDialog.getLatestDialog()?.isShowing != true
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_pausedDpadDownMovesFocusToWordChips() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val play = activity.findViewById<View>(R.id.video_lesson_play)
+            play.requestFocus()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(play.hasFocus())
+
+            activity.dispatchKeyEvent(
+                KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+            val wordRow = activity.findViewById<LinearLayout>(R.id.tv_video_word_row)
+            assertTrue(wordRow.childCount > 0)
+            assertTrue(
+                "D-pad down after pausing should focus the first word chip",
+                wordRow.getChildAt(0).hasFocus()
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_midQuizAutoContinuesOneSecondAfterCorrectAnswer() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        AppPreferences.setVideoQuizIntervalSeconds(context, 1)
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        val detail = runBlocking { repository.getLessonDetail(lessonId)!! }
+        val segment = detail.segments.first()
+        assertTrue("test fixture should generate a mid-quiz question", segment.quiz.isNotEmpty())
+        val question = segment.quiz.first()
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val handlePosition = VideoLessonActivity::class.java
+                .getDeclaredMethod("handlePositionChanged", Long::class.javaPrimitiveType)
+            handlePosition.isAccessible = true
+            val first = (segment.endMs - 1_500L).coerceAtLeast(segment.startMs + 1L)
+            handlePosition.invoke(activity, first)
+            handlePosition.invoke(activity, segment.endMs - 500L)
+            handlePosition.invoke(activity, segment.endMs - 100L)
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val overlay = activity.findViewById<View>(R.id.tv_flow_overlay)
+            assertEquals(View.VISIBLE, overlay.visibility)
+            assertEquals(
+                "小考点",
+                activity.findViewById<TextView>(R.id.tv_flow_tag).text.toString()
+            )
+            val options = flowOptionButtons(activity)
+            assertEquals("quiz options should be rendered in a 2x2 grid", question.options.size, options.size)
+            assertTrue("first quiz option should hold focus", options.first().hasFocus())
+            assertFalse(
+                "manual continue button is no longer needed",
+                activity.findViewById<View>(R.id.tv_flow_primary).isShown
+            )
+
+            options[question.answerIndex].performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val feedback = activity.findViewById<TextView>(R.id.tv_flow_feedback)
+            assertEquals(View.VISIBLE, feedback.visibility)
+            assertTrue(feedback.text.toString().contains("答对"))
+            assertFalse(feedback.text.toString().contains("继续看"))
+            assertEquals(
+                "The quiz stays briefly to show feedback instead of vanishing instantly",
+                View.VISIBLE,
+                overlay.visibility
+            )
+            assertFalse(
+                "There is no extra continue button after a correct answer",
+                activity.findViewById<View>(R.id.tv_flow_primary).isShown
+            )
+
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_100))
+            assertEquals(
+                "After the one-second feedback the lesson resumes automatically",
+                View.GONE,
+                overlay.visibility
+            )
+
+            var completed = false
+            repeat(200) {
+                shadowOf(Looper.getMainLooper()).idle()
+                val updated = runBlocking { repository.getLessonDetail(lessonId) }
+                if (updated?.segments?.firstOrNull()?.completed == true) {
+                    completed = true
+                    return@repeat
+                }
+                Thread.sleep(10)
+            }
+            assertTrue("mid-quiz completion should be persisted", completed)
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    @Test
+    fun tvLesson_defaultQuizIntervalDoesNotPromptInShortLesson() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        val segment = runBlocking { repository.getLessonDetail(lessonId)!! }.segments.first()
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val handlePosition = VideoLessonActivity::class.java
+                .getDeclaredMethod("handlePositionChanged", Long::class.javaPrimitiveType)
+            handlePosition.isAccessible = true
+            handlePosition.invoke(activity, (segment.endMs - 1_500L).coerceAtLeast(1L))
+            handlePosition.invoke(activity, segment.endMs - 500L)
+            handlePosition.invoke(activity, segment.endMs - 100L)
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                "Default pacing (about every 3 minutes) should stay quiet in a short lesson",
+                View.GONE,
+                activity.findViewById<View>(R.id.tv_flow_overlay).visibility
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
+    private fun flowOptionButtons(activity: VideoLessonActivity): List<MaterialButton> {
+        val result = ArrayList<MaterialButton>()
+        fun collect(view: View) {
+            if (view is MaterialButton) result.add(view)
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) collect(view.getChildAt(index))
+            }
+        }
+        collect(activity.findViewById(R.id.tv_flow_options))
+        return result
+    }
+
+    @Test
+    fun tvLesson_playbackEndShowsEndQuizThenStartsEpisodeQuiz() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = importCueLesson(repository, "The cat is happy.")
+        runBlocking {
+            repository.getLessonDetail(lessonId)?.segments?.forEach { segment ->
+                repository.completeSegment(lessonId, segment.id, 1, 1)
+            }
+        }
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+                .putExtra(VideoLessonActivity.EXTRA_SEEK_MS, 0L)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForLessonContent(activity)
+            val endPlayback = VideoLessonActivity::class.java
+                .getDeclaredMethod("handlePlaybackEnded")
+            endPlayback.isAccessible = true
+            endPlayback.invoke(activity)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val overlay = activity.findViewById<View>(R.id.tv_flow_overlay)
+            assertEquals(View.VISIBLE, overlay.visibility)
+            assertEquals(
+                "片尾考题",
+                activity.findViewById<TextView>(R.id.tv_flow_tag).text.toString()
+            )
+            val primary = activity.findViewById<View>(R.id.tv_flow_primary)
+            assertEquals(
+                "开始片尾考题",
+                (primary as TextView).text.toString()
+            )
+            primary.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val started = shadowOf(activity).nextStartedActivity
+            assertNotNull("end quiz should launch the episode quiz activity", started)
+            assertEquals(
+                com.android.musicplayer.presentation.learning.VideoQuizActivity::class.java.name,
+                started!!.component?.className
+            )
+            assertEquals(
+                com.android.musicplayer.presentation.learning.QuizMode.EPISODE.name,
+                started!!.getStringExtra(
+                    com.android.musicplayer.presentation.learning.VideoQuizActivity.EXTRA_MODE
+                )
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
             runBlocking { repository.deleteLesson(lessonId) }
         }
     }

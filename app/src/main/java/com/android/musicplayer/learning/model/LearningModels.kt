@@ -38,7 +38,9 @@ data class LessonSummary(
     val lastOpenedAt: Long?,
     val sourceType: String = LessonSource.LOCAL,
     val folderKey: String? = null,
-    val folderName: String? = null
+    val folderName: String? = null,
+    /** Saved continuous playback position (ms) for resume. */
+    val lastPositionMs: Long = 0L
 ) {
     val isCloud: Boolean get() = sourceType == LessonSource.BAIDU
 }

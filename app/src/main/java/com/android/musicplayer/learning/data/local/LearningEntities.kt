@@ -108,6 +108,8 @@ data class LessonProgressEntity(
     val unlocked: Boolean = false,
     val unlockedSegmentCount: Int = 0,
     val currentSegmentIndex: Int = 0,
+    /** Last continuous playback position, used to resume an episode where the child left off. */
+    val lastPositionMs: Long = 0L,
     val episodeQuizPassed: Boolean = false,
     val completed: Boolean = false,
     val stars: Int = 0,

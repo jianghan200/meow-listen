@@ -54,6 +54,8 @@ interface LessonRepository {
     suspend fun renameLesson(lessonId: String, title: String)
     suspend fun deleteLesson(lessonId: String)
     suspend fun setCurrentSegment(lessonId: String, index: Int)
+    /** Persists the continuous playback position so reopening the episode can resume. */
+    suspend fun savePlaybackPosition(lessonId: String, positionMs: Long)
     suspend fun getEpisodeQuiz(lessonId: String): List<QuizQuestion>
     suspend fun completeSegment(
         lessonId: String,

@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         RewardEntity::class,
         LearningSessionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class LearningDatabase : RoomDatabase() {
@@ -46,4 +46,11 @@ val LEARNING_MIGRATION_1_2 = androidx.room.migration.Migration(1, 2) { db ->
 val LEARNING_MIGRATION_2_3 = androidx.room.migration.Migration(2, 3) { db ->
     db.execSQL("ALTER TABLE learning_lessons ADD COLUMN folderKey TEXT")
     db.execSQL("ALTER TABLE learning_lessons ADD COLUMN folderName TEXT")
+}
+
+/** Adds resume-playback position while preserving existing lessons, progress, words and rewards. */
+val LEARNING_MIGRATION_3_4 = androidx.room.migration.Migration(3, 4) { db ->
+    db.execSQL(
+        "ALTER TABLE learning_lesson_progress ADD COLUMN lastPositionMs INTEGER NOT NULL DEFAULT 0"
+    )
 }

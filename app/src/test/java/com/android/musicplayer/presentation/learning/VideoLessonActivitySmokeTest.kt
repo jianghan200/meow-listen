@@ -172,6 +172,53 @@ class VideoLessonActivitySmokeTest {
         }
     }
 
+    @Test
+    fun lessonResumesFromSavedPlaybackPosition() {
+        val repository = GlobalContext.get().get<LessonRepository>()
+        val lessonId = runBlocking {
+            repository.importLesson(
+                LessonImportInput(
+                    title = "Resume Lesson",
+                    videoUri = "content://test/resume.mp4",
+                    videoDisplayName = "resume.mp4",
+                    videoMimeType = "video/mp4",
+                    videoDurationMs = 12_000,
+                    thumbnailPath = null,
+                    subtitleSource = SubtitleSource.SRT,
+                    cues = listOf(
+                        SubtitleCue(0, 2_000, "The cat is happy.", "猫很开心。"),
+                        SubtitleCue(2_100, 4_000, "The dog can run.", "狗会跑。"),
+                        SubtitleCue(5_000, 7_000, "The cat likes apples.", "猫喜欢苹果。")
+                    )
+                )
+            )
+        }
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        runBlocking { repository.savePlaybackPosition(lessonId, 5_000L) }
+        val controller = Robolectric.buildActivity(
+            VideoLessonActivity::class.java,
+            Intent(context, VideoLessonActivity::class.java)
+                .putExtra(VideoLessonActivity.EXTRA_LESSON_ID, lessonId)
+        ).setup()
+        try {
+            val activity = controller.get()
+            waitForContent(activity)
+            assertEquals(
+                "0:05 / 0:12",
+                activity.findViewById<TextView>(R.id.video_lesson_time).text.toString()
+            )
+            assertEquals(
+                "第 3 / 3 句",
+                activity.findViewById<TextView>(R.id.video_lesson_progress_text)
+                    .text.toString()
+            )
+        } finally {
+            controller.pause().stop().destroy()
+            shadowOf(Looper.getMainLooper()).idle()
+            runBlocking { repository.deleteLesson(lessonId) }
+        }
+    }
+
     private fun waitForContent(activity: VideoLessonActivity) {
         var ready = false
         repeat(200) {

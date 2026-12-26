@@ -2,8 +2,10 @@ package com.android.musicplayer.presentation.learning
 
 import android.Manifest
 import android.app.Activity
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.media.MediaPlayer
 import android.net.Uri
@@ -28,7 +30,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -74,6 +78,7 @@ import com.android.musicplayer.learning.model.LessonDetail
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LessonSummary
 import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.learning.model.QuizQuestion
 import com.android.musicplayer.learning.model.SegmentContent
 import com.android.musicplayer.learning.model.SubtitleParseException
 import com.android.musicplayer.learning.model.VideoQuality
@@ -92,7 +97,10 @@ import com.android.musicplayer.utils.userMessage
 import com.android.player.video.VideoLessonPlayer
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -153,6 +161,90 @@ class VideoLessonActivity : AppCompatActivity() {
     private var lastSubtitleVisible: Boolean? = null
     private var lastTimeText: String? = null
     private val thumbnailRequested = HashSet<String>()
+
+    // ---- 断点续播 / 自动播放 / 学习流程（看前热身 → 正片 → 片中小考 → 片尾考题） ----
+    private enum class TvFlowPhase { NONE, PRE_STUDY, PLAYING, MID_QUIZ, END_QUIZ, COMPLETED }
+
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var freshEntry = false
+    private var autoPlayStartedOnce = false
+    private var userPaused = false
+    private var resumeApplied = false
+    private var resumeHintPending = false
+    private var startPositionForSessionMs = 0L
+    private var lastPositionSavedAt = 0L
+    private var lastSavedPositionMs = -1L
+    private var videoEndReached = false
+    private var endQuizLaunched = false
+    private var restoredTvFlowPhase: TvFlowPhase = TvFlowPhase.NONE
+    private var restoredMidQuizSegmentId: String? = null
+    private var wasPlayingBeforeExitDialog = false
+    private var exitDialog: AlertDialog? = null
+    private var awaitingEndQuizResult = false
+    private var evaluateQuizReturnOnRender = false
+    private var restoredMidQuizAnswered = false
+    private var restoredMidQuizWrongAttempts = 0
+    private var restoredPreStudyRemainingMs = 0L
+
+    private var tvFlowPhase: TvFlowPhase = TvFlowPhase.NONE
+    private var tvFlowOverlayVisible = false
+    private var tvFlowOverlay: View? = null
+    private var tvFlowCard: View? = null
+    private var tvFlowTag: TextView? = null
+    private var tvFlowHint: TextView? = null
+    private var tvFlowTitle: TextView? = null
+    private var tvFlowBody: TextView? = null
+    private var tvFlowWords: LinearLayout? = null
+    private var tvFlowQuiz: View? = null
+    private var tvFlowPrompt: TextView? = null
+    private var tvFlowOptions: LinearLayout? = null
+    private var tvFlowFeedback: TextView? = null
+    private var tvFlowProgress: ProgressBar? = null
+    private var tvFlowActions: View? = null
+    private var tvFlowPrimary: MaterialButton? = null
+    private var tvFlowSecondary: MaterialButton? = null
+    private var tvFlowPrimaryAction: (() -> Unit)? = null
+    private var tvFlowSecondaryAction: (() -> Unit)? = null
+    private var tvFlowInitialFocus: View? = null
+    private var tvVideoOsd: TextView? = null
+    private val tvFlowHandler = Handler(Looper.getMainLooper())
+    private val tvOsdHandler = Handler(Looper.getMainLooper())
+    private val tvOsdHideRunnable = Runnable {
+        if (::binding.isInitialized) tvVideoOsd?.isVisible = false
+    }
+    private var preStudyRemainingMs = 0L
+    private val preStudyTick = object : Runnable {
+        override fun run() {
+            if (!::binding.isInitialized || tvFlowPhase != TvFlowPhase.PRE_STUDY) return
+            preStudyRemainingMs -= TV_PRE_STUDY_TICK_MS
+            if (preStudyRemainingMs <= 0L) {
+                finishTvPreStudy()
+                return
+            }
+            val total = (TV_PRE_STUDY_SECONDS * 1000L).coerceAtLeast(1L)
+            tvFlowProgress?.progress = ((preStudyRemainingMs * 100) / total).toInt().coerceIn(0, 100)
+            val seconds = ((preStudyRemainingMs + 999) / 1000).toInt()
+            tvFlowBody?.text = getString(R.string.tv_flow_prestudy_body, seconds)
+            tvFlowHandler.postDelayed(this, TV_PRE_STUDY_TICK_MS)
+        }
+    }
+    private var activeMidQuizSegment: SegmentContent? = null
+    private var activeMidQuizQuestion: QuizQuestion? = null
+    private var midQuizWrongAttempts = 0
+    private var midQuizAnswered = false
+    private var midQuizResumePositionMs = 0L
+    private var midQuizContinuityPos = 0L
+    private var lastObservedPositionMs = -1L
+    /** 片中小考的时间锚点：上一次小考（或开始/续播）的位置，用来控制出题频率。 */
+    private var midQuizAnchorMs = 0L
+    private var midQuizAnchorRestored = false
+    private val midQuizPromptedSegments = HashSet<String>()
+    private val midQuizOptionButtons = mutableListOf<MaterialButton>()
+    private val midQuizAutoContinueRunnable = Runnable {
+        if (tvFlowOverlayVisible && tvFlowPhase == TvFlowPhase.MID_QUIZ && midQuizAnswered) {
+            continueTvMidQuiz()
+        }
+    }
 
     private val usageHandler = Handler(Looper.getMainLooper())
     private var usageTickerActive = false
@@ -247,11 +339,21 @@ class VideoLessonActivity : AppCompatActivity() {
     private var tvWordOriginView: View? = null
     private var tvWordLookupJob: Job? = null
     private val tvAutoHideHandler = Handler(Looper.getMainLooper())
-    private val tvAutoHideRunnable = Runnable {
-        if (!::binding.isInitialized || !TvMode.isTelevision(this)) return@Runnable
-        if (tvWordOverlayVisible) return@Runnable
-        if (player?.isPlaying == true && !isRecording) {
-            setTvControlsVisible(false)
+    private val tvAutoHideRunnable: Runnable = object : Runnable {
+        override fun run() {
+            if (!::binding.isInitialized || !TvMode.isTelevision(this@VideoLessonActivity)) {
+                return
+            }
+            if (tvWordOverlayVisible || tvFlowOverlayVisible || exitDialog?.isShowing == true) {
+                return
+            }
+            if (player?.isPlaying == true && !isRecording) {
+                if (isDescendantOfView(currentFocus, tvWordRow)) {
+                    tvAutoHideHandler.postDelayed(this, TV_AUTO_HIDE_MS)
+                    return
+                }
+                setTvControlsVisible(false)
+            }
         }
     }
 
@@ -286,7 +388,63 @@ class VideoLessonActivity : AppCompatActivity() {
     private val backCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
             if (dismissTvWordOverlay()) return
-            finish()
+            if (exitDialog?.isShowing == true) {
+                exitDialog?.dismiss()
+                return
+            }
+            if (tvFlowOverlayVisible) {
+                when (tvFlowPhase) {
+                    TvFlowPhase.MID_QUIZ -> {
+                        skipTvMidQuizAndResume()
+                        return
+                    }
+                    TvFlowPhase.PRE_STUDY -> {
+                        finishToLibrary()
+                        return
+                    }
+                    TvFlowPhase.END_QUIZ, TvFlowPhase.COMPLETED -> {
+                        finishToLibrary()
+                        return
+                    }
+                    else -> {
+                        finishToLibrary()
+                        return
+                    }
+                }
+            }
+            if (TvMode.isTelevision(this@VideoLessonActivity)) {
+                // 电视端返回键是“先退回观看，再退出”：控制条还在时先收起并恢复播放；
+                // 控制条已收起、正在看动画时直接退出并记住进度，不再弹确认框打断。
+                if (tvControlsVisible) {
+                    returnToTvPlaybackFromControls()
+                } else {
+                    finishToLibrary()
+                }
+                return
+            }
+            // 手机/平板保留退出确认，避免孩子误触丢进度。
+            confirmExitPlayback()
+        }
+    }
+
+    private fun returnToTvPlaybackFromControls() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        cancelTvControlsAutoHide()
+        setTvControlsVisible(false)
+        if (player?.isPlaying != true) {
+            if (blockVideoIfNeeded()) {
+                setTvControlsVisible(true)
+                return
+            }
+            player?.play()
+        }
+        tvFlowHandler.post {
+            if (!::binding.isInitialized || tvFlowOverlayVisible || tvWordOverlayVisible) {
+                return@post
+            }
+            if (!tvControlsVisible) {
+                binding.videoLessonStage.requestFocus()
+            }
         }
     }
 
@@ -313,11 +471,19 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonPlay.contentDescription = getString(
                 if (isPlaying) R.string.video_pause else R.string.video_play
             )
+            if (tvFlowOverlayVisible) {
+                if (isPlaying) playbackStarted = true
+                cancelTvControlsAutoHide()
+                return
+            }
             if (isPlaying) {
                 playbackStarted = true
                 hidePlaybackControls()
             } else {
                 showPlaybackControls()
+                if (TvMode.isTelevision(this@VideoLessonActivity) && !tvWordOverlayVisible) {
+                    ensureTvPauseFocus()
+                }
             }
         }
 
@@ -401,6 +567,20 @@ class VideoLessonActivity : AppCompatActivity() {
             )
             pendingRestoredRecordingPath = savedInstanceState.getString(STATE_RECORDING_PATH)
             recordingPath = pendingRestoredRecordingPath
+            restoredTvFlowPhase = savedInstanceState.getString(STATE_TV_FLOW_PHASE)
+                ?.let { name -> runCatching { TvFlowPhase.valueOf(name) }.getOrNull() }
+                ?: TvFlowPhase.NONE
+            restoredMidQuizSegmentId = savedInstanceState.getString(STATE_MID_QUIZ_SEGMENT_ID)
+            restoredMidQuizAnswered = savedInstanceState.getBoolean(STATE_MID_QUIZ_ANSWERED, false)
+            restoredMidQuizWrongAttempts = savedInstanceState.getInt(STATE_MID_QUIZ_WRONG, 0)
+            restoredPreStudyRemainingMs = savedInstanceState.getLong(
+                STATE_PRE_STUDY_REMAINING_MS,
+                0L
+            )
+            if (savedInstanceState.containsKey(STATE_MID_QUIZ_ANCHOR_MS)) {
+                midQuizAnchorMs = savedInstanceState.getLong(STATE_MID_QUIZ_ANCHOR_MS, 0L)
+                midQuizAnchorRestored = true
+            }
             val savedRecordings = savedInstanceState.getBundle(STATE_CUE_RECORDINGS)
             if (savedRecordings != null) {
                 val restored = mutableMapOf<String, String>()
@@ -410,7 +590,9 @@ class VideoLessonActivity : AppCompatActivity() {
                 pendingRestoredCueRecordings = restored
             }
         } else {
-            pendingSeekMs = intent.getLongExtra(EXTRA_SEEK_MS, -1L).takeIf { it >= 0L }
+            val explicitSeek = intent.getLongExtra(EXTRA_SEEK_MS, -1L)
+            pendingSeekMs = explicitSeek.takeIf { it >= 0L }
+            freshEntry = explicitSeek < 0L
         }
         val savedQuality = AppPreferences.getVideoQualityPreference(this)
         if (savedQuality == "AUTO") {
@@ -584,6 +766,27 @@ class VideoLessonActivity : AppCompatActivity() {
         tvWordExampleZh = findViewById(R.id.tv_word_example_zh)
         tvWordAddButton = findViewById(R.id.tv_word_add_button)
         tvWordCloseButton = findViewById(R.id.tv_word_close_button)
+        tvFlowOverlay = findViewById(R.id.tv_flow_overlay)
+        tvFlowCard = findViewById(R.id.tv_flow_card)
+        tvFlowTag = findViewById(R.id.tv_flow_tag)
+        tvFlowHint = findViewById(R.id.tv_flow_hint)
+        tvFlowTitle = findViewById(R.id.tv_flow_title)
+        tvFlowBody = findViewById(R.id.tv_flow_body)
+        tvFlowWords = findViewById(R.id.tv_flow_words)
+        tvFlowQuiz = findViewById(R.id.tv_flow_quiz)
+        tvFlowPrompt = findViewById(R.id.tv_flow_prompt)
+        tvFlowOptions = findViewById(R.id.tv_flow_options)
+        tvFlowFeedback = findViewById(R.id.tv_flow_feedback)
+        tvFlowProgress = findViewById(R.id.tv_flow_progress)
+        tvFlowActions = findViewById(R.id.tv_flow_actions)
+        tvFlowPrimary = findViewById(R.id.tv_flow_primary)
+        tvFlowSecondary = findViewById(R.id.tv_flow_secondary)
+        tvVideoOsd = findViewById(R.id.tv_video_osd)
+        tvFlowOverlay?.isVisible = false
+        tvFlowPrimary?.setOnClickListener { tvFlowPrimaryAction?.invoke() }
+        tvFlowSecondary?.setOnClickListener { tvFlowSecondaryAction?.invoke() }
+        tvFlowPrimary?.let { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
+        tvFlowSecondary?.let { TvFocusStyler.install(it, TvFocusStyler.BUTTON_FOCUS_SCALE) }
 
         findViewById<View?>(R.id.tv_video_top_back)?.let { back ->
             back.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
@@ -632,6 +835,18 @@ class VideoLessonActivity : AppCompatActivity() {
             focusTvMissingActionIfNeeded()
             return
         }
+        if (tvFlowOverlayVisible) {
+            val current = currentFocus
+            if (current != null && current.isShown && isDescendantOfView(current, tvFlowOverlay)) {
+                return
+            }
+            val target = tvFlowInitialFocus?.takeIf { it.isShown }
+                ?: tvFlowPrimary?.takeIf { it.isShown }
+                ?: tvFlowSecondary?.takeIf { it.isShown }
+                ?: return
+            if (!target.requestFocus()) target.requestFocusFromTouch()
+            return
+        }
         val current = currentFocus
         if (current != null && current.isShown) return
         if (tvWordOverlayVisible) {
@@ -678,9 +893,22 @@ class VideoLessonActivity : AppCompatActivity() {
             firstResume = false
         } else {
             viewModel.refresh()
+            if (awaitingEndQuizResult) {
+                awaitingEndQuizResult = false
+                evaluateQuizReturnOnRender = true
+            }
+            if (tvFlowPhase == TvFlowPhase.PRE_STUDY && tvFlowOverlayVisible) {
+                tvFlowHandler.removeCallbacks(preStudyTick)
+                tvFlowHandler.postDelayed(preStudyTick, TV_PRE_STUDY_TICK_MS)
+            }
+            if (tvFlowPhase == TvFlowPhase.MID_QUIZ && tvFlowOverlayVisible && midQuizAnswered) {
+                scheduleMidQuizAutoContinue()
+            }
         }
         if (::binding.isInitialized) {
-            if (player?.isPlaying == true) hidePlaybackControls() else showPlaybackControls()
+            if (!tvFlowOverlayVisible && !tvWordOverlayVisible) {
+                if (player?.isPlaying == true) hidePlaybackControls() else showPlaybackControls()
+            }
         }
     }
 
@@ -697,6 +925,11 @@ class VideoLessonActivity : AppCompatActivity() {
         if (isRecording) finishRecording()
         stopMinePlayback()
         player?.pause()
+        if (tvFlowPhase == TvFlowPhase.PRE_STUDY) {
+            tvFlowHandler.removeCallbacks(preStudyTick)
+        }
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        savePositionNow(force = true)
         if (::binding.isInitialized) binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         super.onPause()
@@ -721,6 +954,15 @@ class VideoLessonActivity : AppCompatActivity() {
             binding.videoLessonFollowPanel.isVisible
         )
         outState.putString(STATE_RECORDING_PATH, recordingPath)
+        outState.putString(STATE_TV_FLOW_PHASE, tvFlowPhase.name)
+        outState.putString(
+            STATE_MID_QUIZ_SEGMENT_ID,
+            activeMidQuizSegment?.id ?: restoredMidQuizSegmentId
+        )
+        outState.putBoolean(STATE_MID_QUIZ_ANSWERED, midQuizAnswered)
+        outState.putInt(STATE_MID_QUIZ_WRONG, midQuizWrongAttempts)
+        outState.putLong(STATE_PRE_STUDY_REMAINING_MS, preStudyRemainingMs)
+        outState.putLong(STATE_MID_QUIZ_ANCHOR_MS, midQuizAnchorMs)
         val recordings = Bundle()
         cueRecordings.forEach { (key, value) -> recordings.putString(key, value) }
         outState.putBundle(STATE_CUE_RECORDINGS, recordings)
@@ -735,7 +977,13 @@ class VideoLessonActivity : AppCompatActivity() {
         usageDialog = null
         aiProgressDialog?.dismiss()
         aiProgressDialog = null
+        exitDialog?.dismiss()
+        exitDialog = null
+        tvFlowHandler.removeCallbacks(preStudyTick)
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        tvOsdHandler.removeCallbacks(tvOsdHideRunnable)
         if (::binding.isInitialized) binding.videoLessonPlay.removeCallbacks(hideControlsRunnable)
+        savePositionNow(force = true)
         stopMinePlayback()
         if (isRecording) {
             isRecording = false
@@ -833,6 +1081,7 @@ class VideoLessonActivity : AppCompatActivity() {
         if (!firstFrameRendered) maybeLoadPoster(detail.summary)
         val index = currentCueIndex.coerceIn(0, timeline.size - 1)
         applyCueIndex(detail, index)
+        maybeEvaluateQuizReturn(detail)
         requestTvInitialFocus()
     }
 
@@ -868,8 +1117,44 @@ class VideoLessonActivity : AppCompatActivity() {
         if (isRecording) finishRecording()
         stopMinePlayback()
         followModelPlaying = false
+        val hadPreparedBefore = preparedVideoUri != null
+        val previousPosition = if (hadPreparedBefore) {
+            (player?.currentPositionMs ?: 0L).coerceAtLeast(0L)
+        } else {
+            0L
+        }
         preparedVideoUri = detail.summary.videoUri
-        val startPositionMs = (pendingSeekMs ?: 0L).coerceAtLeast(0L)
+        val totalDuration = timelineDurationMs(detail)
+        val startPositionMs = when {
+            pendingSeekMs != null -> pendingSeekMs!!.coerceAtLeast(0L)
+            hadPreparedBefore && resumeApplied -> previousPosition
+            !resumeApplied -> {
+                resumeApplied = true
+                val saved = detail.summary.lastPositionMs
+                val resumable = saved >= RESUME_MIN_POSITION_MS &&
+                    saved < totalDuration - RESUME_END_GUARD_MS &&
+                    !detail.summary.completed &&
+                    !detail.episodeQuizPassed
+                if (resumable) {
+                    resumeHintPending = true
+                    saved
+                } else {
+                    0L
+                }
+            }
+            else -> 0L
+        }
+        resumeApplied = true
+        startPositionForSessionMs = startPositionMs
+        if (!hadPreparedBefore && !midQuizAnchorRestored) {
+            midQuizAnchorMs = startPositionMs
+        }
+        midQuizAnchorRestored = false
+        lastObservedPositionMs = startPositionMs
+        videoEndReached = false
+        endQuizLaunched = false
+        awaitingEndQuizResult = false
+        evaluateQuizReturnOnRender = false
         val startIndex = when {
             timeline.size == 0 -> 0
             startPositionMs > 0L -> timeline.indexAt(startPositionMs)
@@ -898,7 +1183,7 @@ class VideoLessonActivity : AppCompatActivity() {
         binding.videoLessonPoster.isVisible = true
         maybeLoadPoster(detail.summary)
         maybeGenerateLessonThumbnail(detail.summary)
-        val total = timelineDurationMs(detail)
+        val total = totalDuration
         val startProgress = startPositionMs.coerceIn(0L, total)
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         binding.videoLessonSeek.max = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
@@ -1107,10 +1392,63 @@ class VideoLessonActivity : AppCompatActivity() {
         pendingSeekMs = null
         pendingRestoreCueIndex = null
         if (loopEnabled) applyPlaybackRangeForCurrentCue()
+        val detail = viewModel.state.value.detail ?: return
+        if (!TvMode.isTelevision(this)) {
+            if (resumePlaybackOnPrepare) {
+                resumePlaybackOnPrepare = false
+                freshEntry = false
+                autoPlayStartedOnce = true
+                tvFlowPhase = TvFlowPhase.PLAYING
+                if (!blockVideoIfNeeded()) player?.play()
+            } else if (freshEntry && !autoPlayStartedOnce) {
+                freshEntry = false
+                autoPlayStartedOnce = true
+                tvFlowPhase = TvFlowPhase.PLAYING
+                if (blockVideoIfNeeded()) return
+                showResumeHintIfPending()
+                player?.play()
+            }
+            return
+        }
+        if (restoredTvFlowPhase != TvFlowPhase.NONE) {
+            val phase = restoredTvFlowPhase
+            restoredTvFlowPhase = TvFlowPhase.NONE
+            restoreTvFlowPhase(detail, phase)
+            return
+        }
+        if (tvFlowPhase != TvFlowPhase.NONE && tvFlowPhase != TvFlowPhase.PLAYING) return
+        if (freshEntry && !autoPlayStartedOnce) {
+            freshEntry = false
+            if (!detail.episodeQuizPassed && !detail.summary.completed &&
+                startPositionForSessionMs < RESUME_MIN_POSITION_MS
+            ) {
+                showTvPreStudy(detail)
+            } else {
+                autoPlayStartedOnce = true
+                tvFlowPhase = TvFlowPhase.PLAYING
+                if (!blockVideoIfNeeded()) {
+                    showResumeHintIfPending()
+                    player?.play()
+                }
+            }
+            return
+        }
         if (resumePlaybackOnPrepare) {
             resumePlaybackOnPrepare = false
-            player?.play()
+            autoPlayStartedOnce = true
+            tvFlowPhase = TvFlowPhase.PLAYING
+            if (!blockVideoIfNeeded()) player?.play()
+            return
         }
+        if (tvFlowPhase == TvFlowPhase.NONE) {
+            tvFlowPhase = TvFlowPhase.PLAYING
+        }
+    }
+
+    private fun showResumeHintIfPending() {
+        if (!resumeHintPending) return
+        resumeHintPending = false
+        Toast.makeText(this, R.string.video_lesson_resumed_from, Toast.LENGTH_SHORT).show()
     }
 
     private fun maybeLoadPoster(summary: LessonSummary) {
@@ -1719,6 +2057,9 @@ class VideoLessonActivity : AppCompatActivity() {
         (tvTopOverlay as? ViewGroup)?.descendantFocusability = focusability
         (tvBottomOverlay as? ViewGroup)?.descendantFocusability = focusability
         binding.videoLessonStage.isFocusable = !blocked
+        binding.videoLessonStage.isFocusableInTouchMode = false
+        binding.videoLessonPlay.isFocusable = !blocked
+        binding.videoLessonPlay.isFocusableInTouchMode = false
     }
 
     private fun setTvControlsVisible(visible: Boolean) {
@@ -1738,9 +2079,15 @@ class VideoLessonActivity : AppCompatActivity() {
             ensureTvWordStripForCurrentCue()
             refreshTvSubtitle()
             if (player?.isPlaying == true) scheduleTvControlsAutoHide() else cancelTvControlsAutoHide()
-            if (!tvWordOverlayVisible) {
+            if (!tvWordOverlayVisible && !tvFlowOverlayVisible) {
                 val current = currentFocus
-                if (current == null || !current.isShown) focusTvPlayButton()
+                if (current == null || !current.isShown ||
+                    current === binding.videoLessonStage ||
+                    current === binding.videoLessonPlayer ||
+                    current === binding.videoLessonPoster
+                ) {
+                    focusTvPlayButton()
+                }
             }
         } else {
             cancelTvControlsAutoHide()
@@ -1784,8 +2131,34 @@ class VideoLessonActivity : AppCompatActivity() {
 
     private fun focusTvPlayButton() {
         val play = binding.videoLessonPlay
-        if (!play.isShown) return
+        if (!play.isShown || !play.isFocusable) return
         if (!play.requestFocus()) play.requestFocusFromTouch()
+    }
+
+    private fun focusTvTopControl() {
+        if (!tvControlsVisible) return
+        val back = findViewById<View?>(R.id.tv_video_top_back)?.takeIf { it.isShown } ?: return
+        if (!back.requestFocus()) back.requestFocusFromTouch()
+    }
+
+    private fun ensureTvPauseFocus() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (tvFlowOverlayVisible || tvWordOverlayVisible || exitDialog?.isShowing == true) return
+        if (!tvControlsVisible) return
+        val current = currentFocus
+        if (current == null || !current.isShown ||
+            current === binding.videoLessonStage ||
+            current === binding.videoLessonPlayer ||
+            current === binding.videoLessonPoster
+        ) {
+            binding.videoLessonPlay.post {
+                if (::binding.isInitialized && !tvFlowOverlayVisible &&
+                    !tvWordOverlayVisible && tvControlsVisible
+                ) {
+                    focusTvPlayButton()
+                }
+            }
+        }
     }
 
     private fun focusFirstTvWord() {
@@ -1808,7 +2181,773 @@ class VideoLessonActivity : AppCompatActivity() {
         return false
     }
 
+    // ---- 学习流程浮层：看前看点 → 正片 → 片中小考点 → 片尾考题 → 完成 ----
+
+    private fun showTvFlowOverlay(phase: TvFlowPhase) {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        val wasVisible = tvFlowOverlayVisible
+        tvFlowPhase = phase
+        tvFlowOverlayVisible = true
+        cancelTvControlsAutoHide()
+        tvFlowHandler.removeCallbacks(preStudyTick)
+        setTvBackgroundFocusBlocked(true)
+        val overlay = tvFlowOverlay ?: return
+        overlay.isVisible = true
+        overlay.alpha = 1f
+        if (!wasVisible) {
+            overlay.animate().cancel()
+            val card = tvFlowCard
+            if (card != null) {
+                card.animate().cancel()
+                card.alpha = 0f
+                card.translationY = 18f * resources.displayMetrics.density
+                card.animate().alpha(1f).translationY(0f).setDuration(180L).start()
+            } else {
+                overlay.alpha = 0f
+                overlay.animate().alpha(1f).setDuration(150L).start()
+            }
+        } else {
+            tvFlowCard?.alpha = 1f
+            tvFlowCard?.translationY = 0f
+        }
+    }
+
+    private fun hideTvFlowOverlay() {
+        tvFlowHandler.removeCallbacks(preStudyTick)
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        tvFlowOverlayVisible = false
+        tvFlowOverlay?.animate()?.cancel()
+        tvFlowOverlay?.isVisible = false
+        tvFlowOverlay?.alpha = 1f
+        tvFlowCard?.animate()?.cancel()
+        tvFlowCard?.alpha = 1f
+        tvFlowCard?.translationY = 0f
+        tvFlowPrimaryAction = null
+        tvFlowSecondaryAction = null
+        tvFlowInitialFocus = null
+        clearTvFlowOptions()
+        if (::binding.isInitialized) setTvBackgroundFocusBlocked(false)
+    }
+
+    private fun clearTvFlowOptions() {
+        tvFlowOptions?.removeAllViews()
+        midQuizOptionButtons.clear()
+    }
+
+    private fun focusTvFlowTarget(target: View?) {
+        val view = target ?: return
+        view.post {
+            if (!::binding.isInitialized || !tvFlowOverlayVisible) return@post
+            if (view.isShown) {
+                if (!view.requestFocus()) view.requestFocusFromTouch()
+            }
+        }
+    }
+
+    private fun bindTvFlowWords(entries: List<LexiconEntry>) {
+        val container = tvFlowWords ?: return
+        container.removeAllViews()
+        container.isVisible = entries.isNotEmpty()
+        if (entries.isEmpty()) return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        val white = ContextCompat.getColor(this, R.color.text_on_media)
+        val soft = ContextCompat.getColor(this, R.color.tv_flow_text_soft)
+        val accent = ContextCompat.getColor(this, R.color.tv_flow_accent)
+        entries.chunked(2).forEach { rowEntries ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            rowEntries.forEachIndexed { column, entry ->
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ContextCompat.getDrawable(context, R.drawable.bg_tv_flow_word)
+                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ).apply {
+                        if (column == 0) marginEnd = dp(4) else marginStart = dp(4)
+                    }
+                }
+                val hasEmoji = !entry.emoji.isNullOrBlank()
+                if (hasEmoji) {
+                    cell.addView(TextView(this).apply {
+                        text = entry.emoji
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                        gravity = Gravity.CENTER
+                        layoutParams = LinearLayout.LayoutParams(dp(30), dp(34))
+                    })
+                }
+                val wordColumn = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ).apply { if (hasEmoji) marginStart = dp(8) }
+                }
+                wordColumn.addView(TextView(this).apply {
+                    text = entry.word
+                    setTextColor(white)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                val phonetic = entry.phonetic?.takeIf { it.isNotBlank() }
+                if (phonetic != null) {
+                    wordColumn.addView(TextView(this).apply {
+                        text = if (phonetic.startsWith("/")) phonetic else "/$phonetic/"
+                        setTextColor(soft)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                }
+                cell.addView(wordColumn)
+                cell.addView(TextView(this).apply {
+                    text = entry.meaningZh
+                    setTextColor(accent)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = dp(8) }
+                })
+                row.addView(cell)
+            }
+            if (rowEntries.size == 1) {
+                row.addView(
+                    View(this),
+                    LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(4) }
+                )
+            }
+            container.addView(row)
+        }
+    }
+
+    /** 片前只做“看点预告”：优先挑出后面小考会考到的词，让孩子带着注意点看动画。 */
+    private fun preStudyKeywords(detail: LessonDetail): List<LexiconEntry> {
+        val entries = ArrayList<LexiconEntry>()
+        val seen = HashSet<String>()
+        fun add(entry: LexiconEntry?) {
+            if (entry == null || entries.size >= 4) return
+            if (seen.add(entry.word.lowercase())) entries.add(entry)
+        }
+        detail.segments.forEach { segment ->
+            val quizWord = segment.quiz.firstOrNull()?.word
+            add(segment.keywords.firstOrNull { it.word.equals(quizWord, ignoreCase = true) })
+            add(segment.keywords.firstOrNull())
+        }
+        if (entries.size < 4) {
+            detail.segments.forEach { segment -> segment.keywords.forEach(::add) }
+        }
+        return entries
+    }
+
+    private fun showTvPreStudy(detail: LessonDetail, restoredRemainingMs: Long = 0L) {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        player?.pause()
+        showTvFlowOverlay(TvFlowPhase.PRE_STUDY)
+        tvFlowTag?.setText(R.string.tv_flow_prestudy_tag)
+        tvFlowHint?.isVisible = false
+        tvFlowTitle?.isVisible = true
+        tvFlowTitle?.setText(R.string.tv_flow_prestudy_title)
+        tvFlowBody?.isVisible = true
+        bindTvFlowWords(preStudyKeywords(detail))
+        tvFlowQuiz?.isVisible = false
+        tvFlowProgress?.isVisible = true
+        tvFlowProgress?.max = 100
+        tvFlowActions?.isVisible = true
+        tvFlowPrimary?.isVisible = true
+        tvFlowPrimary?.setText(R.string.tv_flow_prestudy_start)
+        tvFlowPrimaryAction = { finishTvPreStudy() }
+        tvFlowSecondary?.isVisible = false
+        tvFlowSecondaryAction = null
+        tvFlowInitialFocus = tvFlowPrimary
+        preStudyRemainingMs = if (restoredRemainingMs > 0L) {
+            restoredRemainingMs.coerceAtMost(TV_PRE_STUDY_SECONDS * 1000L)
+        } else {
+            TV_PRE_STUDY_SECONDS * 1000L
+        }
+        val total = (TV_PRE_STUDY_SECONDS * 1000L).coerceAtLeast(1L)
+        tvFlowProgress?.progress = ((preStudyRemainingMs * 100) / total).toInt().coerceIn(0, 100)
+        val seconds = ((preStudyRemainingMs + 999L) / 1000L).toInt().coerceAtLeast(1)
+        tvFlowBody?.text = getString(R.string.tv_flow_prestudy_body, seconds)
+        focusTvFlowTarget(tvFlowPrimary)
+        tvFlowHandler.removeCallbacks(preStudyTick)
+        tvFlowHandler.postDelayed(preStudyTick, TV_PRE_STUDY_TICK_MS)
+    }
+
+    private fun finishTvPreStudy() {
+        if (tvFlowPhase != TvFlowPhase.PRE_STUDY) return
+        tvFlowHandler.removeCallbacks(preStudyTick)
+        preStudyRemainingMs = 0L
+        hideTvFlowOverlay()
+        tvFlowPhase = TvFlowPhase.PLAYING
+        freshEntry = false
+        autoPlayStartedOnce = true
+        if (!blockVideoIfNeeded()) {
+            player?.play()
+        }
+        tvFlowHandler.post {
+            if (!::binding.isInitialized || tvFlowOverlayVisible || tvWordOverlayVisible) {
+                return@post
+            }
+            if (player?.isPlaying == true && !tvControlsVisible) {
+                binding.videoLessonStage.requestFocus()
+            } else {
+                ensureTvFocus()
+            }
+        }
+    }
+
+    private fun formatTvQuizPrompt(question: QuizQuestion): CharSequence {
+        val prompt = question.prompt
+        val newline = prompt.indexOf('\n')
+        if (newline < 0) return prompt
+        val styled = SpannableStringBuilder(prompt)
+        styled.setSpan(
+            android.text.style.RelativeSizeSpan(0.72f),
+            newline + 1,
+            prompt.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        styled.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, R.color.tv_flow_text_soft)),
+            newline + 1,
+            prompt.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return styled
+    }
+
+    private fun showTvMidQuizOverlay(segment: SegmentContent, question: QuizQuestion) {
+        showTvFlowOverlay(TvFlowPhase.MID_QUIZ)
+        tvFlowTag?.setText(R.string.tv_flow_mid_quiz_tag)
+        tvFlowHint?.isVisible = !midQuizAnswered
+        tvFlowHint?.setText(R.string.tv_flow_mid_quiz_hint)
+        tvFlowTitle?.isVisible = false
+        tvFlowBody?.isVisible = false
+        tvFlowWords?.isVisible = false
+        tvFlowQuiz?.isVisible = true
+        tvFlowProgress?.isVisible = false
+        tvFlowActions?.isVisible = false
+        tvFlowPrimary?.isVisible = false
+        tvFlowPrimaryAction = null
+        tvFlowSecondary?.isVisible = false
+        tvFlowSecondaryAction = null
+        tvFlowPrompt?.text = formatTvQuizPrompt(question)
+        tvFlowFeedback?.isVisible = false
+        tvFlowFeedback?.text = ""
+        clearTvFlowOptions()
+        val container = tvFlowOptions ?: return
+        val density = resources.displayMetrics.density
+        val rowTopMargin = (8 * density).toInt()
+        val columnGap = (5 * density).toInt()
+        val labels = intArrayOf(
+            R.string.quiz_answer_a,
+            R.string.quiz_answer_b,
+            R.string.quiz_answer_c,
+            R.string.quiz_answer_d
+        )
+        val options = question.options
+        var row: LinearLayout? = null
+        options.forEachIndexed { index, optionText ->
+            val column = index % 2
+            if (column == 0) {
+                row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = rowTopMargin }
+                }
+                container.addView(row)
+            }
+            val parent = row ?: return@forEachIndexed
+            val option = layoutInflater.inflate(
+                R.layout.view_tv_flow_option,
+                parent,
+                false
+            ) as MaterialButton
+            option.text = if (index < labels.size) {
+                getString(labels[index]) + ". " + optionText
+            } else {
+                optionText
+            }
+            option.layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                if (column == 0) marginEnd = columnGap else marginStart = columnGap
+            }
+            option.setOnClickListener { onTvMidQuizOptionSelected(index) }
+            TvFocusStyler.install(option, 1.03f)
+            parent.addView(option)
+            midQuizOptionButtons.add(option)
+            if (column == 1 || index == options.lastIndex) {
+                if (column == 0) {
+                    parent.addView(
+                        View(this),
+                        LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = columnGap }
+                    )
+                }
+                row = null
+            }
+        }
+        updateTvMidQuizOptionColors(null, answered = false)
+        if (midQuizAnswered) {
+            applyTvMidQuizAnsweredState(firstTryCorrect = midQuizWrongAttempts == 0)
+        } else {
+            tvFlowInitialFocus = midQuizOptionButtons.firstOrNull()
+            focusTvFlowTarget(tvFlowInitialFocus)
+        }
+    }
+
+    private fun updateTvMidQuizOptionColors(selectedIndex: Int?, answered: Boolean) {
+        val question = activeMidQuizQuestion ?: return
+        val neutralBg = ContextCompat.getColor(this, R.color.tv_flow_option)
+        val neutralStroke = ContextCompat.getColor(this, R.color.tv_flow_option_stroke)
+        val neutralText = ContextCompat.getColor(this, R.color.text_on_media)
+        val correctBg = ContextCompat.getColor(this, R.color.tv_flow_correct)
+        val correctStroke = ContextCompat.getColor(this, R.color.tv_flow_correct_stroke)
+        val correctText = ContextCompat.getColor(this, R.color.tv_flow_correct_text)
+        val wrongBg = ContextCompat.getColor(this, R.color.tv_flow_wrong)
+        val wrongStroke = ContextCompat.getColor(this, R.color.tv_flow_wrong_stroke)
+        val wrongText = ContextCompat.getColor(this, R.color.tv_flow_wrong_text)
+        midQuizOptionButtons.forEachIndexed { index, button ->
+            when {
+                answered && index == question.answerIndex -> {
+                    button.backgroundTintList = ColorStateList.valueOf(correctBg)
+                    button.strokeColor = ColorStateList.valueOf(correctStroke)
+                    button.setTextColor(correctText)
+                }
+                !answered && index == selectedIndex -> {
+                    button.backgroundTintList = ColorStateList.valueOf(wrongBg)
+                    button.strokeColor = ColorStateList.valueOf(wrongStroke)
+                    button.setTextColor(wrongText)
+                }
+                else -> {
+                    button.backgroundTintList = ColorStateList.valueOf(neutralBg)
+                    button.strokeColor = ColorStateList.valueOf(neutralStroke)
+                    button.setTextColor(neutralText)
+                }
+            }
+            button.alpha = if (answered && index != question.answerIndex) 0.45f else 1f
+        }
+    }
+
+    private fun scheduleMidQuizAutoContinue() {
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        tvFlowHandler.postDelayed(midQuizAutoContinueRunnable, TV_MID_QUIZ_AUTO_CONTINUE_MS)
+    }
+
+    private fun applyTvMidQuizAnsweredState(firstTryCorrect: Boolean) {
+        midQuizOptionButtons.forEach { button -> button.isClickable = false }
+        updateTvMidQuizOptionColors(activeMidQuizQuestion?.answerIndex, answered = true)
+        tvFlowFeedback?.isVisible = true
+        tvFlowFeedback?.setText(
+            if (firstTryCorrect) R.string.tv_flow_mid_quiz_correct_first
+            else R.string.tv_flow_mid_quiz_correct_retry
+        )
+        tvFlowFeedback?.setTextColor(ContextCompat.getColor(this, R.color.tv_flow_correct_text))
+        tvFlowHint?.isVisible = false
+        tvFlowActions?.isVisible = false
+        tvFlowPrimary?.isVisible = false
+        tvFlowPrimaryAction = null
+        tvFlowSecondary?.isVisible = false
+        tvFlowSecondaryAction = null
+        // 答对只给一句轻反馈，1 秒后自动回到动画，不要求孩子再找“继续”按钮。
+        scheduleMidQuizAutoContinue()
+    }
+
+    private fun onTvMidQuizOptionSelected(index: Int) {
+        if (midQuizAnswered) return
+        val question = activeMidQuizQuestion ?: return
+        val segment = activeMidQuizSegment ?: return
+        if (index == question.answerIndex) {
+            midQuizAnswered = true
+            val firstTry = if (midQuizWrongAttempts == 0) 1 else 0
+            if (!segment.completed) {
+                viewModel.completeSegment(segment.id, firstTry, 1)
+            }
+            applyTvMidQuizAnsweredState(firstTryCorrect = firstTry == 1)
+        } else {
+            midQuizWrongAttempts++
+            updateTvMidQuizOptionColors(index, answered = false)
+            tvFlowFeedback?.isVisible = true
+            tvFlowFeedback?.setText(R.string.tv_flow_mid_quiz_wrong)
+            tvFlowFeedback?.setTextColor(ContextCompat.getColor(this, R.color.tv_flow_wrong_text))
+        }
+    }
+
+    private fun enterTvMidQuiz(
+        segment: SegmentContent,
+        savedPositionMs: Long,
+        restored: Boolean = false
+    ) {
+        val question = segment.quiz.firstOrNull() ?: return
+        if (!restored) {
+            midQuizWrongAttempts = 0
+            midQuizAnswered = false
+        }
+        activeMidQuizSegment = segment
+        activeMidQuizQuestion = question
+        midQuizResumePositionMs = savedPositionMs.coerceAtLeast(0L)
+        midQuizContinuityPos = midQuizResumePositionMs
+        if (tvFlowOverlayVisible && tvFlowPhase == TvFlowPhase.MID_QUIZ) return
+        player?.pause()
+        cancelTvControlsAutoHide()
+        setTvControlsVisible(false)
+        showTvMidQuizOverlay(segment, question)
+    }
+
+    private fun continueTvMidQuiz() {
+        if (!tvFlowOverlayVisible || tvFlowPhase != TvFlowPhase.MID_QUIZ) return
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        val resumePos = midQuizResumePositionMs.coerceAtLeast(0L)
+        hideTvFlowOverlay()
+        tvFlowPhase = TvFlowPhase.PLAYING
+        clearActiveMidQuiz()
+        lastObservedPositionMs = resumePos
+        val detail = viewModel.state.value.detail
+        if (detail != null && timeline.size > 0) {
+            applyCueIndex(detail, timeline.indexAt(resumePos).coerceIn(0, timeline.size - 1))
+        }
+        player?.seekTo(resumePos)
+        if (blockVideoIfNeeded()) {
+            setTvControlsVisible(true)
+            focusTvPlayButton()
+            return
+        }
+        player?.play()
+        tvFlowHandler.post {
+            if (!::binding.isInitialized || tvFlowOverlayVisible || tvWordOverlayVisible) {
+                return@post
+            }
+            if (player?.isPlaying == true && !tvControlsVisible) {
+                binding.videoLessonStage.requestFocus()
+            } else {
+                ensureTvFocus()
+            }
+        }
+    }
+
+    private fun skipTvMidQuizAndResume() {
+        if (!tvFlowOverlayVisible || tvFlowPhase != TvFlowPhase.MID_QUIZ) return
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        if (!midQuizAnswered) {
+            activeMidQuizSegment?.let { segment ->
+                if (!segment.completed) {
+                    viewModel.completeSegment(segment.id, 0, 1)
+                }
+            }
+        }
+        continueTvMidQuiz()
+    }
+
+    private fun clearActiveMidQuiz() {
+        tvFlowHandler.removeCallbacks(midQuizAutoContinueRunnable)
+        activeMidQuizSegment = null
+        activeMidQuizQuestion = null
+        midQuizWrongAttempts = 0
+        midQuizAnswered = false
+        midQuizResumePositionMs = 0L
+        midQuizContinuityPos = 0L
+    }
+
+    private fun showTvEndQuizOverlay() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (tvFlowOverlayVisible && tvFlowPhase == TvFlowPhase.END_QUIZ) {
+            focusTvFlowTarget(tvFlowPrimary)
+            return
+        }
+        if (tvFlowOverlayVisible && tvFlowPhase == TvFlowPhase.COMPLETED) return
+        videoEndReached = true
+        cancelTvControlsAutoHide()
+        player?.pause()
+        showTvFlowOverlay(TvFlowPhase.END_QUIZ)
+        tvFlowTag?.setText(R.string.tv_flow_end_quiz_tag)
+        tvFlowHint?.isVisible = false
+        tvFlowTitle?.isVisible = true
+        tvFlowTitle?.setText(R.string.tv_flow_end_quiz_title)
+        tvFlowBody?.isVisible = true
+        tvFlowBody?.setText(R.string.tv_flow_end_quiz_body)
+        tvFlowWords?.isVisible = false
+        tvFlowQuiz?.isVisible = false
+        tvFlowProgress?.isVisible = false
+        tvFlowActions?.isVisible = true
+        tvFlowPrimary?.isVisible = true
+        tvFlowPrimary?.setText(R.string.tv_flow_end_quiz_start)
+        tvFlowPrimaryAction = { startTvEndQuiz() }
+        tvFlowSecondary?.isVisible = true
+        tvFlowSecondary?.setText(R.string.tv_flow_end_quiz_back)
+        tvFlowSecondaryAction = { finishToLibrary() }
+        tvFlowInitialFocus = tvFlowPrimary
+        focusTvFlowTarget(tvFlowPrimary)
+    }
+
+    private fun startTvEndQuiz() {
+        if (!TvMode.isTelevision(this) || awaitingEndQuizResult) return
+        awaitingEndQuizResult = true
+        endQuizLaunched = true
+        val snapshot = viewModel.state.value.detail
+        lifecycleScope.launch {
+            val current = viewModel.state.value.detail ?: snapshot
+            current?.segments?.filter { !it.completed }?.forEach { segment ->
+                runCatching {
+                    lessonRepository.completeSegment(lessonId, segment.id, 0, 0)
+                }
+            }
+            if (isFinishing || isDestroyed) {
+                awaitingEndQuizResult = false
+                return@launch
+            }
+            viewModel.refresh()
+            val launched = runCatching {
+                startActivity(
+                    Intent(this@VideoLessonActivity, VideoQuizActivity::class.java)
+                        .putExtra(VideoQuizActivity.EXTRA_LESSON_ID, lessonId)
+                        .putExtra(VideoQuizActivity.EXTRA_MODE, QuizMode.EPISODE.name)
+                )
+            }.isSuccess
+            if (!launched) awaitingEndQuizResult = false
+        }
+    }
+
+    private fun maybeEvaluateQuizReturn(detail: LessonDetail) {
+        if (!evaluateQuizReturnOnRender) return
+        evaluateQuizReturnOnRender = false
+        if (!TvMode.isTelevision(this)) return
+        if (detail.episodeQuizPassed) {
+            showTvCompletedOverlay()
+        } else {
+            videoEndReached = true
+            showTvEndQuizOverlay()
+        }
+    }
+
+    private fun showTvCompletedOverlay() {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        if (tvFlowOverlayVisible && tvFlowPhase == TvFlowPhase.COMPLETED) {
+            focusTvFlowTarget(tvFlowPrimary)
+            return
+        }
+        videoEndReached = true
+        cancelTvControlsAutoHide()
+        player?.pause()
+        showTvFlowOverlay(TvFlowPhase.COMPLETED)
+        tvFlowTag?.setText(R.string.video_library_done_short)
+        tvFlowHint?.isVisible = false
+        tvFlowTitle?.isVisible = true
+        tvFlowTitle?.setText(R.string.tv_flow_end_review_title)
+        tvFlowBody?.isVisible = true
+        tvFlowBody?.setText(R.string.tv_flow_end_review_body)
+        tvFlowWords?.isVisible = false
+        tvFlowQuiz?.isVisible = false
+        tvFlowProgress?.isVisible = false
+        tvFlowActions?.isVisible = true
+        val hasNext = viewModel.state.value.nextLessonId != null
+        if (hasNext) {
+            tvFlowPrimary?.isVisible = true
+            tvFlowPrimary?.setText(R.string.tv_flow_end_next)
+            tvFlowPrimaryAction = { openNextLesson() }
+            tvFlowSecondary?.isVisible = true
+            tvFlowSecondary?.setText(R.string.tv_flow_end_replay)
+            tvFlowSecondaryAction = { replayFromCompleted() }
+        } else {
+            tvFlowPrimary?.isVisible = true
+            tvFlowPrimary?.setText(R.string.tv_flow_end_replay)
+            tvFlowPrimaryAction = { replayFromCompleted() }
+            tvFlowSecondary?.isVisible = true
+            tvFlowSecondary?.setText(R.string.tv_flow_end_quiz_back)
+            tvFlowSecondaryAction = { finishToLibrary() }
+        }
+        tvFlowInitialFocus = tvFlowPrimary
+        focusTvFlowTarget(tvFlowPrimary)
+    }
+
+    private fun replayFromCompleted() {
+        hideTvFlowOverlay()
+        tvFlowPhase = TvFlowPhase.PLAYING
+        videoEndReached = false
+        endQuizLaunched = false
+        awaitingEndQuizResult = false
+        resumeHintPending = false
+        lastObservedPositionMs = 0L
+        midQuizAnchorMs = 0L
+        midQuizPromptedSegments.clear()
+        val detail = viewModel.state.value.detail
+        player?.seekTo(0L)
+        if (detail != null) applyCueIndex(detail, 0)
+        applyPlaybackRangeForCurrentCue()
+        savePositionNow(force = true, overridePositionMs = 0L)
+        if (blockVideoIfNeeded()) {
+            setTvControlsVisible(true)
+            focusTvPlayButton()
+            return
+        }
+        player?.play()
+        tvFlowHandler.post {
+            if (!::binding.isInitialized || tvFlowOverlayVisible || tvWordOverlayVisible) {
+                return@post
+            }
+            if (player?.isPlaying == true && !tvControlsVisible) {
+                binding.videoLessonStage.requestFocus()
+            } else {
+                ensureTvFocus()
+            }
+        }
+    }
+
+    private fun finishToLibrary() {
+        if (isFinishing) return
+        player?.pause()
+        savePositionNow(force = true)
+        finish()
+    }
+
+    private fun restoreTvFlowPhase(detail: LessonDetail, phase: TvFlowPhase) {
+        when (phase) {
+            TvFlowPhase.PRE_STUDY -> showTvPreStudy(detail, restoredPreStudyRemainingMs)
+            TvFlowPhase.PLAYING -> {
+                tvFlowPhase = TvFlowPhase.PLAYING
+                freshEntry = false
+                autoPlayStartedOnce = true
+                if (resumePlaybackOnPrepare) {
+                    resumePlaybackOnPrepare = false
+                    if (!blockVideoIfNeeded()) player?.play()
+                } else {
+                    player?.pause()
+                    setTvControlsVisible(true)
+                    focusTvPlayButton()
+                }
+            }
+            TvFlowPhase.MID_QUIZ -> {
+                val segment = detail.segments.firstOrNull { it.id == restoredMidQuizSegmentId }
+                    ?.takeIf { it.quiz.isNotEmpty() }
+                if (segment != null) {
+                    midQuizWrongAttempts = restoredMidQuizWrongAttempts
+                    midQuizAnswered = restoredMidQuizAnswered
+                    enterTvMidQuiz(segment, startPositionForSessionMs, restored = true)
+                } else {
+                    tvFlowPhase = TvFlowPhase.PLAYING
+                }
+                restoredMidQuizSegmentId = null
+            }
+            TvFlowPhase.END_QUIZ -> showTvEndQuizOverlay()
+            TvFlowPhase.COMPLETED -> showTvCompletedOverlay()
+            TvFlowPhase.NONE -> Unit
+        }
+    }
+
+    // ---- 返回确认 / 断点保存 ----
+
+    private fun confirmExitPlayback() {
+        if (exitDialog?.isShowing == true || isFinishing) return
+        val wasPlaying = player?.isPlaying == true
+        wasPlayingBeforeExitDialog = wasPlaying
+        if (wasPlaying) player?.pause()
+        cancelTvControlsAutoHide()
+        savePositionNow(force = true)
+        val dialog = MaterialAlertDialogBuilder(this, R.style.AppTheme_Dialog)
+            .setTitle(R.string.video_exit_confirm_title)
+            .setMessage(R.string.video_exit_confirm_message)
+            .setNegativeButton(R.string.video_exit_confirm_stay) { d, _ ->
+                d.dismiss()
+                resumeAfterExitDialogCancel()
+            }
+            .setPositiveButton(R.string.video_exit_confirm_leave) { d, _ ->
+                d.dismiss()
+                leaveAfterExitConfirm()
+            }
+            .setOnCancelListener { resumeAfterExitDialogCancel() }
+            .create()
+        exitDialog = dialog
+        dialog.show()
+    }
+
+    private fun resumeAfterExitDialogCancel() {
+        exitDialog = null
+        val resumePlayback = wasPlayingBeforeExitDialog
+        wasPlayingBeforeExitDialog = false
+        if (!::binding.isInitialized || isFinishing) return
+        if (resumePlayback) {
+            if (!tvFlowOverlayVisible && !blockVideoIfNeeded()) {
+                player?.play()
+            } else if (tvFlowOverlayVisible) {
+                ensureTvFocus()
+            }
+        } else {
+            if (!tvFlowOverlayVisible && !tvWordOverlayVisible) {
+                if (TvMode.isTelevision(this)) {
+                    setTvControlsVisible(true)
+                    binding.root.post { ensureTvFocus() }
+                } else {
+                    showPlaybackControls()
+                }
+            } else if (TvMode.isTelevision(this)) {
+                ensureTvFocus()
+            }
+        }
+    }
+
+    private fun leaveAfterExitConfirm() {
+        exitDialog = null
+        wasPlayingBeforeExitDialog = false
+        player?.pause()
+        savePositionNow(force = true)
+        finish()
+    }
+
+    private fun savePositionNow(force: Boolean = false, overridePositionMs: Long? = null) {
+        if (!::binding.isInitialized) return
+        val detail = viewModel.state.value.detail ?: return
+        if (detail.segments.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastPositionSavedAt < POSITION_SAVE_INTERVAL_MS) return
+        val total = timelineDurationMs(detail)
+        val raw = (overridePositionMs ?: player?.currentPositionMs ?: pendingSeekMs
+            ?: lastPositionBeforePauseMs ?: 0L).coerceAtLeast(0L)
+        val target = when {
+            detail.episodeQuizPassed || detail.summary.completed -> 0L
+            videoEndReached -> (total - RESUME_NEAR_END_BACKOFF_MS).coerceAtLeast(0L)
+            raw >= total - 500L -> (total - RESUME_NEAR_END_BACKOFF_MS).coerceAtLeast(0L)
+            raw < RESUME_MIN_POSITION_MS -> 0L
+            else -> raw
+        }
+        lastPositionSavedAt = now
+        if (target == lastSavedPositionMs) return
+        lastSavedPositionMs = target
+        persistScope.launch {
+            runCatching { lessonRepository.savePlaybackPosition(lessonId, target) }
+                .onFailure { lastSavedPositionMs = -1L }
+        }
+    }
+
+    private fun showTvOsd(text: String) {
+        if (!TvMode.isTelevision(this) || !::binding.isInitialized) return
+        val osd = tvVideoOsd ?: return
+        osd.text = text
+        osd.isVisible = true
+        tvOsdHandler.removeCallbacks(tvOsdHideRunnable)
+        tvOsdHandler.postDelayed(tvOsdHideRunnable, TV_OSD_MS)
+    }
+
     private fun seekBy(deltaMs: Long) {
+        if (tvFlowOverlayVisible || tvWordOverlayVisible) return
         val detail = viewModel.state.value.detail ?: return
         if (timeline.size == 0) return
         val total = timelineDurationMs(detail)
@@ -1818,6 +2957,15 @@ class VideoLessonActivity : AppCompatActivity() {
         applyPlaybackRangeForCurrentCue()
         player?.seekTo(target)
         currentCue?.let { updateSubtitleOverlay(it, target) }
+        val seconds = (kotlin.math.abs(deltaMs) / 1000L).toInt()
+        showTvOsd(
+            getString(
+                if (deltaMs >= 0L) R.string.video_seek_forward_osd
+                else R.string.video_seek_back_osd,
+                seconds,
+                LearningFormat.clock(target)
+            )
+        )
         if (tvControlsVisible) scheduleTvControlsAutoHide()
     }
 
@@ -1968,6 +3116,9 @@ class VideoLessonActivity : AppCompatActivity() {
                 videoPlayer.seekTo(0L)
                 applyCueIndex(detail, 0)
                 applyPlaybackRangeForCurrentCue()
+                videoEndReached = false
+                lastObservedPositionMs = 0L
+                savePositionNow(force = true, overridePositionMs = 0L)
             }
             if (blockVideoIfNeeded()) return
             videoPlayer.play()
@@ -2075,6 +3226,41 @@ class VideoLessonActivity : AppCompatActivity() {
         }
         currentCue?.let { updateSubtitleOverlay(it, positionMs) }
         maybeAutoQualitySwitch()
+        maybePromptMidQuiz(detail, positionMs)
+        savePositionNow(force = false)
+    }
+
+    private fun maybePromptMidQuiz(detail: LessonDetail, positionMs: Long) {
+        if (!TvMode.isTelevision(this)) return
+        if (tvFlowPhase != TvFlowPhase.PLAYING || tvFlowOverlayVisible) return
+        if (tvWordOverlayVisible || exitDialog?.isShowing == true) return
+        if (videoEndReached) return
+        val previous = lastObservedPositionMs
+        lastObservedPositionMs = positionMs
+        if (previous < 0L || positionMs <= previous) return
+        // Ignore jumps caused by seeking; only prompt when the playhead crosses a segment end.
+        if (positionMs - previous > 2500L) return
+        val intervalMs = AppPreferences.getVideoQuizIntervalSeconds(this) * 1000L
+        if (intervalMs <= 0L) return
+        val crossed = detail.segments.firstOrNull { segment ->
+            if (segment.completed || segment.id in midQuizPromptedSegments) return@firstOrNull false
+            if (segment.endMs <= segment.startMs) return@firstOrNull false
+            val trigger = (segment.endMs - MID_QUIZ_TRIGGER_LEAD_MS)
+                .coerceAtLeast(segment.startMs)
+            previous < trigger && positionMs >= trigger
+        } ?: return
+        // 频率闸门：距上次小考（或开始/续播）不够间隔就安静跳过，不再每段都出题。
+        if (crossed.endMs - midQuizAnchorMs < intervalMs) return
+        // 离片尾太近时留给片尾回顾，不在结尾前突然拦一道题。
+        if (timelineDurationMs(detail) - crossed.endMs < MID_QUIZ_END_GUARD_MS) return
+        midQuizPromptedSegments.add(crossed.id)
+        if (crossed.quiz.isEmpty()) {
+            viewModel.completeSegmentWithoutQuiz(crossed.id)
+            return
+        }
+        midQuizAnchorMs = crossed.endMs
+        val savedPosition = maxOf(positionMs, player?.currentPositionMs ?: positionMs)
+        enterTvMidQuiz(crossed, savedPosition)
     }
 
     private fun handlePlaybackEnded() {
@@ -2092,6 +3278,31 @@ class VideoLessonActivity : AppCompatActivity() {
         }
         binding.videoLessonSubtitleOverlay.isVisible = false
         lastSubtitleVisible = false
+        if (TvMode.isTelevision(this)) {
+            if (tvFlowPhase == TvFlowPhase.PRE_STUDY ||
+                tvFlowPhase == TvFlowPhase.MID_QUIZ ||
+                tvFlowPhase == TvFlowPhase.END_QUIZ ||
+                tvFlowPhase == TvFlowPhase.COMPLETED
+            ) {
+                if (tvFlowPhase == TvFlowPhase.END_QUIZ) {
+                    videoEndReached = true
+                    savePositionNow(force = true)
+                }
+                return
+            }
+            videoEndReached = true
+            cancelTvControlsAutoHide()
+            val detail = viewModel.state.value.detail
+            if (detail?.episodeQuizPassed == true) {
+                showTvCompletedOverlay()
+            } else {
+                showTvEndQuizOverlay()
+            }
+            savePositionNow(force = true)
+            return
+        }
+        videoEndReached = true
+        savePositionNow(force = true)
         Toast.makeText(this, R.string.video_lesson_video_finished, Toast.LENGTH_SHORT).show()
     }
 
@@ -2377,6 +3588,10 @@ class VideoLessonActivity : AppCompatActivity() {
         if (detail.segments.all { it.completed }) {
             if (detail.episodeQuizPassed) return
             player?.pause()
+            if (TvMode.isTelevision(this)) {
+                awaitingEndQuizResult = true
+                endQuizLaunched = true
+            }
             startActivity(
                 Intent(this, VideoQuizActivity::class.java)
                     .putExtra(VideoQuizActivity.EXTRA_LESSON_ID, lessonId)
@@ -2726,6 +3941,28 @@ class VideoLessonActivity : AppCompatActivity() {
                 }
                 return super.dispatchKeyEvent(event)
             }
+            if (tvFlowOverlayVisible) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                    KeyEvent.KEYCODE_MEDIA_PLAY,
+                    KeyEvent.KEYCODE_MEDIA_PAUSE,
+                    KeyEvent.KEYCODE_MEDIA_REWIND,
+                    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> return true
+                }
+                // 答对后的 1 秒反馈里不再接受方向/确定键，避免误触选项或把画面切走。
+                if (tvFlowPhase == TvFlowPhase.MID_QUIZ && midQuizAnswered) {
+                    when (event.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_CENTER,
+                        KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.KEYCODE_NUMPAD_ENTER,
+                        KeyEvent.KEYCODE_DPAD_UP,
+                        KeyEvent.KEYCODE_DPAD_DOWN,
+                        KeyEvent.KEYCODE_DPAD_LEFT,
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> return true
+                    }
+                }
+                return super.dispatchKeyEvent(event)
+            }
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                     togglePlay()
@@ -2773,6 +4010,46 @@ class VideoLessonActivity : AppCompatActivity() {
                     }
                 }
             } else {
+                val playing = player?.isPlaying == true
+                if (!playing) {
+                    val focused = currentFocus
+                    val onStage = focused == null || !focused.isShown ||
+                        focused === binding.videoLessonStage ||
+                        focused === binding.videoLessonPlayer ||
+                        focused === binding.videoLessonPoster
+                    if (onStage) {
+                        when (event.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP,
+                            KeyEvent.KEYCODE_DPAD_LEFT,
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                focusTvPlayButton()
+                                return true
+                            }
+                            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                focusFirstTvWord()
+                                return true
+                            }
+                        }
+                    } else if (focused === binding.videoLessonPlay) {
+                        when (event.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_DOWN,
+                            KeyEvent.KEYCODE_DPAD_LEFT,
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                focusFirstTvWord()
+                                return true
+                            }
+                            KeyEvent.KEYCODE_DPAD_UP -> {
+                                focusTvTopControl()
+                                return true
+                            }
+                        }
+                    } else if (isDescendantOfView(focused, tvWordRow) &&
+                        event.keyCode == KeyEvent.KEYCODE_DPAD_UP
+                    ) {
+                        focusTvPlayButton()
+                        return true
+                    }
+                }
                 scheduleTvControlsAutoHide()
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_CENTER,
@@ -2799,6 +4076,16 @@ class VideoLessonActivity : AppCompatActivity() {
         private const val VIDEO_USAGE_TICK_MS = 1_000L
         private const val TV_AUTO_HIDE_MS = 3_500L
         private const val TV_SEEK_STEP_MS = 10_000L
+        private const val TV_OSD_MS = 1_400L
+        private const val TV_PRE_STUDY_SECONDS = 5
+        private const val TV_PRE_STUDY_TICK_MS = 1_000L
+        private const val MID_QUIZ_TRIGGER_LEAD_MS = 400L
+        private const val MID_QUIZ_END_GUARD_MS = 8_000L
+        private const val TV_MID_QUIZ_AUTO_CONTINUE_MS = 1_000L
+        private const val POSITION_SAVE_INTERVAL_MS = 3_000L
+        private const val RESUME_MIN_POSITION_MS = 1_500L
+        private const val RESUME_END_GUARD_MS = 500L
+        private const val RESUME_NEAR_END_BACKOFF_MS = 2_000L
         const val EXTRA_LESSON_ID = "lesson_id"
         const val EXTRA_SEEK_MS = "seek_ms"
         private const val MENU_QUALITY_AUTO = 9001
@@ -2810,5 +4097,11 @@ class VideoLessonActivity : AppCompatActivity() {
         private const val STATE_FOLLOW_PANEL_VISIBLE = "video_lesson_follow_panel_visible"
         private const val STATE_RECORDING_PATH = "video_lesson_recording_path"
         private const val STATE_CUE_RECORDINGS = "video_lesson_cue_recordings"
+        private const val STATE_TV_FLOW_PHASE = "video_lesson_tv_flow_phase"
+        private const val STATE_MID_QUIZ_SEGMENT_ID = "video_lesson_mid_quiz_segment_id"
+        private const val STATE_MID_QUIZ_ANSWERED = "video_lesson_mid_quiz_answered"
+        private const val STATE_MID_QUIZ_WRONG = "video_lesson_mid_quiz_wrong"
+        private const val STATE_PRE_STUDY_REMAINING_MS = "video_lesson_pre_study_remaining_ms"
+        private const val STATE_MID_QUIZ_ANCHOR_MS = "video_lesson_mid_quiz_anchor_ms"
     }
 }

@@ -1,5 +1,8 @@
 # 小猫听听
 
+只做app的竖屏版，除了播放视频有专属的横屏和全屏模式
+平板和电视只有横屏
+
 ## 开发与验证
 
 - 使用 JDK 17 和项目自带的 Gradle Wrapper（如 `JAVA_HOME=/Users/Han/Library/Java/JavaVirtualMachines/corretto-17.0.13/Contents/Home`）。

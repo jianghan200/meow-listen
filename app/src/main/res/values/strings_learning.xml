@@ -577,7 +577,7 @@
     <string name="learning_hub_rewards_title">小星星与奖励规则</string>
     <string name="learning_hub_stars_balance">现在有 %1$d 颗小星星</string>
     <string name="learning_hub_rule_time">每专注看动画 10 分钟，得到 1 颗小星星（每天最多 3 颗）</string>
-    <string name="learning_hub_rule_quiz">每 30 秒左右（约 2–6 句）只有 1 道小练习，不打断看动画；小练习第一次就答对得 1 颗星，整集 5 道结课挑战第一次答对得 1–3 颗星</string>
+    <string name="learning_hub_rule_quiz">片中小考默认约每 3 分钟 1 道（可在电视「家长设置 → 片中小考」改成 1 / 5 分钟或关闭），只在句末轻停一下，答对 1 秒后自动继续播放；小练习第一次就答对得 1 颗星，整集 5 道结课挑战第一次答对得 1–3 颗星</string>
     <string name="learning_hub_rule_spend">小星星可以提前解锁下一集动画；家长开启「英语时间换中文时间」后，英语学习时间也可以按 1:1 换成中文熏听时间</string>
     <string name="learning_hub_unlock_next">用 %1$d 颗星提前解锁《%2$s》</string>
     <string name="learning_hub_no_locked">没有等待解锁的动画</string>
@@ -630,4 +630,44 @@
     <string name="quiz_challenge_hint">先自己想一想，答对就能为整集赢得星星</string>
     <string name="quiz_feedback_correct_first">第一次就答对！这颗星拿到啦。</string>
     <string name="quiz_feedback_correct_retry">这次答对啦！再记一记。</string>
+
+    <!-- 视频文件夹紧凑网格 / 列表 -->
+    <string name="video_library_view_grid">网格</string>
+    <string name="video_library_view_list">列表</string>
+    <string name="video_library_view_toggle_desc">切换网格或列表显示</string>
+    <string name="video_library_needs_subtitle_short">待加字幕</string>
+    <string name="video_library_done_short">已看完</string>
+    <string name="video_library_segments_progress_compact">%1$d/%2$d</string>
+
+    <!-- 看动画学习流程：看前看点 → 正片 → 片中小考点 → 片尾考题 -->
+    <string name="tv_flow_prestudy_tag">看前看点</string>
+    <string name="tv_flow_prestudy_title">看动画时，留意这几个词</string>
+    <string name="tv_flow_prestudy_body">%1$d 秒后开始动画 · 按确定键直接开始</string>
+    <string name="tv_flow_prestudy_start">开始看动画</string>
+    <string name="tv_flow_mid_quiz_tag">小考点</string>
+    <string name="tv_flow_mid_quiz_hint">按返回键跳过</string>
+    <string name="tv_flow_mid_quiz_correct_first">✓ 答对啦  +1 ⭐</string>
+    <string name="tv_flow_mid_quiz_correct_retry">✓ 答对啦</string>
+    <string name="tv_flow_mid_quiz_wrong">再想一想，再选一次</string>
+    <string name="tv_flow_end_quiz_tag">片尾考题</string>
+    <string name="tv_flow_end_quiz_title">正片看完啦！</string>
+    <string name="tv_flow_end_quiz_body">来做片尾考题，看看今天记住了几个词</string>
+    <string name="tv_flow_end_quiz_start">开始片尾考题</string>
+    <string name="tv_flow_end_quiz_back">回动画列表</string>
+    <string name="tv_flow_end_review_title">这一集完成啦</string>
+    <string name="tv_flow_end_review_body">太棒了！可以接着看下一集，或者再看一遍</string>
+    <string name="tv_flow_end_replay">再看一遍</string>
+    <string name="tv_flow_end_next">下一集</string>
+    <string name="tv_flow_end_quiz_retry">再挑战一次片尾考题</string>
+    <string name="tv_flow_paused_toast">已暂停</string>
+
+    <!-- 播放器返回确认 / 续播 / 快进提示 -->
+    <string name="video_exit_confirm_title">要退出看动画吗？</string>
+    <string name="video_exit_confirm_message">看过的地方会帮你记住，下次点开这部动画可以接着看。</string>
+    <string name="video_exit_confirm_stay">继续看</string>
+    <string name="video_exit_confirm_leave">退出</string>
+    <string name="video_lesson_resumed_from">已接着上次看到的地方继续播放</string>
+    <string name="video_seek_back_osd">快退 %1$d 秒 · %2$s</string>
+    <string name="video_seek_forward_osd">快进 %1$d 秒 · %2$s</string>
+    <string name="video_lesson_flow_prestudy_hint">看前看点</string>
 </resources>

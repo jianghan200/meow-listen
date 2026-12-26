@@ -19,6 +19,7 @@ import com.android.musicplayer.presentation.ShadowMultiDex
 import com.android.musicplayer.presentation.learning.VideoImportActivity
 import com.android.musicplayer.presentation.learning.VideoLibraryActivity
 import com.android.musicplayer.presentation.main.MainActivity
+import com.android.musicplayer.utils.AppPreferences
 import com.android.musicplayer.utils.TvMode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -33,6 +34,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -186,8 +188,45 @@ class TvHomeActivitySmokeTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.tv_settings).visibility)
         assertNotNull(activity.findViewById<View>(R.id.tv_setting_manage))
+        assertNotNull(activity.findViewById<View>(R.id.tv_setting_quiz))
 
         controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun tvHome_quizFrequencyTileLetsParentChoosePacing() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        AppPreferences.setVideoQuizIntervalSeconds(
+            context,
+            AppPreferences.DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
+        )
+        val controller = Robolectric.buildActivity(TvHomeActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        try {
+            activity.findViewById<View>(R.id.tv_nav_settings).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val desc = activity.findViewById<android.widget.TextView>(R.id.tv_setting_quiz_desc)
+            assertEquals("约每 3 分钟 1 题", desc.text.toString())
+
+            activity.findViewById<View>(R.id.tv_setting_quiz).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val dialog = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
+            assertNotNull("quiz pacing tile should open a choice dialog", dialog)
+            val list = dialog!!.listView
+            assertEquals(4, list.adapter.count)
+            list.performItemClick(list.adapter.getView(0, null, null), 0, 0L)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(300, AppPreferences.getVideoQuizIntervalSeconds(context))
+            assertEquals("约每 5 分钟 1 题", desc.text.toString())
+        } finally {
+            AppPreferences.setVideoQuizIntervalSeconds(
+                context,
+                AppPreferences.DEFAULT_VIDEO_QUIZ_INTERVAL_SECONDS
+            )
+            controller.pause().stop().destroy()
+        }
     }
 
     @Test

@@ -13,4 +13,19 @@
     <color name="tv_cinema_ink">#FFF8EB</color>
     <color name="tv_cinema_near">#FA191A36</color>
     <color name="tv_cinema_far">#40191A36</color>
+    <color name="video_dock_button_bg">#3DFFFFFF</color>
+    <color name="video_dock_button_stroke">#73FFFFFF</color>
+    <!-- 画面内轻量学习层：始终使用影院深色玻璃，避免白底卡片打断看动画 -->
+    <color name="tv_flow_sheet">#EE191A2E</color>
+    <color name="tv_flow_sheet_stroke">#3DFFFFFF</color>
+    <color name="tv_flow_accent">#FFE2A4</color>
+    <color name="tv_flow_text_soft">#D9FFFFFF</color>
+    <color name="tv_flow_option">#24FFFFFF</color>
+    <color name="tv_flow_option_stroke">#47FFFFFF</color>
+    <color name="tv_flow_correct">#26E3B0</color>
+    <color name="tv_flow_correct_stroke">#B3E3B0</color>
+    <color name="tv_flow_correct_text">#C9F7E1</color>
+    <color name="tv_flow_wrong">#33FF8F80</color>
+    <color name="tv_flow_wrong_stroke">#CCFF8F80</color>
+    <color name="tv_flow_wrong_text">#FFC1B5</color>
 </resources>

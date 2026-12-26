@@ -12,9 +12,12 @@ import com.android.musicplayer.learning.domain.InMemoryLexicon
 import com.android.musicplayer.learning.domain.LessonImportInput
 import com.android.musicplayer.learning.model.LessonStatus
 import com.android.musicplayer.learning.model.LexiconEntry
+import com.android.musicplayer.learning.model.QuizQuestion
+import com.android.musicplayer.learning.model.QuizQuestionType
 import com.android.musicplayer.learning.model.SubtitleCue
 import com.android.musicplayer.learning.model.SubtitleSource
 import com.android.musicplayer.learning.model.WordLearningState
+import com.google.gson.Gson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -98,6 +101,69 @@ class LearningRepositoryTest {
             cues = cues()
         )
     )
+
+    @Test
+    fun playbackPositionIsPersistedAndClearedWhenEpisodeCompletes() = runBlocking {
+        val id = import("Resume Episode")
+        assertEquals(0L, lessons.getLessonDetail(id)!!.summary.lastPositionMs)
+
+        lessons.savePlaybackPosition(id, 4_200L)
+        assertEquals(4_200L, lessons.getLessonDetail(id)!!.summary.lastPositionMs)
+
+        val detail = lessons.getLessonDetail(id)!!
+        detail.segments.forEach { segment ->
+            lessons.completeSegment(id, segment.id, 1, 1)
+        }
+        assertTrue(lessons.completeEpisode(id, 1, 1))
+        assertEquals(0L, lessons.getLessonDetail(id)!!.summary.lastPositionMs)
+    }
+
+    @Test
+    fun legacyRepeatedSubtitleCuesAreRepairedInTextAndQuiz() = runBlocking {
+        val id = import("Duplicate Subtitles")
+        val stored = db.segmentDao.getForLesson(id).first()
+        val repeatedCues = listOf(
+            SubtitleCue(0, 1_000, "The cat is happy."),
+            SubtitleCue(1_001, 2_000, "The cat is happy."),
+            SubtitleCue(2_001, 3_000, "The cat is happy.")
+        )
+        val legacyText = repeatedCues.joinToString(" ") { it.text }
+        val legacyQuiz = QuizQuestion(
+            id = "legacy",
+            type = QuizQuestionType.SENTENCE_BLANK,
+            prompt = "选一选，把句子补充完整：\n____ cat is happy. The cat is happy. The cat is happy.",
+            options = listOf("The", "A", "An", "Some"),
+            answerIndex = 0,
+            explanation = "",
+            word = "cat",
+            exampleSentence = legacyText
+        )
+        val gson = Gson()
+        db.segmentDao.update(
+            stored.copy(
+                text = legacyText,
+                cuesJson = gson.toJson(repeatedCues),
+                quizJson = gson.toJson(listOf(legacyQuiz)),
+                endMs = 3_000
+            )
+        )
+
+        val repaired = lessons.getLessonDetail(id)!!.segments.first { it.id == stored.id }
+        assertEquals("The cat is happy.", repaired.text)
+        assertEquals(1, repaired.cues.size)
+        val question = repaired.quiz.single()
+        assertFalse(question.prompt.startsWith("选一选"))
+        assertFalse(
+            "quiz prompt must not repeat the sentence",
+            question.prompt.contains("The cat is happy. The cat is happy.")
+        )
+        assertTrue(question.prompt.contains("____"))
+
+        val persisted = db.segmentDao.getById(stored.id)!!
+        assertEquals("The cat is happy.", persisted.text)
+        val persistedQuiz = gson.fromJson(persisted.quizJson, Array<QuizQuestion>::class.java).single()
+        assertEquals(question.prompt, persistedQuiz.prompt)
+    }
 
     @Test
     fun importCreatesSegmentsAndFirstLessonIsUnlocked() = runBlocking {

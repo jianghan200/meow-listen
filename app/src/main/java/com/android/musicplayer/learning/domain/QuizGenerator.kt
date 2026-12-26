@@ -77,6 +77,18 @@ object QuizGenerator {
         return result
     }
 
+    const val LEGACY_BLANK_PREFIX = "选一选，把句子补充完整：\n"
+
+    /**
+     * Older builds prefixed every blank question with a long instruction line. The quiz UI
+     * already labels the question type, so keep stored questions short and clean when read.
+     */
+    fun normalizeQuestion(question: QuizQuestion): QuizQuestion {
+        if (question.type != QuizQuestionType.SENTENCE_BLANK) return question
+        if (!question.prompt.startsWith(LEGACY_BLANK_PREFIX)) return question
+        return question.copy(prompt = question.prompt.removePrefix(LEGACY_BLANK_PREFIX))
+    }
+
     private fun meaningQuestion(
         seedKey: String,
         index: Int,
@@ -174,7 +186,7 @@ object QuizGenerator {
         return QuizQuestion(
             id = "$seedKey:b$index",
             type = QuizQuestionType.SENTENCE_BLANK,
-            prompt = "选一选，把句子补充完整：\n$blanked$translationHint",
+            prompt = "$blanked$translationHint",
             options = options.options,
             answerIndex = options.answerIndex,
             explanation = "原句是：$text" + (translation?.let { "\n意思是：$it" } ?: ""),
